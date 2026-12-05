@@ -15,7 +15,7 @@ export const icon = symbol => '<span aria-hidden="true" class="ev-icon">' + symb
 export function preferences() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const low = reduced || (navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4;
-  const defaults = { quality: low ? 'Low' : 'High', reduced, music: 0.35, effects: 0.5, voice: 0.8, narration: false };
+  const defaults = { quality: low ? 'Low' : 'High', reduced, music: 0.35, effects: 0.5, voice: 0.8, narration: false, autoCaptions: true };
   try {
     const saved = JSON.parse(localStorage.getItem('everlasting-preferences'));
     return { ...defaults, ...saved };
@@ -47,6 +47,7 @@ export function settingsPanel(settings, forceLow) {
       ${qualities.map(level => `<option ${level === (forceLow ? 'Low' : settings.quality) ? 'selected' : ''}>${level}</option>`).join('')}
     </select>
     <label class="ev-check"><input type="checkbox" data-pref="reduced" ${settings.reduced ? 'checked' : ''}> Reduce motion and effects</label>
+    <label class="ev-check"><input type="checkbox" data-pref="autoCaptions" ${settings.autoCaptions ? 'checked' : ''}> Advance dialogue captions at reading pace</label>
     <label class="ev-check"><input type="checkbox" data-pref="narration" ${settings.narration ? 'checked' : ''}> Narrate captions using an available local voice</label>
     ${['music', 'effects', 'voice'].map(name => `<label class="ev-volume">${name}
       <input type="range" min="0" max="1" step=".05" value="${settings[name]}" data-pref="${name}"></label>`).join('')}

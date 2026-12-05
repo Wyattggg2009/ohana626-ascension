@@ -35,7 +35,8 @@ export function mountDirector(host, { request, upload }) {
       <div class="ev-workspace"><div class="ev-small ev-purple">OHANA–626 / DIRECTOR CLEARANCE</div>
       <h1>Director Command</h1>
       <p>Configure the premiere, publish scenes from your private draft, and rehearse in an isolated session.</p>
-      <div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/rehearse">Rehearse release ↗</a>
+      <div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/rehearse">Resume rehearsal ↗</a>
+        <a class="ev-button ev-secondary" href="#/everlasting/rehearse/0">Start at the opening ↗</a>
         <a class="ev-button ev-secondary" href="#/everlasting">Open teaser ↗</a>${action('refresh','Refresh status')}</div>
       ${scenes.length ? `<div class="ev-actions"><label for="ev-preview-target">Rehearse a scene</label>
         <select id="ev-preview-target">${scenes.filter(item => item.kind !== 'end').map(item => `<option value="${item.position}">${item.chapter} / ${html(item.title)}</option>`).join('')}</select>

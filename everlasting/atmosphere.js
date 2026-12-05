@@ -1,54 +1,49 @@
-const tones = {
-  signal: [55, 82.41, 110], facility: [48.99, 73.42, 98], alarm: [41.2, 61.74, 87.31],
-  amber: [65.41, 98, 130.81], cyan: [73.42, 110, 146.83], indigo: [58.27, 87.31, 116.54],
-  collapse: [43.65, 65.41, 92.5], void: [36.71, 55, 82.41],
-  frost: [61.74, 92.5, 123.47], aurora: [65.41, 98, 164.81]
-};
+import { FilmScore } from './score.js';
 
 export class Soundstage {
   constructor(settings) {
     this.settings = settings;
     this.request = 0;
     this.paused = false;
+    this.score = new FilmScore();
   }
   enable() {
+    this.score.enabled = true;
+    this.apply();
     try {
       const Context = window.AudioContext || window.webkitAudioContext;
-      if (!this.context) {
-        this.context = new Context();
-        this.music = this.context.createGain();
-        this.music.gain.value = 0;
-        this.music.connect(this.context.destination);
-        this.layers = [0.11, 0.035, 0.017].map(volume => {
-          const oscillator = this.context.createOscillator();
-          const gain = this.context.createGain();
-          gain.gain.value = volume;
-          oscillator.connect(gain).connect(this.music);
-          oscillator.start();
-          return oscillator;
-        });
-      }
+      this.context ??= new Context();
       this.context.resume().catch(() => {});
-      this.mood(this.theme);
     } catch {}
   }
   mood(theme, silent = false) {
     this.theme = theme;
     this.silent = silent;
-    if (!this.context) return;
-    const at = this.context.currentTime;
-    const frequencies = tones[theme] ?? tones.signal;
-    this.layers.forEach((layer, index) => layer.frequency.setTargetAtTime(frequencies[index], at, 0.65));
     this.apply();
   }
   apply(duck = this.speaking) {
-    if (this.music) this.music.gain.setTargetAtTime(this.paused || this.silent ? 0 : this.settings.music * (duck ? 0.16 : 0.5), this.context.currentTime, 0.25);
+    this.score.mix(this.theme, this.paused || this.silent ? 0 : this.settings.music * (duck ? 0.20 : 0.7));
     if (this.audio) this.audio.volume = this.settings.voice;
   }
   cue(type = 'soft') {
     if (!this.context || this.paused || !this.settings.effects || this.context.state !== 'running') return;
     const { context } = this;
     const at = context.currentTime;
+    if (type === 'resolve') {
+      [261.63,329.63,392,523.25].forEach((frequency,index) => {
+        const tone = context.createOscillator();
+        const envelope = context.createGain();
+        const note = at + index * 0.13;
+        tone.frequency.value = frequency;
+        envelope.gain.setValueAtTime(0.001,note);
+        envelope.gain.linearRampToValueAtTime(0.05 * this.settings.effects,note + 0.10);
+        envelope.gain.exponentialRampToValueAtTime(0.001,note + 1.2);
+        tone.connect(envelope).connect(context.destination);
+        tone.start(note);
+        tone.stop(note + 1.22);
+      });
+      return;
+    }
     const osc = context.createOscillator();
     const gain = context.createGain();
     osc.type = type === 'impact' ? 'triangle' : 'sine';
@@ -125,6 +120,7 @@ export class Soundstage {
   destroy() {
     this.stopVoice();
     this.context?.close().catch(() => {});
+    this.score.destroy();
   }
 }
 

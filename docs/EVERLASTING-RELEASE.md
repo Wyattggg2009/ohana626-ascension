@@ -11,6 +11,12 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 | `#/legacy-finale-rehearsal` | Original Director rehearsal |
 | `#/everlasting/archive` | Players with a completed event |
 
+## Cinematic cut
+
+- Added a full-stage film presentation with paced dialogue, optional transcripts, four original instrumental cues, and private illustrated backgrounds.
+- Seven former lock sequences became guided light interactions. The date scene uses a dial in the first four difficulty levels. The final reflection can be kept private with a single action.
+- The existing 42 checkpoint positions and recovered fragment keys let the Director resume an existing rehearsal or start at the opening. The private scene package and cinematic artwork live in Supabase.
+
 ## Changes
 
 - Added an illustrated teaser, server-clock countdown and audio, input, and device checks.

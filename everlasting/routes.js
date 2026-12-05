@@ -1,6 +1,6 @@
 import { mountTeaser } from './teaser.js';
-import { mountRun, noticePage } from './event.js';
-import { mountDirector } from './director.js';
+import { mountRun, noticePage } from './event.js?v=cinematic';
+import { mountDirector } from './director.js?v=cinematic';
 import { mountMuseum } from './museum.js';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
@@ -8,11 +8,17 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const exit = '<a class="ev-button ev-secondary" href="#/everlasting">Return to station</a>';
   const request = (action, data = {}) => rpc('everlasting_call',{ p_action:action,p_data:data });
   const bucket = () => client.storage.from('ohana-everlasting');
+  const stills = new Map();
   const asset = async path => {
+    if (stills.has(path)) return stills.get(path);
     const { data,error } = await bucket().createSignedUrl(path,120);
     if (!error) return data.signedUrl;
     const embedded = await request('artwork',{ path });
-    if (embedded?.content) return 'data:image/webp;base64,' + embedded.content;
+    if (embedded?.content) {
+      const image = 'data:image/webp;base64,' + embedded.content;
+      stills.set(path,image);
+      return image;
+    }
     throw error;
   };
   if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });

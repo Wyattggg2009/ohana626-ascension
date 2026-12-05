@@ -1,12 +1,12 @@
-import { Atmosphere, Soundstage } from './atmosphere.js';
-import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js';
+import { Atmosphere, Soundstage } from './atmosphere.js?v=cinematic';
+import { captionDuration, dateDials, isFilmScene, lights, linesFor, transcript } from './cinema.js';
+import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=cinematic';
 
 const pad = value => String(value).padStart(2, '0');
 const safeArt = new Set(['signal','facility','alarm','amber','cyan','indigo','collapse','void','frost','aurora','blackout']);
 const focusTitle = host => host.querySelector('[data-scene-title]')?.focus({ preventScroll:true });
 const paragraph = value => value ? `<p>${html(value)}</p>` : '';
-const locationHref = (mode, section = 'play') => '#/everlasting/' + (mode === 'preview' ? 'rehearse' : section);
-const buttons = (command, label, primary = false, more = '') => `<button type="button" class="ev-button ${primary ? 'ev-primary' : 'ev-secondary'}" data-run="${command}" ${more}>${label}</button>`;
+const buttons = (command, label, primary = false, more = '') => `<button type="button" class="ev-button ${primary ? 'ev-primary' : 'ev-secondary'}" data-run="${command}" ${more}>${label.replace(/ ↗$/,' <span aria-hidden="true">↗</span>')}</button>`;
 
 export function noticePage(host, title, copy, links = '') {
   host.innerHTML = `<main class="ev ev-notice"><div><span class="ev-small ev-purple">OHANA–626 / PROJECT EVERLASTING</span>
@@ -31,7 +31,9 @@ class EventRun {
     window.addEventListener('keydown', event => this.key(event), { signal });
     window.addEventListener('online', () => this.reload(), { signal });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) this.world?.pause(this.isPaused);
+      this.world?.pause(document.hidden || this.isPaused);
+      this.sound.pause(document.hidden || this.isPaused);
+      this.scheduleCaption();
     }, { signal });
     this.poll = setInterval(() => {
       if (!document.hidden && !this.busy) this.reload(true);
@@ -44,6 +46,8 @@ class EventRun {
   get options() { return this.scene.options ?? this.scene.nodes ?? []; }
   get quality() { return this.state?.safe ? 'Low' : this.settings.quality; }
   get field() { return this.scene?.kind === 'field'; }
+  get gesture() { return this.scene?.mechanic === 'gesture'; }
+  get dial() { return this.scene?.pace?.interaction === 'date' && this.state?.difficulty !== 4; }
   get isReplay() { return Number.isInteger(this.replay); }
   async api(action, payload = {}) {
     const result = await this.request(action, { mode:this.mode, ...payload });
@@ -114,6 +118,7 @@ class EventRun {
       this.selected = [];
       this.point = { x:49, y:80 };
       clearTimeout(this.round);
+      this.round = null;
       this.feedback = '';
       this.sound.stopVoice();
     }
@@ -132,8 +137,10 @@ class EventRun {
   render(focus = false) {
     this.world?.destroy();
     const { scene } = this.state;
+    clearTimeout(this.captionTimer);
+    const film = isFilmScene(scene);
     const theme = safeArt.has(scene.theme) ? scene.theme : 'signal';
-    this.sound.mood(theme, theme === 'blackout' || scene.kind === 'end');
+    this.sound.mood(theme, theme === 'blackout' || scene.kind === 'end' || scene.pace?.quiet === true);
     this.sound.pause(this.isPaused);
     if (scene.kind === 'end') {
       this.host.innerHTML = `<main class="ev ev-end" data-scene-title tabindex="-1">${[scene.title, ...(scene.beats ?? [])].map((text,index) => index===2
@@ -144,28 +151,30 @@ class EventRun {
     }
     const title = html(scene.title);
     const chapter = Number(scene.chapter) || 1;
-    const cues = [scene.caption, ...(scene.beats ?? [])].filter(Boolean);
+    const cues = linesFor(scene);
     const note = cues[Math.min(this.beat, cues.length - 1)] ?? '';
     const previousOption = this.settingsOpen;
-    this.host.innerHTML = `<main class="ev ev-run" data-theme="${theme}" data-reduced="${this.settings.reduced}" data-quality="${html(this.quality)}">
+    this.host.innerHTML = `<main class="ev ev-run ${film ? 'ev-film' : ''} ${this.gesture ? 'ev-gesture' : ''}" data-framing="${html(scene.pace?.layout ?? '')}" data-theme="${theme}" data-reduced="${this.settings.reduced}" data-quality="${html(this.quality)}">
       <header class="ev-run-bar"><a class="ev-run-exit" href="#/${this.mode === 'preview' ? 'everlasting/command' : this.isReplay ? 'everlasting/archive' : 'everlasting'}">← Exit</a>
       <span class="ev-small">OHANA–626 <span aria-hidden="true">/</span> ${this.mode === 'preview' ? 'DIRECTOR REHEARSAL' : 'PROJECT EVERLASTING'}</span>
       <div class="ev-run-tools">${buttons('pause', this.paused ? 'Resume' : 'Pause')}${buttons('settings', 'Settings', false, 'aria-controls="ev-settings" aria-expanded="' + Boolean(previousOption) + '"')}
       <button type="button" class="ev-run-full" data-run="fullscreen" aria-label="Toggle fullscreen" ${document.fullscreenEnabled ? '' : 'hidden'}>⛶</button></div></header>
-      <section class="ev-stage">
+      <section class="ev-stage" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
         <div class="ev-stage-back"></div><canvas class="ev-canvas" aria-hidden="true"></canvas>
+        ${film || this.gesture ? '<div class="ev-film-shade" aria-hidden="true"></div>' : ''}
         <div class="ev-stage-top">
           <div class="ev-small ev-purple">CHAPTER ${pad(chapter)} / 10 ${scene.section ? ' <span aria-hidden="true">·</span> ' + html(scene.section) : ''}</div>
           <span class="ev-connection" data-link-state>${this.isReplay ? 'Replay' : 'Checkpoint linked'}</span>
         </div>
-        <div class="ev-stage-layout ${this.field ? 'ev-field-layout' : ''}" ${this.isPaused ? 'inert' : ''}>
+        <div class="ev-stage-layout ${this.field ? 'ev-field-layout' : ''} ${film && scene.kind === 'story' && !scene.timeline ? 'ev-film-dialogue' : ''}" ${this.isPaused ? 'inert' : ''}>
           <div class="ev-briefing">
             <h1 data-scene-title tabindex="-1">${title}</h1>
             ${scene.speaker ? '<p class="ev-small ev-speaker">' + html(scene.speaker) + '</p>' : ''}
-            ${note ? '<p class="ev-caption" data-caption>' + html(note) + '</p>' : ''}
-            ${cues.length > 1 ? `<span class="ev-caption-index" data-caption-index>Line ${this.beat + 1} of ${cues.length}</span>` : ''}
+            ${note ? '<p class="ev-caption" data-caption aria-live="polite">' + html(note) + '</p>' : ''}
+            ${cues.length > 1 ? `<span class="ev-caption-index" data-caption-index aria-label="Caption ${this.beat + 1} of ${cues.length}">${this.beat + 1} / ${cues.length}</span>` : ''}
             ${scene.audio || this.settings.narration ? '<button type="button" class="ev-text-button" data-run="voice">Play narration ↗</button>' : ''}
             ${this.field ? this.fieldKey() : ''}
+            ${film ? transcript(scene) : ''}
           </div>
           ${this.scenePanel()}
         </div>
@@ -185,7 +194,11 @@ class EventRun {
     this.world = new Atmosphere(canvas, theme, this.quality, this.settings.reduced);
     this.world.pause(this.isPaused);
     this.loadMedia();
-    if (focus) focusTitle(this.host);
+    this.scheduleCaption();
+    if (focus) {
+      window.scrollTo(0,0);
+      focusTitle(this.host);
+    }
   }
   fieldKey() {
     return `<p class="ev-controls-hint">Tap a station or use <kbd>W A S D</kbd> or arrows to move, then <kbd>E</kbd> to interact.</p>
@@ -203,18 +216,20 @@ class EventRun {
           <span class="ev-node-light" aria-hidden="true">◇</span><span>${html(node.label)}</span></button>`).join('')}
       </div>`;
     }
-    if (scene.kind === 'puzzle' && scene.mechanic !== 'cipher') {
+    if (scene.kind === 'puzzle' && !this.gesture && !['cipher','evidence'].includes(scene.mechanic)) {
       panel = '<div class="ev-options">' + this.options.map(option => `<button type="button" class="ev-option"
         data-run="node" data-node="${html(option.id)}" aria-pressed="${this.selected.includes(option.id)}">
         <b>${html(option.label)}</b>${option.note ? '<small>' + html(option.note) + '</small>' : ''}</button>`).join('') + '</div>';
     }
+    if (this.gesture) panel = lights(scene,this.selected);
     if (['cipher','evidence'].includes(scene.mechanic) || scene.kind === 'response') {
       panel += `<form class="ev-answer" data-ev-answer>
-        <label for="ev-answer-field">${scene.kind === 'response' ? 'Your response' : 'Enter the recovered key'}</label>
+        ${this.dial ? dateDials() : `<label for="ev-answer-field">${scene.kind === 'response' ? 'A thought, if you’d like to share it' : 'Enter the recovered key'}</label>
         ${scene.kind === 'response'
-          ? '<textarea id="ev-answer-field" rows="4" maxlength="1500" required></textarea>'
-          : '<input id="ev-answer-field" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="Recovered key">'}
-        <button type="submit" class="ev-button ev-primary">${scene.kind === 'response' ? 'Send response' : 'Verify key'} ↗</button>
+          ? '<textarea id="ev-answer-field" rows="3" maxlength="1500" required></textarea>'
+          : '<input id="ev-answer-field" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="Recovered key">'}`}
+        <div class="ev-actions"><button type="submit" class="ev-button ev-primary">${scene.kind === 'response' ? 'Share my thought' : this.dial ? 'Set the clock' : 'Verify key'} <span aria-hidden="true">↗</span></button>
+        ${scene.kind === 'response' ? buttons('reflect','Keep it to myself') : ''}</div>
       </form>`;
     }
     const evidence = scene.evidence?.length ? `<div class="ev-evidence">${scene.evidence.map(item => `<span>DAY ${pad(item.day)} <b>${html(item.stamp ?? '—')}</b></span>`).join('')}</div>` : '';
@@ -225,9 +240,13 @@ class EventRun {
     }
     if (scene.timeline?.length) panel += `<ol class="ev-timeline">${scene.timeline.map(entry => `<li><b>${html(entry.date)}</b> ${html(entry.label)}</li>`).join('')}</ol>`;
     if (scene.kind === 'credits') panel = `<div class="ev-credits">${(scene.credits ?? []).map(paragraph).join('')}</div>`;
-    const interactive = ['field','puzzle'].includes(scene.kind) && !['cipher','evidence'].includes(scene.mechanic);
+    const interactive = ['field','puzzle'].includes(scene.kind) && !['cipher','evidence','gesture'].includes(scene.mechanic);
     const lock = this.selected.length !== (scene.size ?? 1) ? 'disabled' : '';
-    const controls = interactive
+    const controls = this.gesture
+      ? `<p class="ev-gesture-status" data-gesture-status role="status">${this.selected.length === this.options.length ? html(scene.pace?.after ?? 'Ready to carry forward.') : ''}</p><div class="ev-actions ev-gesture-actions">
+        ${buttons('light-complete', html(scene.next_label ?? 'Carry it forward') + ' ↗',true,this.selected.length === this.options.length ? '' : 'disabled')}
+        ${buttons('light-alternative','Continue with captions')}</div>`
+      : interactive
       ? `<div class="ev-selected" data-selected></div><div class="ev-actions">
         ${buttons('verify', 'Verify sequence ↗', true, lock)}
         ${buttons('clear', 'Clear')}${this.isReplay ? '' : buttons('hint','Hint')}</div>`
@@ -235,7 +254,7 @@ class EventRun {
         ? (this.isReplay ? '' : buttons('hint','Hint'))
         : scene.kind === 'response' ? '' : this.storyControls();
     return `<div class="ev-scene-panel ${panel || scene.objective ? 'ev-panel-bg' : ''}">
-      ${scene.objective ? '<p class="ev-small ev-purple">OBJECTIVE</p><h2>' + html(scene.objective) + '</h2>' : ''}
+      ${scene.objective ? (this.gesture ? '' : '<p class="ev-small ev-purple">OBJECTIVE</p>') + '<h2>' + html(scene.objective) + '</h2>' : ''}
       ${scene.clue ? '<p class="ev-clue">' + html(scene.clue) + '</p>' : ''}
       ${interactive ? '<p class="ev-controls-hint">' + (scene.size === 1 ? 'Select the last step described in the clue.' : 'Select ' + scene.size + ' stations in order.') + '</p>' : ''}
       ${evidence}${panel}${controls}
@@ -243,12 +262,64 @@ class EventRun {
     </div>`;
   }
   storyControls() {
-    const more = this.beat < (this.scene.beats?.length ?? 0);
-    const controls = more ? buttons('beat', 'Continue ↗', true)
-      : buttons('next', this.scene.next_label ? html(this.scene.next_label) + ' ↗' : this.entered ? 'Continue ↗' : 'Begin transmission ↗', true);
-    return `<div class="ev-actions" data-story-controls>${controls}
+    const last = this.beat >= linesFor(this.scene).length-1;
+    const label = this.scene.next_label ? html(this.scene.next_label) + ' ↗' : 'Continue ↗';
+    const waiting = !this.entered && isFilmScene(this.scene);
+    const control = waiting
+      ? buttons('begin', this.state.position ? 'Play scene ↗' : 'Begin the film ↗', true)
+      : last ? buttons('next',label,true) : buttons('beat','Next line ↗',true);
+    return `<div class="ev-actions ev-film-controls" data-story-controls>${control}
+      ${!waiting && !last && this.scene.kind==='story' ? buttons('finish-lines','Show last line') : ''}
       ${this.scene.kind === 'credits' ? buttons('credits-replay','Replay credits') + buttons('next','Skip credits') : ''}
       ${this.scene.kind === 'museum' && this.state.completed && !this.isReplay ? '<a class="ev-button ev-secondary" href="#/everlasting/archive">Open archive</a>' : ''}</div>`;
+  }
+  scheduleCaption() {
+    clearTimeout(this.captionTimer);
+    if (!this.scene || !isFilmScene(this.scene) || !this.entered || this.isPaused || this.pending
+      || document.hidden || !this.settings.autoCaptions || this.beat >= linesFor(this.scene).length-1) return;
+    this.captionTimer = setTimeout(() => this.showCaption(this.beat+1),captionDuration(this.scene,this.beat));
+  }
+  showCaption(index, focus = false) {
+    if (this.closed || this.isPaused || !this.scene) return;
+    const lines = linesFor(this.scene);
+    this.beat = Math.max(0, Math.min(index,lines.length-1));
+    const caption = this.host.querySelector('[data-caption]');
+    if (caption) {
+      caption.textContent = lines[this.beat] ?? '';
+      if (!this.settings.reduced) caption.animate?.([{opacity:.52},{opacity:1}],{duration:490,easing:'ease-out'});
+    }
+    const indicator = this.host.querySelector('[data-caption-index]');
+    if (indicator) {
+      indicator.textContent = (this.beat+1) + ' / ' + lines.length;
+      indicator.setAttribute('aria-label','Caption ' + (this.beat+1) + ' of ' + lines.length);
+    }
+    const controls = this.host.querySelector('[data-story-controls]');
+    if (controls) {
+      const restore = focus || controls.contains(document.activeElement);
+      controls.outerHTML = this.storyControls();
+      if (restore) this.host.querySelector('[data-story-controls] button')?.focus({preventScroll:true});
+    }
+    this.scheduleCaption();
+  }
+  begin() {
+    if (this.entered) return;
+    this.entered = true;
+    this.sound.enable();
+  }
+  touchLight(id) {
+    if (this.selected.includes(id) || !this.options.some(item => item.id === id)) return;
+    this.selected.push(id);
+    const done = this.selected.length === this.options.length;
+    const stage = this.host.querySelector('.ev-stage');
+    stage?.style.setProperty('--settled',this.selected.length/this.options.length);
+    stage?.classList.toggle('ev-lights-complete',done);
+    this.host.querySelectorAll('[data-run="light"]').forEach(item =>
+      item.setAttribute('aria-pressed',this.selected.includes(item.dataset.node)));
+    const next = this.host.querySelector('[data-run="light-complete"]');
+    if (next) next.disabled = !done;
+    const status = this.host.querySelector('[data-gesture-status]');
+    if (status) status.textContent = done ? this.scene.pace?.after ?? 'Ready to carry forward.' : '';
+    this.sound.cue(done ? 'resolve' : 'soft');
   }
   async loadMedia() {
     const wrapper = this.host.querySelector('.ev-stage');
@@ -329,7 +400,6 @@ class EventRun {
     const target = event.target.closest('[data-run]');
     if (!target || !this.scene) return;
     const action = target.dataset.run;
-    if (!this.entered) { this.entered = true; this.sound.enable(); }
     if (action === 'settings') {
       this.settingsOpen = !this.settingsOpen;
       target.setAttribute('aria-expanded', this.settingsOpen);
@@ -350,8 +420,25 @@ class EventRun {
       return;
     }
     if (this.isPaused || this.pending || this.busy) return;
+    if (['begin','voice','node','light','light-complete','light-alternative','reflect','next','verify'].includes(action)) this.begin();
+    if (action === 'begin') {
+      this.sound.speak(this.scene, this.asset);
+      this.showCaption(this.beat,true);
+      return;
+    }
     if (action === 'voice') this.sound.speak(this.scene, this.asset);
     if (action === 'node') this.node(target.dataset.node);
+    if (action === 'light') this.touchLight(target.dataset.node);
+    if (action === 'light-complete' || action === 'light-alternative') {
+      if (action === 'light-alternative' || this.selected.length === this.options.length) {
+        await this.act(this.options.map(option => option.id));
+      }
+      return;
+    }
+    if (action === 'reflect') {
+      await this.act('I will carry this thought with me.');
+      return;
+    }
     if (action === 'clear') {
       this.selected = [];
       clearTimeout(this.round);
@@ -359,22 +446,15 @@ class EventRun {
       this.updateSelection();
       this.say('');
     }
-    if (action === 'beat' || action === 'credits-replay') {
-      this.beat = action === 'beat' ? this.beat + 1 : 0;
-      const cues = [this.scene.caption, ...(this.scene.beats ?? [])].filter(Boolean);
-      const caption = this.host.querySelector('[data-caption]');
-      if (caption) caption.textContent = cues[this.beat] ?? '';
-      const index = this.host.querySelector('[data-caption-index]');
-      if (index) index.textContent = 'Line ' + (this.beat + 1) + ' of ' + cues.length;
-      const controls = this.host.querySelector('[data-story-controls]');
-      if (controls) {
-        controls.outerHTML = this.storyControls();
-        this.host.querySelector('[data-story-controls] button')?.focus();
-      }
-      if (action === 'credits-replay') {
-        const credits = this.host.querySelector('.ev-credits');
-        credits?.getAnimations().forEach(animation => { animation.currentTime = 0; animation.play(); });
-      }
+    if (action === 'beat') this.showCaption(this.beat+1,true);
+    if (action === 'finish-lines') this.showCaption(linesFor(this.scene).length-1,true);
+    if (action === 'credits-replay') {
+      this.begin();
+      this.showCaption(0,true);
+      this.host.querySelector('.ev-credits')?.getAnimations().forEach(animation => {
+        animation.currentTime = 0;
+        animation.play();
+      });
     }
     if (action === 'verify' || action === 'next') {
       const answer = action === 'verify' ? this.selected.slice() : null;
@@ -402,7 +482,10 @@ class EventRun {
     if (!event.target.matches('[data-ev-answer]')) return;
     event.preventDefault();
     if (!this.isPaused && !this.busy && !this.pending) {
-      const value = event.target.querySelector('#ev-answer-field').value.trim();
+      this.begin();
+      const values = new FormData(event.target);
+      const value = this.dial ? pad(values.get('month')) + pad(values.get('day'))
+        : event.target.querySelector('#ev-answer-field').value.trim();
       const answer = this.scene.mechanic === 'evidence' ? value.toUpperCase().split(/[\s,]+/).filter(Boolean)
         : this.scene.mechanic === 'cipher' ? value.toLowerCase().replace(/[^a-z0-9]/g,'') : value;
       await this.act(answer);
@@ -416,6 +499,7 @@ class EventRun {
     this.settings[pref] = value;
     savePreferences(this.settings);
     this.sound.apply();
+    if (pref === 'autoCaptions') this.scheduleCaption();
     if (pref === 'quality' || pref === 'reduced') {
       this.render();
       this.host.querySelector('[data-pref="' + pref + '"]')?.focus();
@@ -447,7 +531,7 @@ class EventRun {
       this.pending = null;
       if (result.correct === false || result.rate_limited) {
         this.host.querySelectorAll('[data-run="next"],[data-run="verify"],[data-ev-answer] button').forEach(el => { el.disabled = false; });
-        this.say(result.rate_limited ? 'Too many attempts. Wait a moment and try again.' : 'That combination does not match. Check the clue and try again.');
+        this.say(result.rate_limited ? 'Too many attempts. Wait a moment and try again.' : 'The signal hasn’t settled. Take another look at the clue and try again when you’re ready.');
         this.sound.cue('impact');
       } else if (result.conflict || result.paused || result.sealed) {
         this.busy = false;
@@ -480,6 +564,7 @@ class EventRun {
     this.abort.abort();
     clearInterval(this.poll);
     clearTimeout(this.round);
+    clearTimeout(this.captionTimer);
     this.sound.destroy();
     this.world?.destroy();
     if (document.fullscreenElement === this.host) document.exitFullscreen?.().catch(() => {});
