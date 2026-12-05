@@ -85,6 +85,13 @@ class EventRun {
       }
     } catch (error) {
       if (this.closed) return;
+      if (!this.scene && this.mode === 'preview' && ['PGRST202','42883'].includes(error.code)) {
+        clearInterval(this.poll);
+        noticePage(this.host, 'Everlasting rehearsal setup pending',
+          'The new site build is available. Its private rehearsal needs the Everlasting Supabase migration and scene package.',
+          '<a class="ev-button ev-primary" href="#/legacy-finale-rehearsal">Open the original rehearsal ↗</a><a class="ev-button ev-secondary" href="#/admin">Director deck</a>');
+        return;
+      }
       if (this.scene) this.link(true, this.pending ? 'Checkpoint queued. Reconnecting…' : 'Connection interrupted. Reconnecting…');
       else noticePage(this.host, 'Signal interrupted', 'The secure event connection is unavailable. This page will retry automatically.',
         `<a class="ev-button ev-secondary" href="#/everlasting">Return to station</a>`);
