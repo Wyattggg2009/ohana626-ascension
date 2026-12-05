@@ -15,7 +15,7 @@ The integration branch starts at Ascension commit `4e5fd40`. The static frontend
 - Added an illustrated teaser, server-clock countdown and audio, input, and device checks.
 - Added a Canvas and HTML event player with captioned scenes, interactive maps, multiple puzzle mechanics, five difficulty levels, adaptive graphics, local accessibility settings, and optional fullscreen and sound.
 - Added versioned scene releases, idempotent checkpoint writes, private media, Director controls, isolated rehearsals, archive unlock, and replay.
-- Added a non-destructive migration. It creates new tables and a Storage bucket and reads the existing game state for identity and clearance. It does not change legacy progress, auth users, or day logic.
+- Added a non-destructive migration. It creates new tables and a Storage bucket and reads the existing database role and the signed-in player’s progress row for identity and clearance. It does not change legacy progress, auth users, or day logic.
 - Kept the legacy movie and its rehearsal route. The vault now links to the Premiere station.
 
 ## Branch and data recovery

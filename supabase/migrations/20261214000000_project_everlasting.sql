@@ -220,8 +220,8 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   uid uuid := auth.uid();
-  state jsonb;
   role_name text;
+  clearance public.ohana_progress;
   mode_name text := case when p_data->>'mode' = 'preview' then 'preview' else 'live' end;
   c everlasting_private.config;
   r everlasting_private.runs;
@@ -247,8 +247,7 @@ begin
     raise exception 'Invalid request.';
   end if;
 
-  state := to_jsonb(public.ohana_state());
-  role_name := state->>'role';
+  role_name := public.ohana_private_role();
   if role_name is null or role_name not in ('admin','player') then
     raise exception 'OHANA clearance required.' using errcode = '42501';
   end if;
@@ -361,6 +360,10 @@ begin
     return '{"ok":true}';
   end if;
 
+  if role_name='player' then
+    select * into clearance from public.ohana_progress as progress where progress.uid=auth.uid();
+  end if;
+
   if p_action = 'availability' then
     return jsonb_build_object('completed',role_name='player'
       and exists(select 1 from everlasting_private.runs where owner=uid and mode='live' and complete));
@@ -368,9 +371,8 @@ begin
 
   if mode_name = 'preview' then
     if role_name <> 'admin' then raise exception 'Director clearance required.' using errcode = '42501'; end if;
-  elsif role_name <> 'player' or state->>'season_version' is distinct from '20'
-      or coalesce(state->'profile'->>'vault_unlocked','false') <> 'true'
-      or not coalesce(state->'profile'->'solved_days' @> '[20]'::jsonb,false) then
+  elsif role_name <> 'player' or not coalesce(clearance.vault_unlocked,false)
+      or not coalesce(clearance.solved_days @> array(select generate_series(1,20)),false) then
     return '{"sealed":true}';
   elsif not c.armed or now() < c.premiere_at then
     if p_action is null or p_action not in ('read','replay','replay_check','museum','remember') or not exists (
@@ -392,7 +394,7 @@ begin
   select releases.scenes into strict scenes from everlasting_private.releases where id=r.release_id;
   scene := scenes->r.position;
   difficulty := c.difficulty;
-  fragments := coalesce(state->'profile'->'fragments','{}'::jsonb);
+  fragments := coalesce(clearance.fragments,'{}'::jsonb);
   if mode_name = 'preview' then
     select jsonb_object_agg('d'||day,chr(64+day)) into fragments from generate_series(1,20) as t(day);
   end if;
@@ -528,7 +530,7 @@ create function everlasting_private.media(p_path text,p_write boolean) returns b
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
-  state jsonb;
+  role_name text;
   c everlasting_private.config;
   s jsonb;
   r everlasting_private.runs;
@@ -536,11 +538,12 @@ begin
   if auth.uid() is null or p_path !~ '^[A-Za-z0-9/_-]+[.](mp3|m4a|wav|ogg|jpg|jpeg|png|webp)$' then
     return false;
   end if;
-  state := to_jsonb(public.ohana_state());
-  if state->>'role'='admin' then return true; end if;
-  if p_write or state->>'role' is distinct from 'player'
-    or state->'profile'->>'vault_unlocked' is distinct from 'true'
-    or not coalesce(state->'profile'->'solved_days' @> '[20]'::jsonb,false) then return false; end if;
+  role_name := public.ohana_private_role();
+  if role_name='admin' then return true; end if;
+  if p_write or role_name is distinct from 'player' or not exists (
+    select 1 from public.ohana_progress as progress where progress.uid=auth.uid() and vault_unlocked
+      and solved_days @> array(select generate_series(1,20))
+  ) then return false; end if;
   select * into c from everlasting_private.config where singleton;
   select * into r from everlasting_private.runs where owner=auth.uid() and mode='live';
   if not found or (not r.complete and (not c.armed or now()<c.premiere_at)) then return false; end if;
