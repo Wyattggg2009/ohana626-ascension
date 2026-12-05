@@ -10,8 +10,10 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const bucket = () => client.storage.from('ohana-everlasting');
   const asset = async path => {
     const { data,error } = await bucket().createSignedUrl(path,120);
-    if (error) throw error;
-    return data.signedUrl;
+    if (!error) return data.signedUrl;
+    const embedded = await request('artwork',{ path });
+    if (embedded?.content) return 'data:image/webp;base64,' + embedded.content;
+    throw error;
   };
   if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
   if (!role) {
@@ -25,7 +27,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
       if (error) throw error;
     }
   });
-  const preview = route.match(/^\/everlasting\/rehearse(?:\/(\d{1,3}))?$/);
+  const preview = route === '/finale-rehearsal' ? [route] : route.match(/^\/everlasting\/rehearse(?:\/(\d{1,3}))?$/);
   if (preview && role === 'admin') return mountRun(host,{
     request,asset,mode:'preview',previewPosition:preview[1] === undefined ? undefined : Number(preview[1])
   });

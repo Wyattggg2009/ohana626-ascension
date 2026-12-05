@@ -10,6 +10,11 @@ create table everlasting_private.releases (
   created_at timestamptz not null default now()
 );
 
+create table everlasting_private.artwork (
+  path text primary key check (path ~ '^[A-Za-z0-9/_-]+[.]webp$'),
+  content bytea not null check (octet_length(content) between 1 and 250000)
+);
+
 create table everlasting_private.config (
   singleton boolean primary key default true check (singleton),
   premiere_at timestamptz not null default '2026-12-15 00:00:00+00'
@@ -77,6 +82,7 @@ create table everlasting_private.memories (
 );
 
 alter table everlasting_private.releases enable row level security;
+alter table everlasting_private.artwork enable row level security;
 alter table everlasting_private.config enable row level security;
 alter table everlasting_private.config_history enable row level security;
 alter table everlasting_private.runs enable row level security;
@@ -358,6 +364,16 @@ begin
       last_effect=case when effect in ('cinematic','dialogue','effect') then effect else null end
       where owner=target and mode='live';
     return '{"ok":true}';
+  end if;
+
+  if p_action = 'artwork' then
+    if not everlasting_private.media(p_data->>'path',false) then
+      raise exception 'Asset clearance required.' using errcode = '42501';
+    end if;
+    if not everlasting_private.accept(uid,'artwork',30) then return '{"rate_limited":true}'; end if;
+    select jsonb_build_object('content',replace(encode(content,'base64'),chr(10),'')) into data
+      from everlasting_private.artwork where path=p_data->>'path';
+    return coalesce(data,'{}'::jsonb);
   end if;
 
   if role_name='player' then
