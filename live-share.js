@@ -32,7 +32,7 @@ async function onWire({payload}){if(!payload)return;try{
  }else if(payload.kind==='bye'&&role==='admin'){viewStream=null;if(peer){peer.close();peer=null}const v=document.getElementById('watch-video');if(v){v.srcObject=null;v.style.display='none'}say('Bella stopped sharing. This session is over.');}
  }catch(err){console.warn('OHANA live share event',err);say('Live share connection issue: '+(err?.message||'Please reconnect.'))}}
 async function subscribe(){if(!client)throw Error('Log into OHANA-626 first.');channel=client.channel(roomKey(code),{config:{broadcast:{self:false}}});channel.on('broadcast',{event:'wire'},onWire);await new Promise((resolve,reject)=>{let settled=false;channel.subscribe((s)=>{if(s==='SUBSCRIBED'&&!settled){settled=true;resolve()}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(s)&&!settled){settled=true;reject(Error('Federation live channel is unavailable.'))}})});}
-async function close(sendBye=true){if(sendBye)await signal('bye');const ch=channel;channel=null;if(peer){peer.close();peer=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}viewStream=null;pending=[];mode='';code='';joined=false;if(ch)try{await client.removeChannel(ch)}catch{}say('SHARING OFF / PRIVATE');showStop();refreshLiveShare();}
+async function close(sendBye=true){const notice=sendBye?signal('bye'):null;const ch=channel;channel=null;if(peer){peer.close();peer=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}viewStream=null;pending=[];mode='';code='';joined=false;say('SHARING OFF / PRIVATE');showStop();refreshLiveShare();await notice;if(ch)try{await client.removeChannel(ch)}catch{}}
 export async function handleLiveShare(action){try{
  if(action==='copy'){if(code){await navigator.clipboard.writeText(code);say('Session code copied. Give it directly to Wyatt.')}return}
  if(action==='stop'||action==='leave'){await close();return}
@@ -42,6 +42,7 @@ export async function handleLiveShare(action){try{
     if(!navigator.mediaDevices?.getDisplayMedia)throw Error('This browser cannot share its screen. Use SHARE CASE VIEW instead.');
     // Capturing is initiated directly from Bella’s click. Her browser displays a permission picker.
     stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:12},audio:false});
+    if(routeProvider().startsWith('/everlasting')){stream.getTracks().forEach(track=>track.stop());stream=null;return;}
     stream.getVideoTracks()[0]?.addEventListener('ended',()=>{close().catch(()=>{})},{once:true});
   }
   mode=action==='screen'?'screen':'case';code=randomCode();await subscribe();say(mode==='screen'?'Screen approved. Share the session code with Wyatt. A visible browser sharing indicator stays on.':'Case View is active. Share this session code with Wyatt.');refreshLiveShare();showStop();return;

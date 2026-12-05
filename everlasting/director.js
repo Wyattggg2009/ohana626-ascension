@@ -1,0 +1,215 @@
+import { difficulties, easternTime, html, stationHeader } from './ui.js';
+import { downloadReport, noticePage } from './event.js';
+
+function action(command, name, extra = '') {
+  return `<button type="button" class="ev-button ev-secondary" data-command="${command}" ${extra}>${name}</button>`;
+}
+
+function input(name, label, value) {
+  return `<label class="ev-check"><input type="checkbox" name="${name}" ${value ? 'checked' : ''}> ${label}</label>`;
+}
+
+export function mountDirector(host, { request, upload }) {
+  const stop = new AbortController();
+  const { signal } = stop;
+  let data;
+  let selected;
+  let editing = false;
+  let busy = false;
+  let result = '';
+  const commandGroups = [
+    ['start','Arm premiere'],['pause','Pause'],['resume','Resume'],['end','Close live access'],
+    ['safe','Lightweight mode'],['letter','Release letter']
+  ];
+  const playerCommands = [
+    ['restart','Restart chapter'],['jump','Jump'],['cinematic','Cue cinematic'],['dialogue','Cue dialogue'],
+    ['effect','Cue effect'],['boss','Jump to encounter'],['credits','Jump to credits'],['post','Jump to post-credits'],
+    ['skip','Skip objective'],['restore','Restore checkpoint']
+  ];
+  function render() {
+    if (signal.aborted) return;
+    const { settings, sessions, scenes, history } = data;
+    selected = sessions.some(row => row.owner === selected) ? selected : sessions[0]?.owner;
+    host.innerHTML = `<main class="ev ev-command">
+      ${stationHeader('#/admin','Director deck',false)}
+      <div class="ev-workspace"><div class="ev-small ev-purple">OHANA–626 / DIRECTOR CLEARANCE</div>
+      <h1>Director Command</h1>
+      <p>Configure the premiere, publish scenes from your private draft, and rehearse in an isolated session.</p>
+      <div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/rehearse">Rehearse release ↗</a>
+        <a class="ev-button ev-secondary" href="#/everlasting">Open teaser ↗</a>${action('refresh','Refresh status')}</div>
+      ${scenes.length ? `<div class="ev-actions"><label for="ev-preview-target">Rehearse a scene</label>
+        <select id="ev-preview-target">${scenes.filter(item => item.kind !== 'end').map(item => `<option value="${item.position}">${item.chapter} / ${html(item.title)}</option>`).join('')}</select>
+        ${action('preview_jump','Open scene ↗')}</div>` : ''}
+      <p class="ev-command-result" role="status">${html(result)}</p>
+      <div class="ev-desk-grid">
+        <section class="ev-desk-card"><h2>Premiere controls</h2>
+          <p>${html(easternTime(settings.premiere_at))} · ${settings.armed ? 'Armed' : 'Standby'} ·
+            ${settings.release_id ? 'Release ' + settings.release_id : 'Awaiting a scene package'}</p>
+          <form class="ev-form" data-desk="settings">
+            <label for="ev-premiere">Premiere timestamp with offset</label>
+            <input id="ev-premiere" name="premiere" value="${html(new Date(settings.premiere_at).toISOString())}" required
+              aria-describedby="ev-time-help"><small id="ev-time-help">For Eastern time on December 14, use 2026-12-14T19:00:00-05:00 for 7 PM.</small>
+            <label for="ev-level">Finale difficulty</label>
+            <select id="ev-level" name="difficulty">${difficulties.map((label,i) => `<option value="${i}" ${settings.difficulty === i ? 'selected' : ''}>${label}</option>`).join('')}</select>
+            ${input('sync','Apply live pause and effects',settings.sync)}
+            ${input('safe','Use lightweight graphics',settings.safe)}
+            ${input('live_letter','Authorize the archive letter at its checkpoint',settings.live_letter)}
+            <button type="submit" class="ev-button ev-primary">Save premiere settings</button>
+          </form>
+          <div class="ev-actions">${commandGroups.map(([cmd,name]) => action(cmd,name)).join('')}</div>
+        </section>
+        <section class="ev-desk-card" data-session-list><h2>Player session</h2>
+          ${sessions.length ? `<label for="ev-session">Authorized session</label>
+            <select id="ev-session">${sessions.map((row,i) => `<option value="${html(row.owner)}" ${row.owner === selected ? 'selected' : ''}>Session ${i+1}</option>`).join('')}</select>
+            <div data-session-metrics></div>
+            <label for="ev-target">Target scene</label>
+            <select id="ev-target"></select>
+            <div class="ev-actions">${playerCommands.map(([cmd,name]) => action(cmd,name)).join('')}</div>` : '<p>No authorized live session has checked in.</p>'}
+        </section>
+        <section class="ev-desk-card"><h2>Private scene draft</h2>
+          <p>Import the Director scene package or edit dialogue, scenes, clues, timing, and credits here. Publish a release to rehearse it. Existing sessions keep their scene version.</p>
+          <form class="ev-form" data-desk="draft">
+            <label for="ev-package">Import a JSON scene package</label><input id="ev-package" type="file" accept=".json,application/json">
+            <label for="ev-content">Scenes and validation</label>
+            <textarea id="ev-content" data-content spellcheck="false" rows="12">${html(JSON.stringify(settings.draft,null,2))}</textarea>
+            <button type="submit" class="ev-button ev-primary">Save private draft</button>
+          </form>
+          <div class="ev-actions">${action('publish','Publish to rehearsal')}${action('download','Export draft')}</div>
+        </section>
+        <section class="ev-desk-card"><h2>Media and recovery</h2>
+          <form class="ev-form" data-desk="media">
+            <label for="ev-file">Private audio or photograph</label>
+            <input id="ev-file" name="file" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,image/jpeg,image/png,image/webp" required>
+            <label for="ev-path">Asset path in scene JSON</label>
+            <input id="ev-path" name="path" placeholder="narration/opening.mp3" required pattern="[A-Za-z0-9/_-]+[.](mp3|m4a|wav|ogg|jpg|jpeg|png|webp)">
+            <button type="submit" class="ev-button ev-primary">Upload private media</button>
+          </form>
+          <div class="ev-actions">
+            <select id="ev-rollback" aria-label="Configuration snapshot" ${history.length ? '' : 'disabled'}>
+              ${history.length ? history.map(revision => '<option>' + revision + '</option>').join('') : '<option>No snapshots yet</option>'}</select>
+            ${action('rollback','Restore and disarm',history.length ? '' : 'disabled')}
+          </div>
+          <div class="ev-actions">${action('preview_reset','Reset my rehearsal')}${action('cleanup','Clean expired rehearsal data')}</div>
+        </section>
+      </div></div></main>`;
+    updateSession(scenes);
+  }
+  function updateSession(scenes = data.scenes) {
+    const target = host.querySelector('#ev-target');
+    const metrics = host.querySelector('[data-session-metrics]');
+    const row = data.sessions.find(session => session.owner === selected);
+    if (!metrics || !row) return;
+    const matching = row.release_id === data.settings.release_id;
+    const scene = matching ? scenes.find(item => item.position === row.position) : null;
+    const age = Math.max(0,Date.parse(data.server_time)-Date.parse(row.seen_at));
+    const elapsed = Math.floor(row.elapsed_seconds/60);
+    const previousTarget = target.value;
+    target.innerHTML = matching
+      ? scenes.filter(item => item.kind !== 'end').map(item => `<option value="${item.position}">${item.chapter} / ${html(item.title)}</option>`).join('')
+      : '<option value="">Current session uses an earlier release</option>';
+    target.value = previousTarget && [...target.options].some(item => item.value === previousTarget) ? previousTarget : String(row.position);
+    metrics.innerHTML = `<dl>
+      <dt>Current scene</dt><dd>${html(scene?.title ?? 'Scene ' + (row.position+1))}</dd>
+      <dt>Objective</dt><dd>${html(scene?.objective ?? '—')}</dd>
+      <dt>Checkpoint</dt><dd>${row.checkpoint+1} ${row.complete ? '· Complete' : ''}</dd>
+      <dt>Progress</dt><dd>${row.complete ? '100%' : matching ? Math.floor(100 * row.frontier / Math.max(1,scenes.length-1))+'%' : '—'}</dd>
+      <dt>Hints requested</dt><dd>${row.hint_count}</dd><dt>Graphics</dt><dd>${html(row.quality ?? 'Auto')}</dd>
+      <dt>Active time</dt><dd>${elapsed} min</dd><dt>Solved objectives</dt><dd>${row.solved_steps.length}</dd><dt>Last objective error</dt><dd>${html(row.last_error ?? '—')}</dd><dt>Connection</dt><dd>${age < 25000 ? 'Recently connected' : 'No recent check-in'}</dd></dl>`;
+  }
+  async function refresh(quiet = false) {
+    try {
+      data = await request('desk');
+      if (signal.aborted) return;
+      if (quiet && host.querySelector('[data-session-metrics]')) updateSession();
+      else if (!quiet || !editing) render();
+    } catch (error) {
+      if (!signal.aborted && !quiet) noticePage(host,'Director Command on standby',
+        error.code === 'PGRST202' ? 'Apply the additive Project Everlasting migration to an isolated staging project, then return here.'
+          : error.message, '<a class="ev-button ev-secondary" href="#/admin">Return to Director deck</a>');
+    }
+  }
+  async function mutate(name,payload,success) {
+    if (busy) return;
+    busy = true;
+    try {
+      const feedback = await request(name,payload);
+      if (feedback.rate_limited) throw Error('Too many updates. Try again shortly.');
+      result = success;
+      editing = false;
+      await refresh();
+    } catch (error) {
+      result = error.message;
+      const status = host.querySelector('.ev-command-result');
+      if (status) status.textContent = result;
+    } finally { busy = false; }
+  }
+  host.addEventListener('input', () => { editing = true; }, { signal });
+  host.addEventListener('change', async event => {
+    const source = event.target;
+    if (source.id === 'ev-session') {
+      selected = source.value;
+      updateSession();
+    }
+    if (source.id === 'ev-package' && source.files[0]) {
+      const content = await source.files[0].text();
+      if (!signal.aborted) {
+        host.querySelector('#ev-content').value = content;
+        host.querySelector('.ev-command-result').textContent = 'Package loaded in the editor. Save the draft to validate it.';
+      }
+    }
+  }, { signal });
+  host.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!form.matches('[data-desk]')) return;
+    event.preventDefault();
+    const fields = new FormData(form);
+    const revision = data.settings.revision;
+    if (form.dataset.desk === 'settings') {
+      await mutate('configure', { revision, settings:{
+        premiere_at:fields.get('premiere'),difficulty:Number(fields.get('difficulty')),sync:fields.has('sync'),
+        safe:fields.has('safe'),live_letter:fields.has('live_letter')
+      } }, 'Premiere settings saved.');
+    }
+    if (form.dataset.desk === 'draft') {
+      let scenes;
+      try { scenes = JSON.parse(form.querySelector('[data-content]').value); }
+      catch { host.querySelector('.ev-command-result').textContent = 'The draft has invalid JSON.'; return; }
+      await mutate('draft', { revision, scenes }, 'Private scene draft saved.');
+    }
+    if (form.dataset.desk === 'media' && !busy) {
+      busy = true;
+      const target = host.querySelector('.ev-command-result');
+      try {
+        await upload(fields.get('path'),fields.get('file'));
+        if (!signal.aborted) target.textContent = 'Media uploaded. Reference it as ' + fields.get('path') + ' in the scene draft.';
+      } catch (error) {
+        if (!signal.aborted) target.textContent = error.message;
+      } finally { busy = false; }
+    }
+  }, { signal });
+  host.addEventListener('click', async event => {
+    const command = event.target.closest('[data-command]')?.dataset.command;
+    if (!command || busy) return;
+    if (command === 'refresh') return refresh();
+    if (command === 'preview_jump') { location.hash = '#/everlasting/rehearse/' + host.querySelector('#ev-preview-target').value; return; }
+    if (command === 'download') return downloadReport('everlasting-draft.json',host.querySelector('#ev-content').value);
+    if (command === 'publish') {
+      if (data.settings.armed) {
+        host.querySelector('.ev-command-result').textContent = 'Close live access before publishing a new release.';
+        return;
+      }
+      return mutate('publish',{ revision:data.settings.revision },'Release published for rehearsal. Restart your rehearsal to load it.');
+    }
+    if (command === 'rollback') return mutate('rollback',{
+      revision:data.settings.revision,restore:Number(host.querySelector('#ev-rollback').value)
+    },'Configuration restored. Live access is disarmed.');
+    if (command === 'preview_reset' || command === 'cleanup') return mutate(command,{},'Rehearsal data updated.');
+    const value = host.querySelector('#ev-target')?.value;
+    const position = value ? Number(value) : null;
+    return mutate('command',{ command,owner:selected,position },'Command accepted.');
+  }, { signal });
+  noticePage(host,'Opening Director Command','Checking your Director clearance.');
+  refresh();
+  const timer = setInterval(() => { if (!busy && !document.hidden) refresh(true); }, 10000);
+  return () => { stop.abort(); clearInterval(timer); };
+}
