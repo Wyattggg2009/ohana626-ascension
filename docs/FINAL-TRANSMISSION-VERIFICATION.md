@@ -7,6 +7,7 @@ Verification used the branch’s real frontend and migration in an isolated Post
 | Chromium 156 desktop | Director Command, scene edit fields, countdown, audio test, opening transition and checkpoints passed |
 | Chromium 156, 390-pixel Android touch emulation | Completed all 38 scenes, the puzzle path, in-game time capsule, archive and replay. Verified the layout at mobile width, device checks, and reduced-motion playback |
 | WebKit 26.5, iPhone profile | Countdown, audio test, opening captions, scene transition and settings passed |
+| Firefox 153 | Unverified. The headless browser could not initialize in the Cloud environment |
 | Temporary disconnection | Verified retry of an unsent action while the tab remained open, then refreshed and recovered the saved checkpoint |
 | Artwork unavailable | Blocked the private image response and verified the illustrated scene fallback remained visible |
 | Director pause or disconnect | Verified a synchronized pause and return to play by switching to standalone mode |
