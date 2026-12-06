@@ -1,6 +1,6 @@
 import { mountTeaser } from './teaser.js';
-import { mountRun, noticePage } from './event.js?v=cinematic';
-import { mountDirector } from './director.js?v=cinematic';
+import { mountRun, noticePage } from './event.js?v=finale';
+import { mountDirector } from './director.js?v=finale';
 import { mountMuseum } from './museum.js';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
@@ -19,7 +19,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
       stills.set(path,image);
       return image;
     }
-    throw error;
+    throw error ?? Error('Private media unavailable.');
   };
   if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
   if (!role) {
@@ -29,7 +29,10 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   if (route === '/everlasting/command' && role === 'admin') return mountDirector(host,{
     request, upload:async (path,file) => {
       if (!file || !file.size || file.size > 25000000) throw Error('Choose a media file under 25 MB.');
-      const { error } = await bucket().upload(path,file,{ upsert:true, cacheControl:'0' });
+      const extensions = {mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
+      const type = extensions[path.split('.').at(-1)];
+      if (!type || !/^[A-Za-z0-9/_-]+[.][a-z0-9]+$/.test(path)) throw Error('Choose a valid private asset path.');
+      const { error } = await bucket().upload(path,file,{ upsert:true, cacheControl:'0',contentType:type });
       if (error) throw error;
     }
   });
@@ -38,7 +41,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
     request,asset,mode:'preview',previewPosition:preview[1] === undefined ? undefined : Number(preview[1])
   });
   if (route === '/everlasting/play' && role === 'player') return mountRun(host,{ request,asset,mode:'live' });
-  if (route === '/everlasting/archive' && role === 'player') return mountMuseum(host,{ request,asset,chapters });
+  if (['/everlasting/archive','/everlasting/world'].includes(route) && role === 'player') return mountMuseum(host,{ request,asset,chapters });
   const replay = route.match(/^\/everlasting\/replay\/(\d{1,3})$/);
   if (replay && role === 'player') return mountRun(host,{ request,asset,mode:'live',replay:Number(replay[1]) });
   noticePage(host,'Access sealed','This station requires the appropriate agent clearance.',exit);

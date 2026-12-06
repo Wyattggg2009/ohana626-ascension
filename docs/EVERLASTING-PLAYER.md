@@ -11,4 +11,4 @@ On December 14, complete the final investigation day and unseal the Storybook. W
 - **Fullscreen** is optional and available in supported browsers. Use **Exit** to return to the Premiere station.
 - **Reconnect** by keeping the page open if a checkpoint is queued. The last acknowledged checkpoint is available after signing back in on this or another device.
 
-The Director can see your in-game scene, objective, solved objectives, hints, active time, last check-in, checkpoint, graphics quality, and objective errors. The event uses those gameplay updates to support the session. It does not request a camera, microphone, or screen-sharing permission.
+In **Settings → Live participation**, you can choose to share gameplay progress and connection status with the Director. You can also switch to standalone play. The event asks for ordinary keyboard, pointer or touch input.

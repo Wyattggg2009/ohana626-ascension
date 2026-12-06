@@ -50,7 +50,7 @@ function shell(content,here=''){const admin=role()==='admin',links=admin?[['/adm
 function login(){unmountLiveFinale();root.innerHTML='<div class="login-wrap"><section class="login-intro"><div class="kicker">A MAGICAL INVITATION / FROM WYATT TO BELLA</div><h1>TWENTY DAYS.<br><span class="accent">FIVE WORLDS.</span></h1><p>Hey Bunny! Wyatt made you an adventure. Stitch has tangled up the magical worlds, the memories are vanishing, and you are the only one who can help. Explore, solve the mysteries, laugh at the chaos, and discover the surprise on December 14.</p><span class="tag">NOV 25 – DEC 14, 2026 / FOR BELLA ♡</span><div style="margin-top:22px"><a class="secondary" href="training.html">✦ PRACTICE IN THE TRAINING SIMULATOR ↗</a> <a class="secondary" href="#/everlasting">DECEMBER 14 PREMIERE ↗</a></div></section><section class="form-card"><div class="kicker">WELCOME TO THE STORYBOOK</div><h2>Your adventure is waiting.</h2><p>Choose your identity and enter your existing game password.</p>'+(loginError?'<div class="toast bad">'+e(loginError)+'</div>':'')+'<form id="login-form"><div class="role-select"><label><input type="radio" name="agent" value="player" '+(selected==='player'?'checked':'')+'> BELLA / BUNNY</label><label><input type="radio" name="agent" value="admin" '+(selected==='admin'?'checked':'')+'> WYATT / DIRECTOR</label></div><label class="field-label" for="login-pass">YOUR SECRET PASSWORD</label><input id="login-pass" type="password" class="field" name="pass" autocomplete="current-password" minlength="6" required placeholder="Enter your password"><button class="cta" type="submit">OPEN THE STORYBOOK ↗</button></form><p style="margin-top:15px;font-size:.72rem">A private game for Bella. No emails are sent by this website.</p></section></div>';}
 
 function configError(message){root.innerHTML='<main class="login-wrap"><section class="form-card"><h2>Signal interrupted</h2><p>'+e(message)+'</p><button class="cta" onclick="location.reload()">RETRY ↗</button><a class="secondary" href="training.html">PLAY TRAINING INSTEAD ↗</a></section></main>'}
-async function rpc(name,args={}){if(!client)throw Error('Supabase connection unavailable.');const {data,error}=await client.rpc(name,args);if(error)throw Object.assign(Error(error.message||'Federation server error.'),{code:error.code || (error.message?.includes('fetch') ? 'NETWORK' : 'RPC')});return data}
+async function rpc(name,args={}){if(!client)throw Object.assign(Error('Supabase connection unavailable.'),{code:'NETWORK'});const {data,error}=await client.rpc(name,args);if(error)throw Object.assign(Error(error.message||'Federation server error.'),{code:error.code || (error.message?.includes('fetch') ? 'NETWORK' : 'RPC')});return data}
 async function refresh(){snapshot=await rpc('ohana_state');render()}
 function mini(m){
  const unlocked=allow(m.id),done=solved(m.id),c=chapterFor(m.id),z=c.zone;
@@ -60,7 +60,7 @@ function home(){
  const m=nextCase(),done=count(),z=zoneFor(m.id),messages=(snapshot?.notes||[]);
  const body='<section class="hero"><span class="tag">✦ A PERSONAL GIFT FROM WYATT · NOV 25 – DEC 14</span><div class="kicker" style="margin-top:17px">BELLA / BUNNY / KEEPER OF STORIES</div><h1>YOUR STORY.<br><span class="accent">YOUR MAGIC.</span></h1><p>Stitch broke the portals between five worlds. Help your favorite characters, solve real mysteries, and uncover the little things Wyatt remembered about you. Every adventure brings you closer to the movie he made just for Bella.</p><div class="hero-actions"><a class="cta" href="#/case/'+m.id+'">✦ '+(allow(m.id)?'CONTINUE YOUR ADVENTURE':'SEE YOUR NEXT CHAPTER')+' ↗</a><a class="secondary" href="#/worlds">EXPLORE WORLD MAP</a></div></section>'
  +'<div class="stats">'+stat('STORY SPARKS',done+' / 20')+stat('ARCHIVE SEALS',Math.min(60,done*3+(solved(m.id)?0:stage(m.id)))+' / 60')+stat('CURRENT WORLD',z.short)+stat('MOVIE PREMIERE','DEC 14')+'</div>'
- +'<section class="sheet"><div class="kicker">PROJECT EVERLASTING / DECEMBER 14</div><h2>OHANA — Beyond the Experiment</h2><p>Twenty days. One investigation. One final truth. Everything changes December 14.</p><div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN THE PREMIERE STATION ↗</a><span id="premiere-archive-link"></span></div></section>'
+ +'<section class="sheet"><div class="kicker">OHANA–626 / DECEMBER 14</div><h2>The Final Transmission</h2><p>Twenty days. One investigation. One final truth. Everything changes December 14.</p><div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN THE PREMIERE STATION ↗</a><span id="premiere-archive-link"></span></div></section>'
  +portalMap({canPlay:allow,completed:solved})
  +'<div class="section-title"><span>YOUR NEXT ADVENTURE</span><a href="#/cases">ALL TWENTY CHAPTERS ↗</a></div>'
  +worldHero(m.id)
@@ -81,6 +81,20 @@ function blocked(m){const c=chapterFor(m.id);shell('<div class="content">'+world
 
 function table(headers,rows){return '<div class="ledger-wrap"><table class="ledger"><thead><tr>'+headers.map(x=>'<th>'+e(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+e(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
 function evidenceMenu(m,dir){return '<div class="evidence-menu">'+types.map(([key,icon,text])=>'<a class="folder" href="#/'+(dir?'director/evidence':'evidence')+'/'+m.id+'/'+key+'"><span>'+icon+'</span>'+text+'</a>').join('')+'</div>'}
+const residualSignals={
+  13:'One door is receiving a signal from a channel that isn’t on the map.',
+  14:'For one second, both clocks displayed 09:14. The log calls it a calibration artifact.',
+  15:'A small symbol with two ears appeared in the margin of a closed file.',
+  16:'Archive entry 0914 has no sender. Its attachment is still being reconstructed.',
+  17:'The portals are echoing the same four notes. None of the worlds sent them.',
+  18:'The Director marked the unexplained files for review after the final authorization.',
+  19:'The source of the signal is still unknown. It is waiting for the final transmission.'
+};
+function missionSignal(day){
+ const signal=residualSignals[day];
+ if(!signal||serverNow()<openTime(day))return '';
+ return '<aside class="sheet"><div class="kicker">FEDERATION SIGNAL LOG</div><p>'+e(signal)+'</p><a class="secondary" href="#/everlasting">Check premiere status ↗</a></aside>';
+}
 function casePage(day,dir=false){
  const m=one(day),c=chapterFor(day);if(!m||!c){go('/cases');return}
  if(!dir&&!allow(day)){blocked(m);return}
@@ -103,6 +117,7 @@ function casePage(day,dir=false){
  +(done?'<div class="success" style="margin-top:17px"><strong>✦ STORY SPARK '+pad(day)+' RESTORED.</strong> '+conclusion(day,rec)+' <a href="#/'+(day<20?'case/'+(day+1):'vault')+'">'+(day<20?'VIEW THE NEXT CHAPTER':'GO TO THE FINAL STORYBOOK')+' ↗</a></div>':'')
  +(!dir?'<section class="sheet" style="margin-top:18px"><div class="kicker">STUCK ON AN ARCHIVE SEAL?</div><p>Three optional hints help you reason through the original five evidence files.</p><div style="margin-top:12px"><button class="secondary" data-act="hint" data-day="'+m.id+'" data-tier="'+Math.min(3,Number(profile().hint_tiers?.['d'+m.id]||0)+1)+'">UNLOCK NEXT HINT ↗</button></div><p style="margin-top:12px;white-space:pre-line">'+e(hintText[m.id]||'')+'</p></section>':'')
  +(!dir&&prepared()?bonusPanel(day,rec,miniSession):'')
+ +(!dir&&done?missionSignal(day):'')
  +(dir?'<div class="world-quick-links"><a class="cta" href="#/world-editor/'+day+'">✎ EDIT THIS PRIVATE CHAPTER ↗</a></div>':'')
  +'</div>';
  shell(body);loadWorld(day);
@@ -114,7 +129,7 @@ function board(){
  shell('<div class="page-title"><div class="kicker">YOUR MEMORY COLLECTION / 20 STORY SPARKS</div><h1>Every world holds <span class="accent">a little magic.</span></h1><p>Restore an archive each day to earn one letter. Find bonus sparks and play the optional minigames for extra keepsakes.</p></div><div class="letter-grid">'+MISSIONS.map(m=>'<div class="'+(solved(m.id)?'lit':'')+'"><small>'+pad(m.id)+'</small><strong>'+(solved(m.id)?e(stamps['d'+m.id]||'?'):'?')+'</strong></div>').join('')+'</div>'+portalMap({canPlay:allow,completed:solved})+'<div class="section-title"><span>YOUR ADVENTURE JOURNAL</span></div><div class="cards">'+MISSIONS.map(mini).join('')+'</div>','/board')
 }
 
-function vault(){const n=count(),unlocked=!!profile().vault_unlocked;const letters=MISSIONS.map(m=>'<div class="'+(solved(m.id)?'lit':'')+'"><small>'+pad(m.id)+'</small><strong>'+(solved(m.id)?e(profile().fragments?.['d'+m.id]||'?'):'?')+'</strong></div>').join('');shell('<div class="page-title"><div class="kicker">DECEMBER 14 / THE FINAL AUTHORIZATION</div><h1>THE SKY <span class="accent">REMEMBERS.</span></h1><p>Twenty recovered memories, one final secret, and the cinematic event you’ve been working toward.</p></div><div class="stats">'+stat('MEMORIES',n+' / 20')+stat('VAULT STATUS',unlocked?'UNSEALED':'SEALED')+stat('LIVE EVENT','38 SCENES')+stat('RELEASE','DEC 14')+'</div><div class="sheet"><div class="kicker">TWENTY-LETTER MEMORY CIPHER</div><div class="letter-grid" style="margin:16px 0">'+letters+'</div>'+(unlocked?'<div class="success">FINAL VAULT UNSEALED ♡</div><a class="cta" href="#/final-transmission">▶ ENTER THE LIVE CINEMATIC FINALE</a>':n>=20?'<p>Read all twenty stamps in day order. Remove spaces.</p><form id="vault-form" style="display:grid;gap:10px;max-width:420px;margin-top:16px"><input class="field" name="key" required maxlength="30" placeholder="Twenty-letter memory phrase"><button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>UNSEAL THE FINAL VAULT ↗</button></form>':'<p>Recover all twenty cases to activate the final cipher. The ending stays sealed until December 14.</p>')+'</div>'+(vaultContent?'<section class="sheet"><div class="kicker">MESSAGE RECOVERED / FROM WYATT</div><h2>'+e(vaultContent.heading||'For Bella')+'</h2><p style="white-space:pre-wrap">'+e(vaultContent.letter||'')+'</p><a class="cta" href="#/final-transmission">▶ PLAY THE LIVE EVENT</a></section>':'') ,'/vault')}
+function vault(){const n=count(),unlocked=!!profile().vault_unlocked;const letters=MISSIONS.map(m=>'<div class="'+(solved(m.id)?'lit':'')+'"><small>'+pad(m.id)+'</small><strong>'+(solved(m.id)?e(profile().fragments?.['d'+m.id]||'?'):'?')+'</strong></div>').join('');shell('<div class="page-title"><div class="kicker">DECEMBER 14 / THE FINAL AUTHORIZATION</div><h1>THE SKY <span class="accent">REMEMBERS.</span></h1><p>Recover twenty memories to request final authorization.</p></div><div class="stats">'+stat('MEMORIES',n+' / 20')+stat('VAULT STATUS',unlocked?'UNSEALED':'SEALED')+stat('LIVE EVENT','38 SCENES')+stat('RELEASE','DEC 14')+'</div><div class="sheet"><div class="kicker">TWENTY-LETTER MEMORY CIPHER</div><div class="letter-grid" style="margin:16px 0">'+letters+'</div>'+(unlocked?'<div class="success">FINAL VAULT UNSEALED ♡</div><a class="cta" href="#/everlasting">▶ OPEN THE PREMIERE STATION</a>':n>=20?'<p>Read all twenty stamps in day order. Remove spaces.</p><form id="vault-form" style="display:grid;gap:10px;max-width:420px;margin-top:16px"><input class="field" name="key" required maxlength="30" placeholder="Twenty-letter memory phrase"><button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>UNSEAL THE FINAL VAULT ↗</button></form>':'<p>Recover all twenty cases to activate the final cipher. The ending stays sealed until December 14.</p>')+'</div>'+(vaultContent?'<section class="sheet"><div class="kicker">MESSAGE RECOVERED / FROM WYATT</div><h2>'+e(vaultContent.heading||'For Bella')+'</h2><p style="white-space:pre-wrap">'+e(vaultContent.letter||'')+'</p><a class="cta" href="#/everlasting">▶ OPEN THE PREMIERE STATION</a></section>':'') ,'/vault')}
 function admin(){
  const p=profile(),n=count(),events=snapshot?.events||[];
  shell('<div class="page-title"><div class="kicker">WYATT / PRIVATE DIRECTOR CONTROL</div><h1>The <span class="accent">magic workshop.</span></h1><p>Preview all twenty adventures, write Bella’s private story chapters, prepare surprises, and monitor progress. Screen sharing always requires Bella’s permission.</p></div>'
@@ -156,7 +171,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=cinematic').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=finale').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});

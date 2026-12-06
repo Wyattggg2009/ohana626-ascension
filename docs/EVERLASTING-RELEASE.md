@@ -1,5 +1,7 @@
 # Project Everlasting release notes
 
+The current finale and staging instructions are in [The Final Transmission release guide](FINAL-TRANSMISSION-RELEASE.md).
+
 The integration branch starts at Ascension commit `4e5fd40`. The release includes a Director rehearsal at the existing Pages route. The static frontend keeps the existing GitHub Pages document root and uses hash routes.
 
 | Route | Audience |

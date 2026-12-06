@@ -3,14 +3,16 @@ const cues = {
   collapse:'03', void:'02', frost:'03', aurora:'04'
 };
 
+const approved = new Set(['01','02','03','04','comic','piano','portal','dawn','room']);
+
 export class FilmScore {
   constructor() {
     this.tracks = new Map();
     this.enabled = false;
   }
-  mix(theme, gain) {
+  mix(theme, gain, override) {
     if (!this.enabled) return;
-    const cue = cues[theme];
+    const cue = approved.has(override) ? override : cues[theme];
     if (gain > 0 && cue && !this.tracks.has(cue)) {
       const audio = new Audio(new URL('./score/' + cue + '.mp3', import.meta.url).href);
       audio.preload = 'none';

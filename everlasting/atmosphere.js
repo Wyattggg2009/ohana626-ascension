@@ -16,13 +16,14 @@ export class Soundstage {
       this.context.resume().catch(() => {});
     } catch {}
   }
-  mood(theme, silent = false) {
+  mood(theme, silent = false, cue) {
     this.theme = theme;
+    this.musicCue = cue;
     this.silent = silent;
     this.apply();
   }
   apply(duck = this.speaking) {
-    this.score.mix(this.theme, this.paused || this.silent ? 0 : this.settings.music * (duck ? 0.20 : 0.7));
+    this.score.mix(this.theme, this.paused || this.silent ? 0 : this.settings.music * (duck ? 0.20 : 0.7), this.musicCue);
     if (this.audio) this.audio.volume = this.settings.voice;
   }
   cue(type = 'soft') {
@@ -71,7 +72,7 @@ export class Soundstage {
     }
     this.apply();
   }
-  async speak(scene, getAsset) {
+  async speak(scene, getAsset, unavailable) {
     this.stopVoice();
     if (this.paused) return;
     const revision = this.request;
@@ -88,7 +89,9 @@ export class Soundstage {
         }
         await audio.play();
         return;
-      } catch {}
+      } catch {
+        if (revision === this.request && !this.settings.narration) unavailable?.();
+      }
     }
     if (revision !== this.request || this.paused || !this.settings.narration || !window.SpeechSynthesisUtterance) return;
     const voice = window.speechSynthesis?.getVoices().find(item => item.localService && item.lang.startsWith('en'));
