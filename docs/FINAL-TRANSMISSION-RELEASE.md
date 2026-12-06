@@ -12,6 +12,8 @@ The finale reuses Ascension’s existing Supabase Auth, role lookup, Storybook u
 | `#/everlasting/archive` | Private collection and replay for a completed player |
 | `#/legacy-finale-rehearsal` | Original Director film rehearsal |
 
+The [verification report](FINAL-TRANSMISSION-VERIFICATION.md) records the checks run in the isolated rehearsal.
+
 ## Staging
 
 1. Use a separate Supabase staging project or local database with the existing OHANA schema and rehearsal baseline. Keep the production keys and data out of its frontend configuration.
