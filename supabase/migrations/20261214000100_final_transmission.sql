@@ -11,7 +11,11 @@ alter table everlasting_private.runs
 
 alter table everlasting_private.memories
   add column author uuid,
-  add column shared boolean not null default false;
+  add column shared boolean not null default false,
+  add column asset_path text check (asset_path ~ '^collection/[A-Za-z0-9/_-]+[.](jpg|jpeg|png|webp)$');
+create unique index everlasting_memories_author_title
+  on everlasting_private.memories (owner,(coalesce(author,owner)),kind,title);
+alter table everlasting_private.memories drop constraint memories_owner_kind_title_key;
 
 -- Shared entries remain visible only to the associated player and the existing Director.
 create function everlasting_private.entries(p_owner uuid,p_viewer uuid) returns jsonb
@@ -19,7 +23,9 @@ language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',id,'kind',kind,'title',title,'opens_at',opens_at,'shared',shared,
     'body',case when opens_at is null or opens_at <= (now() at time zone 'America/New_York')::date
-      then body end
+      then body end,
+    'asset_path',case when opens_at is null or opens_at <= (now() at time zone 'America/New_York')::date
+      then asset_path end
   ) order by created_at desc,id desc),'[]'::jsonb)
   from everlasting_private.memories
   where owner=p_owner and (shared or coalesce(author,owner)=p_viewer)
@@ -32,24 +38,38 @@ declare
   title_input text := btrim(p_data->>'title');
   kind_input text := p_data->>'kind';
   body_input text := btrim(p_data->>'body');
+  asset_input text := nullif(btrim(p_data->>'asset_path'),'');
   due date;
 begin
   if not everlasting_private.accept(p_author,'museum',10) then raise exception 'Wait before adding another entry.'; end if;
   if kind_input is null or kind_input not in ('memory','time capsule','guestbook','favorite')
     or coalesce(char_length(title_input),0) not between 1 and 120
     or coalesce(char_length(body_input),0) not between 1 and 3000 then raise exception 'Check the entry fields.'; end if;
+  if asset_input is not null and (p_owner=p_author or not p_shared
+    or asset_input !~ '^collection/[A-Za-z0-9/_-]+[.](jpg|jpeg|png|webp)$' or char_length(asset_input)>240
+    or not exists (select 1 from storage.objects where bucket_id='ohana-everlasting' and name=asset_input)) then
+    raise exception 'Upload a private collection photo before saving this entry.';
+  end if;
   if kind_input='time capsule' then
     if coalesce(p_data->>'opens_at','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Choose an opening date.'; end if;
     due := (p_data->>'opens_at')::date;
   end if;
-  -- Serialize inserts for the two participants so the archive cap also holds during a retry.
+  -- Lock the run so repeat saves and the per-author limit stay consistent.
   perform 1 from everlasting_private.runs where owner=p_owner and mode='live' for update;
-  if (select count(*) from everlasting_private.memories where owner=p_owner) >= 200 then
-    raise exception 'The archive holds up to 200 entries.';
+  if exists (
+    select 1 from everlasting_private.memories where owner=p_owner and kind=kind_input and title=title_input
+      and coalesce(author,owner)=p_author and body=body_input and shared=p_shared
+      and opens_at is not distinct from due and asset_path is not distinct from asset_input
+  ) then return; end if;
+  if exists (
+    select 1 from everlasting_private.memories where owner=p_owner and coalesce(author,owner)=p_author
+      and kind=kind_input and title=title_input
+  ) then raise exception 'You already used this title for an entry of this type.'; end if;
+  if (select count(*) from everlasting_private.memories where owner=p_owner and coalesce(author,owner)=p_author) >= 200 then
+    raise exception 'Each person can save up to 200 entries.';
   end if;
-  insert into everlasting_private.memories(owner,author,kind,title,body,opens_at,shared)
-    values(p_owner,p_author,kind_input,title_input,body_input,due,p_shared)
-  on conflict(owner,kind,title) do nothing;
+  insert into everlasting_private.memories(owner,author,kind,title,body,opens_at,shared,asset_path)
+    values(p_owner,p_author,kind_input,title_input,body_input,due,p_shared,asset_input);
 end
 $$;
 revoke all on function everlasting_private.save_entry(uuid,uuid,jsonb,boolean) from public, anon, authenticated;
@@ -116,7 +136,7 @@ begin
   for node in select value from jsonb_array_elements(p_scenes) loop
     kind := node->>'kind';
     if jsonb_typeof(node) <> 'object' or coalesce(char_length(node->>'title'),0) not between 1 and 240
-      or coalesce(node->>'cue','none') not in ('none','01','02','03','04','comic','piano','portal','dawn','room')
+      or coalesce(node->>'cue','none') not in ('none','quiet','01','02','03','04','comic','piano','portal','dawn','room')
       or kind is null or kind not in ('story','field','puzzle','response','archive','credits','museum','end')
       or (kind = 'end') <> (step = jsonb_array_length(p_scenes)-1)
       or coalesce(node->>'chapter','') !~ '^([1-9]|10)$' then
@@ -542,7 +562,7 @@ begin
     'revision',r.revision,'difficulty',difficulty,'completed',r.complete,'checkpoint',r.checkpoint,
     'paused',controlled and c.paused,'safe',c.safe,'sync',controlled,
     'share',r.share_progress,'standalone',r.standalone,'modern',true,'server_time',now(),
-    'effect',case when controlled then r.last_effect end,
+    'effect',case when controlled and r.share_progress then r.last_effect end,
     'message',case when controlled and r.share_progress then r.director_message end,
     'music',case when controlled and r.share_progress then r.music_override end,
     'eggs',r.eggs,
@@ -578,6 +598,10 @@ begin
   select * into c from everlasting_private.config where singleton;
   select * into r from everlasting_private.runs where owner=auth.uid() and mode='live';
   if not found or (not r.complete and (not c.armed or now()<c.premiere_at)) then return false; end if;
+  if r.complete and p_path like 'collection/%' and exists (
+    select 1 from everlasting_private.memories where owner=r.owner and shared and asset_path=p_path
+      and (opens_at is null or opens_at <= (now() at time zone 'America/New_York')::date)
+  ) then return true; end if;
   select rel.scenes into s from everlasting_private.releases rel where id=r.release_id;
   return exists (
     select 1 from jsonb_array_elements(s) with ordinality a(v,n)

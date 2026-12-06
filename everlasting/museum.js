@@ -1,6 +1,6 @@
 import { calendar, downloadCertificate, sceneObjects } from './presentation.js';
 import { html, stationHeader } from './ui.js';
-import { downloadReport, noticePage } from './event.js?v=finale';
+import { downloadReport, noticePage } from './event.js?v=finale-cut';
 
 export function mountMuseum(host,{ request, asset, chapters }) {
   const stop = new AbortController();
@@ -28,9 +28,9 @@ export function mountMuseum(host,{ request, asset, chapters }) {
       <button class="ev-button ev-secondary" type="button" data-report>Download investigation report</button></div>
       <p class="ev-command-result" role="status"></p>
       ${home?.objects ? sceneObjects(home.objects) : ''}
-      <label class="ev-check" for="ev-museum-theme">Theme <select id="ev-museum-theme">
+      <div class="ev-check"><label for="ev-museum-theme">Theme</label> <select id="ev-museum-theme">
         ${[['moon','Moonlight'],['forest','Aurora'],['dawn','Afterglow']].map(([key,label]) => `<option value="${key}" ${key === theme ? 'selected' : ''}>${label}</option>`).join('')}
-      </select></label>
+      </select></div>
       <div class="ev-desk-grid">
         <section class="ev-desk-card"><h2>Replay the finale</h2><ul class="ev-replays">${scenes.filter((scene,i) => i===0 || scene.chapter!==scenes[i-1]?.chapter || ['credits','museum'].includes(scene.kind)).map(scene => `<li><a href="#/everlasting/replay/${scene.position}">${html(scene.title)} ↗</a></li>`).join('')}</ul></section>
         <section class="ev-desk-card"><h2>${html(archive?.title ?? 'Private letter')}</h2>
@@ -70,7 +70,9 @@ export function mountMuseum(host,{ request, asset, chapters }) {
             ${collection.achievements ? '<label class="ev-check"><input type="checkbox" name="shared"> Share with the Director</label>' : ''}
             <button type="submit" class="ev-button ev-primary">Save entry</button>
           </form>
-          ${entries.map(entry => `<article class="ev-entry"><small>${html(entry.kind)} ${entry.shared ? '· Shared' : ''} ${html(entry.opens_at ?? '')}</small><h3>${html(entry.title)}</h3><p>${html(entry.body ?? 'Sealed until the selected date.')}</p></article>`).join('')}
+          ${entries.map(entry => `<article class="ev-entry"><small>${html(entry.kind)} ${entry.shared ? '· Shared' : ''} ${html(entry.opens_at ?? '')}</small>
+            <h3>${html(entry.title)}</h3><p>${html(entry.body ?? 'Sealed until the selected date.')}</p>
+            ${entry.asset_path ? `<figure class="ev-letter"><img data-photo="${html(entry.asset_path)}" alt="${html(entry.title)}" loading="lazy"></figure>` : ''}</article>`).join('')}
         </section>
       </div></div></main>`;
     for (const image of host.querySelectorAll('[data-photo]')) {

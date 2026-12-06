@@ -1,6 +1,6 @@
 import { mountTeaser } from './teaser.js';
-import { mountRun, noticePage } from './event.js?v=finale';
-import { mountDirector } from './director.js?v=finale';
+import { mountRun, noticePage } from './event.js?v=finale-cut';
+import { mountDirector } from './director.js?v=finale-cut';
 import { mountMuseum } from './museum.js';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
@@ -8,18 +8,24 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const exit = '<a class="ev-button ev-secondary" href="#/everlasting">Return to station</a>';
   const request = (action, data = {}) => rpc('everlasting_call',{ p_action:action,p_data:data });
   const bucket = () => client.storage.from('ohana-everlasting');
-  const stills = new Map();
-  const asset = async path => {
-    if (stills.has(path)) return stills.get(path);
+  const currentMedia = new Map();
+  const loadAsset = async path => {
     const { data,error } = await bucket().createSignedUrl(path,120);
-    if (!error) return data.signedUrl;
+    if (!error && data?.signedUrl) return data.signedUrl;
     const embedded = await request('artwork',{ path });
-    if (embedded?.content) {
-      const image = 'data:image/webp;base64,' + embedded.content;
-      stills.set(path,image);
-      return image;
-    }
+    if (embedded?.content) return 'data:image/webp;base64,' + embedded.content;
     throw error ?? Error('Private media unavailable.');
+  };
+  const asset = path => {
+    const now = Date.now();
+    for (const [key,value] of currentMedia) if (value.expires <= now) currentMedia.delete(key);
+    if (currentMedia.has(path)) return currentMedia.get(path).url;
+    const url = loadAsset(path);
+    currentMedia.set(path, { url, expires:now+90000 });
+    url.catch(() => {
+      if (currentMedia.get(path)?.url === url) currentMedia.delete(path);
+    });
+    return url;
   };
   if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
   if (!role) {

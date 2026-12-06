@@ -1,7 +1,7 @@
-import { Atmosphere, Soundstage } from './atmosphere.js?v=finale';
+import { Atmosphere, Soundstage } from './atmosphere.js?v=finale-cut';
 import { calendar, downloadCertificate, sceneObjects, visualLayer } from './presentation.js';
 import { captionDuration, dateDials, isFilmScene, lights, linesFor, transcript } from './cinema.js';
-import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=finale';
+import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=finale-cut';
 
 const pad = value => String(value).padStart(2, '0');
 const safeArt = new Set(['signal','facility','alarm','amber','cyan','indigo','collapse','void','frost','aurora','blackout']);
@@ -35,6 +35,7 @@ class EventRun {
       this.world?.pause(document.hidden || this.isPaused);
       this.sound.pause(document.hidden || this.isPaused);
       this.scheduleCaption();
+      if (!document.hidden) this.reload(true);
     }, { signal });
     this.poll = setInterval(() => {
       if (!document.hidden && !this.busy) this.reload(true);
@@ -83,6 +84,8 @@ class EventRun {
       }
       this.link(false);
       const previous = this.state;
+      this.syncClock(state);
+      this.refreshCounter();
       if (!previous || previous.position !== state.position || previous.revision !== state.revision
         || previous.difficulty !== state.difficulty || previous.safe !== state.safe || previous.paused !== state.paused
         || previous.share !== state.share || previous.standalone !== state.standalone
@@ -107,6 +110,10 @@ class EventRun {
       this.loading = false;
     }
   }
+  syncClock(state) {
+    const time = Date.parse(state.server_time);
+    if (Number.isFinite(time)) this.serverClock = time - performance.now();
+  }
   link(offline, message = '') {
     const status = this.host.querySelector('[data-link-state]');
     if (status) {
@@ -116,6 +123,7 @@ class EventRun {
   }
   take(state, reset = true) {
     if (this.closed) return;
+    const newEffect = state.revision !== this.state?.revision ? state.effect : undefined;
     this.state = state;
     if (reset) {
       this.beat = 0;
@@ -127,11 +135,10 @@ class EventRun {
       this.feedback = '';
       this.sound.stopVoice();
     }
-    this.serverClock = Number.isFinite(Date.parse(state.server_time))
-      ? Date.parse(state.server_time) - performance.now() : this.serverClock;
+    this.syncClock(state);
     this.render(reset);
-    if (this.entered && (reset || ['dialogue','narration'].includes(state.effect))) this.playVoice();
-    if (state.effect === 'effect' || state.effect === 'cinematic') this.pulse();
+    if (this.entered && (reset || ['dialogue','narration'].includes(newEffect))) this.playVoice();
+    if (newEffect === 'effect' || newEffect === 'cinematic') this.pulse();
   }
   pulse() {
     this.sound.cue('impact');
@@ -151,9 +158,12 @@ class EventRun {
       theme === 'blackout' || scene.kind === 'end' || scene.pace?.quiet === true || cue === 'quiet', cue);
     this.sound.pause(this.isPaused);
     if (scene.kind === 'end') {
-      this.host.innerHTML = `<main class="ev ev-end" data-scene-title tabindex="-1">${[scene.title, ...(scene.beats ?? [])].map((text,index) => index===2
-        ? `<p><a href="#/everlasting/${this.mode === 'preview' ? 'command' : 'archive'}">${html(text)}</a></p>`
-        : `<p>${html(text)}</p>`).join('')}</main>`;
+      const archive = this.mode === 'preview' ? 'command' : 'archive';
+      const label = this.mode === 'preview' ? 'Return to Director Command' : 'Open the private collection';
+      this.host.innerHTML = `<main class="ev ev-end" data-reduced="${this.settings.reduced}" data-scene-title tabindex="-1">
+        <h1>${html(scene.title)}</h1>${(scene.beats ?? []).map(paragraph).join('')}
+        <a class="ev-button ev-primary" href="#/everlasting/${archive}">${label} ↗</a>
+      </main>`;
       if (focus) focusTitle(this.host);
       return;
     }
@@ -173,7 +183,7 @@ class EventRun {
       <section class="ev-stage" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
         <div class="ev-stage-back"></div><canvas class="ev-canvas" aria-hidden="true"></canvas>
         ${visualLayer(scene)}
-        ${egg ? `<button type="button" class="ev-egg" data-run="egg" data-shape="${egg.shape === 'constellation' ? 'constellation' : 'point'}" style="--egg-x:${eggPosition(egg.x)}%;--egg-y:${eggPosition(egg.y)}%" aria-label="${html(egg.label ?? 'Inspect unusual signal')}">${seenEgg ? '✦' : '·'}</button>` : ''}
+        ${egg ? `<button type="button" class="ev-egg" data-run="egg" data-shape="${egg.shape === 'constellation' ? 'constellation' : 'point'}" style="--egg-x:${eggPosition(egg.x)}%;--egg-y:${eggPosition(egg.y)}" aria-label="${html(egg.label ?? 'Inspect unusual signal')}">${seenEgg ? '✦' : '·'}</button>` : ''}
         ${film || this.gesture ? '<div class="ev-film-shade" aria-hidden="true"></div>' : ''}
         <div class="ev-stage-top">
           <div class="ev-small ev-purple">CHAPTER ${pad(chapter)}${this.state.modern ? '' : ' / 10'} ${scene.section ? ' <span aria-hidden="true">·</span> ' + html(scene.section) : ''}</div>
@@ -194,7 +204,7 @@ class EventRun {
           ${this.scenePanel()}
         </div>
         <footer class="ev-stage-foot"><progress aria-label="Event progress" value="${this.state.position}" max="${Math.max(1,this.state.total-1)}"></progress>
-          <span>${pad(this.state.position+1)} / ${pad(this.state.total)}</span>
+          <span class="ev-scene-index">${pad(this.state.position+1)} / ${pad(this.state.total)}</span>
           ${this.state.fragments?.length ? '<span class="ev-inventory" aria-label="Recovered fragments">' + this.state.fragments.map(html).join(' · ') + '</span>' : ''}
           <span class="ev-run-difficulty">${difficulties[this.state.difficulty]}</span></footer>
         ${this.isPaused ? `<div class="ev-pause"><div><h2>${this.state.paused ? 'Transmission paused' : 'Playback paused'}</h2>
@@ -251,12 +261,11 @@ class EventRun {
     if (this.gesture) panel = lights(scene,this.selected);
     if (['cipher','evidence'].includes(scene.mechanic) || scene.kind === 'response') {
       panel += `<form class="ev-answer" data-ev-answer>
-        ${this.dial ? dateDials() : `<label for="ev-answer-field">${scene.kind === 'response' ? 'A thought, if you’d like to share it' : 'Enter the recovered key'}</label>
+        ${this.dial ? dateDials() : `<label for="ev-answer-field">${scene.kind === 'response' ? 'An optional reflection for yourself' : 'Enter the recovered key'}</label>
         ${scene.kind === 'response'
-          ? '<textarea id="ev-answer-field" rows="3" maxlength="1500" required></textarea>'
+          ? '<textarea id="ev-answer-field" rows="3" maxlength="1500" autocomplete="off" aria-describedby="ev-reflection-note"></textarea><small id="ev-reflection-note">This field clears when you continue. Only your checkpoint is saved.</small>'
           : '<input id="ev-answer-field" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="Recovered key">'}`}
-        <div class="ev-actions"><button type="submit" class="ev-button ev-primary">${scene.kind === 'response' ? 'Share my thought' : this.dial ? 'Set the clock' : 'Verify key'} <span aria-hidden="true">↗</span></button>
-        ${scene.kind === 'response' ? buttons('reflect','Keep it to myself') : ''}</div>
+        <div class="ev-actions"><button type="submit" class="ev-button ev-primary">${scene.kind === 'response' ? 'Continue' : this.dial ? 'Set the clock' : 'Verify key'} <span aria-hidden="true">↗</span></button></div>
       </form>`;
     }
     const evidence = scene.evidence?.length ? `<div class="ev-evidence">${scene.evidence.map(item => `<span>DAY ${pad(item.day)} <b>${html(item.stamp ?? '—')}</b></span>`).join('')}</div>` : '';
@@ -279,7 +288,8 @@ class EventRun {
         ${buttons('light-complete', html(scene.next_label ?? 'Carry it forward') + ' ↗',true,this.selected.length === this.options.length ? '' : 'disabled')}
         ${buttons('light-alternative','Continue with captions')}</div>`
       : interactive
-      ? `<div class="ev-selected" data-selected></div><div class="ev-actions">
+      ? `${scene.window ? `<p class="ev-controls-hint" data-relay-clock>Relay window opens at your first selection · ${scene.window} seconds.</p>` : ''}
+        <div class="ev-selected" data-selected></div><div class="ev-actions">
         ${buttons('verify', 'Verify sequence ↗', true, lock)}
         ${buttons('clear', 'Clear')}${this.isReplay ? '' : buttons('hint','Hint')}</div>`
       : ['cipher','evidence'].includes(scene.mechanic)
@@ -362,6 +372,7 @@ class EventRun {
   }
   async loadMedia() {
     const wrapper = this.host.querySelector('.ev-stage');
+    if (this.scene.audio) this.asset(this.scene.audio).catch(() => {});
     const assets = [...this.host.querySelectorAll('[data-asset]')].map(img => [img.dataset.asset,img]);
     if (this.scene.art) assets.push([this.scene.art, null]);
     await Promise.all(assets.map(async ([path, image]) => {
@@ -380,7 +391,7 @@ class EventRun {
           });
           if (this.closed || !wrapper.isConnected) return;
           wrapper.classList.add('ev-stage-art');
-          wrapper.querySelector('.ev-stage-back').style.backgroundImage = `linear-gradient(90deg,#0b0913d9,transparent),url("${encodeURI(url)}")`;
+          wrapper.querySelector('.ev-stage-back').style.setProperty('--ev-art-image', `url("${encodeURI(url)}")`);
         }
       } catch {
         if (image?.isConnected) image.replaceWith(document.createTextNode(image.alt));
@@ -399,6 +410,11 @@ class EventRun {
     const verify = this.host.querySelector('[data-run="verify"]');
     if (verify) verify.disabled = this.selected.length !== (this.scene.size ?? 1);
   }
+  clearRelay() {
+    clearTimeout(this.round);
+    this.round = null;
+    this.host.querySelector('[data-relay-clock]')?.classList.remove('ev-relay-running');
+  }
   node(id) {
     const option = this.options.find(item => item.id === id);
     if (!option || this.isPaused) return;
@@ -409,8 +425,11 @@ class EventRun {
     this.updateSelection();
     this.say(option.note ?? '');
     if (this.scene.window && !this.round && this.selected.length === 1) {
+      const clock = this.host.querySelector('[data-relay-clock]');
+      clock?.style.setProperty('--ev-relay-duration', this.scene.window + 's');
+      clock?.classList.add('ev-relay-running');
       this.round = setTimeout(() => {
-        this.round = null;
+        this.clearRelay();
         if (this.isPaused || this.closed || this.pending) return;
         this.selected = [];
         this.updateSelection();
@@ -462,8 +481,8 @@ class EventRun {
     }
     if (action === 'pause') {
       this.paused = !this.paused;
-      clearTimeout(this.round);
-      this.round = null;
+      if (this.round) this.selected = [];
+      this.clearRelay();
       this.render();
       return;
     }
@@ -486,7 +505,7 @@ class EventRun {
       await this.collect(target);
       return;
     }
-    if (['begin','voice','node','light','light-complete','light-alternative','reflect','next','verify'].includes(action)) this.begin();
+    if (['begin','voice','node','light','light-complete','light-alternative','next','verify'].includes(action)) this.begin();
     if (action === 'begin') {
       this.playVoice();
       this.showCaption(this.beat,true);
@@ -505,14 +524,9 @@ class EventRun {
       }
       return;
     }
-    if (action === 'reflect') {
-      await this.act('I will carry this thought with me.');
-      return;
-    }
     if (action === 'clear') {
       this.selected = [];
-      clearTimeout(this.round);
-      this.round = null;
+      this.clearRelay();
       this.updateSelection();
       this.say('');
     }
@@ -594,6 +608,10 @@ class EventRun {
     event.preventDefault();
     if (!this.isPaused && !this.busy && !this.pending) {
       this.begin();
+      if (this.scene.kind === 'response') {
+        await this.act('Reflection checkpoint reached.');
+        return;
+      }
       const values = new FormData(event.target);
       const value = this.dial ? pad(values.get('month')) + pad(values.get('day'))
         : event.target.querySelector('#ev-answer-field').value.trim();

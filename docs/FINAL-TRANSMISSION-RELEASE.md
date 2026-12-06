@@ -20,7 +20,8 @@ The [verification report](FINAL-TRANSMISSION-VERIFICATION.md) records the checks
 2. Confirm the `everlasting_private` schema, `public.everlasting_call`, `public.everlasting_signal`, `public.ohana_private_role` and player progress contract. The hosted project already has the baseline objects under migration history version `20261205020559`. Its private function bodies matched the baseline in this checkout. Do not blindly replay the earlier migration against that project.
 3. Apply only the new additive SQL migration to an environment where the baseline exists. Existing OHANA roles, case completion, private text, saved rehearsal versions and checkpoints are preserved. Use the existing migration process to reconcile the baseline history before a future bulk migration push.
 4. Import the private kit through Director Command. Use **Save private draft** and **Publish to rehearsal** to create a version. An existing player run remains attached to its original version. Choose **Reset my rehearsal**, then **Start at the opening** when you want a clean rehearsal of the latest version.
-5. Use the private walkthrough and recording script. Check the full route with the actual intended difficulty and time a normal run before approving release.
+5. Upload the private kit’s artwork using the paths in its setup guide. In the scene editor, add Wyatt’s recorded narration and its verbatim transcript. Review the draft letter and add any optional photos or memories approved for inclusion.
+6. Use the private walkthrough and recording script to check each act at the intended difficulty. Time a normal run on the target devices before approving release.
 
 ## Director Command
 
@@ -30,7 +31,7 @@ The [verification report](FINAL-TRANSMISSION-VERIFICATION.md) records the checks
 - **Pause** and **Resume** apply in synchronized sessions. The player can choose **Continue in standalone mode** from a remote pause. Standalone play still validates answers and checkpoints with Supabase.
 - **Lightweight mode** switches live sessions to lower graphics. The player can choose lower graphics or reduced motion on their own device. Captions, the transcript and core controls work if the artwork or score cannot load.
 - **Media and recovery** accepts audio and JPEG, PNG or WebP files up to 25 MB in the private bucket. Use a new path for updates to material used by an earlier release. In the scene editor, enter the media path after upload and a corresponding caption or transcript. **Restore and disarm** returns configuration to a saved revision and keeps sessions and content.
-- **Shared collection** opens for the Director when the player finishes. It shows shared entries and allows the Director to add a shared item or a dated capsule. Private entries are absent from this view. The server withholds sealed capsule contents until the selected Eastern date.
+- **Shared collection** opens for the Director when the player finishes. It accepts shared letters, memories, gifts and dated capsules. To attach a photo, upload it to the private bucket under `collection/` using **Media and recovery**, then enter the same path on the shared entry. The player’s private entries stay in their own archive. The server withholds a dated capsule’s message and photo until its Eastern opening date.
 
 ## Release checklist
 
@@ -39,6 +40,7 @@ The [verification report](FINAL-TRANSMISSION-VERIFICATION.md) records the checks
 - [ ] Verify the case stamps in the intended account’s completed Storybook. Use staging for simulations.
 - [ ] Confirm the production relationship between GitHub Pages, Supabase Auth, Storage policy and the exact scheduled date and time. Confirm the private bucket remains private.
 - [ ] Verify that unsigned visitors, a cleared but early player, and an uncleared account receive only their permitted state.
+- [ ] Review private media with the actual Director and player roles. Test a file replacement, a missing narration file and a shared photo with a future capsule date.
 - [ ] With Wyatt’s explicit deployment approval, apply the additive migration, then publish the reviewed generic frontend through the existing Pages process. Upload private content through Director Command. Confirm that the premiere remains closed after the deployment.
 - [ ] With Wyatt’s explicit live-release approval, sign in to Director Command and type **ARM PREMIERE**. Server time and the old Storybook clearance still apply.
 - [ ] Open the station and test the readiness checks again. Keep the recovery options available during the event.
@@ -47,7 +49,7 @@ The [verification report](FINAL-TRANSMISSION-VERIFICATION.md) records the checks
 
 - If audio fails, use **Play narration** after a press or tap, verify the voice volume, or open the transcript and continue. Review a replacement file in rehearsal first.
 - If a puzzle stalls, send a hint or use **Skip objective**. **Restore checkpoint** returns to the last saved checkpoint. A player in standalone mode can complete the experience with the in-game hints.
-- If the browser loses connection with the event tab open, keep the tab open while the pending action retries. On refresh or a fresh sign-in the last acknowledged checkpoint is loaded. Unsaved text, unsent actions after tab closure and mid-scene timing are local to the old tab.
+- If the browser loses connection with the event tab open, keep the tab open while the pending action retries. On refresh or a fresh sign-in the last acknowledged checkpoint is loaded. Continuing clears the optional reflection and sends only the checkpoint. Unsent actions and mid-scene timing stay with the old tab.
 - If Director access drops, the player can continue independently. For a sustained Supabase outage the current loaded scene is still readable. New secure checkpoints and private media require the connection to return.
 - If the build must roll back, close live access in Director Command and redeploy the previous verified Pages revision after approval. Retain additive tables, private assets and state for recovery. The archive remains available to completed players while the event is closed.
 
