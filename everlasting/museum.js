@@ -11,6 +11,8 @@ export function mountMuseum(host,{ request, asset, chapters }) {
   let bunnyKeys = [];
   let found = 0;
   let bunnyWon = false;
+  let hiddenBunny;
+  let pings = 0;
   try {
     const saved = localStorage.getItem('everlasting-museum-theme');
     if (['moon','forest','dawn'].includes(saved)) theme = saved;
@@ -54,6 +56,13 @@ export function mountMuseum(host,{ request, asset, chapters }) {
           <button class="ev-button ev-secondary" type="button" data-bunny-start>Start trail</button>
           <p role="status" data-bunny-status>${bunnyWon ? 'Professional Bunny earned.' : ''}</p>
           <div class="ev-bunny-grid">${Array.from({length:8},(_, index) => `<button type="button" data-bunny="${index}" class="ev-option" aria-label="Star ${index + 1}" disabled>✧</button>`).join('')}</div>
+        </section>
+        <section class="ev-desk-card"><h2>Find Bunny</h2>
+          <p>Send a ping to a star. Follow the distance reports until you find Bunny.</p>
+          <button class="ev-button ev-secondary" type="button" data-hunt-start>Start search</button>
+          <p role="status" data-hunt-status></p>
+          <div class="ev-bunny-grid ev-hunt-grid">${Array.from({length:9},(_, index) => `<button type="button" data-hunt="${index}"
+            class="ev-option" aria-label="Row ${Math.floor(index/3)+1}, column ${index%3+1}" disabled>·</button>`).join('')}</div>
         </section>
         ${collection.scrapbook?.length ? `<section class="ev-desk-card"><h2>Scrapbook</h2>
           <div class="ev-archive-photos">${collection.scrapbook.map(photo => `<figure><img data-photo="${html(photo.path)}"
@@ -148,6 +157,26 @@ export function mountMuseum(host,{ request, asset, chapters }) {
           try { localStorage.setItem('everlasting-bunny-game','true'); } catch {}
           host.querySelectorAll('[data-bunny]').forEach(button => { button.disabled = true; });
         }
+      }
+    }
+    if (event.target.closest('[data-hunt-start]')) {
+      hiddenBunny = Math.floor(Math.random()*9);
+      pings = 0;
+      host.querySelector('[data-hunt-status]').textContent = 'Choose a star to send your first ping.';
+      host.querySelectorAll('[data-hunt]').forEach(button => { button.disabled = false; button.textContent = '·'; });
+    }
+    const ping = event.target.closest('[data-hunt]');
+    if (ping && Number.isInteger(hiddenBunny)) {
+      const position = Number(ping.dataset.hunt);
+      const distance = Math.abs(position%3-hiddenBunny%3) + Math.abs(Math.floor(position/3)-Math.floor(hiddenBunny/3));
+      const status = host.querySelector('[data-hunt-status]');
+      pings++;
+      ping.disabled = true;
+      ping.textContent = distance || '✦';
+      if (distance) status.textContent = 'Bunny is ' + distance + (distance === 1 ? ' move' : ' moves') + ' from this star.';
+      else {
+        status.textContent = 'You found Bunny in ' + pings + (pings === 1 ? ' ping.' : ' pings.');
+        host.querySelectorAll('[data-hunt]').forEach(button => { button.disabled = true; });
       }
     }
     if (event.target.closest('[data-archive-audio]')) {

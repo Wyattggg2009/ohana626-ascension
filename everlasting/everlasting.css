@@ -373,6 +373,7 @@ body:has(.ev) #app { min-height:100vh; }
 .ev-archive[data-museum-theme=dawn] { background:linear-gradient(148deg,#25172c,#422d29); }
 .ev-bunny-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
 .ev-bunny-grid button { min-height:48px; }
+.ev-hunt-grid { grid-template-columns:repeat(3,1fr); }
 .ev-relay-running::after { content:''; display:block; height:3px; margin-top:.4rem; background:#d9ad68; transform-origin:left; animation:ev-relay var(--ev-relay-duration) linear both; }
 @keyframes ev-relay { to { transform:scaleX(0); } }
 .ev-run[data-reduced="true"] .ev-relay-running::after { animation:none; }

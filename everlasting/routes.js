@@ -1,7 +1,7 @@
 import { mountTeaser } from './teaser.js';
 import { mountRun, noticePage } from './event.js?v=finale-cut';
 import { mountDirector } from './director.js?v=finale-cut';
-import { mountMuseum } from './museum.js';
+import { mountMuseum } from './museum.js?v=finale-cut';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const signIn = '<a class="ev-button ev-primary" href="#/login">Secure sign in ↗</a>';
