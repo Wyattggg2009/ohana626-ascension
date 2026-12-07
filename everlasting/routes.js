@@ -2,7 +2,8 @@ import { mountAdventure } from './adventure.js?v=finale-admin-1';
 import { eventSignIn } from './entry.js';
 import { mountTeaser } from './teaser.js?v=narrator-3';
 import { mountRun, noticePage } from './event.js?v=narrator-3';
-import { mountDirector } from './director.js?v=finale-admin-1';
+import { mountDirector } from './director.js?v=progress-1';
+import { mountProgress } from './progress.js?v=progress-1';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
 import { practiceScenes, practiceStartAt } from './practice.js';
@@ -58,6 +59,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters, ope
     noticePage(host,'OHANA clearance required','Sign in with your existing agent name and password.',signIn + exit);
     return () => {};
   }
+  if (route === '/everlasting/progress' && role === 'admin') return mountProgress(host,{rpc});
   if (route === '/everlasting/command' && role === 'admin') return mountDirector(host,{
     request,
     upload:async ({path,file,type}, replace) => {

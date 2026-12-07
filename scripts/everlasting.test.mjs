@@ -315,3 +315,11 @@ test('signed-in admins land on the finale only, while player routes stay untouch
  for(const p of ['/everlasting/command','/everlasting/rehearse/0','/everlasting/adventure','/everlasting'])assert.equal(adminFinaleRoute(p,'admin'),p);
  assert.equal(adminFinaleRoute('/admin',undefined),'/admin');
 });
+
+test('director progress route is protected and chapter completion matches saved bolts',async()=>{
+ const {eventRole,eventSignInTarget,eventSignIn}=await import('../everlasting/entry.js');
+ const {chapterProgress,readableAnswer}=await import('../everlasting/progress.js');
+ assert.equal(eventRole('/everlasting/progress'),'admin');assert.equal(eventSignInTarget(eventSignIn('/everlasting/progress').slice(1)),'/everlasting/progress');
+ const p={solved_days:[1],gate_steps:{d2:2,d3:99}};
+ assert.equal(chapterProgress(p,1),3);assert.equal(chapterProgress(p,2),2);assert.equal(chapterProgress(p,3),3);assert.equal(chapterProgress(null,1),0);assert.equal(readableAnswer('ABCD',['A B C D']),'A B C D');
+});

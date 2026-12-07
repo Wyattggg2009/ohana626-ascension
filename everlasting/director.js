@@ -55,7 +55,7 @@ export function mountDirector(host, { request, upload, checkMedia }) {
       <div class="ev-workspace"><div class="ev-small ev-purple">OHANA–626 / DIRECTOR CLEARANCE</div>
       <h1>Finale Director Command</h1>
       <p>December 14 · The latest interactive anniversary finale. Manage the premiere and rehearse without changing player progress.</p>
-      <section class="ev-desk-card"><p class="ev-small ev-purple">CURRENT FINALE</p><h2>The Narrator Has Officially Lost the Plot</h2><p>${Object.keys(adventureScenes).length} movie scenes · ${endingCount} endings · 4 acts</p><div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/adventure">▶ Test the new interactive movie</a><a class="ev-button ev-secondary" href="#/everlasting/rehearse/0">Private premiere rehearsal ↗</a><button type="button" class="ev-button ev-secondary" data-act="logout">Sign out</button></div></section>
+      <section class="ev-desk-card"><p class="ev-small ev-purple">CURRENT FINALE</p><h2>The Narrator Has Officially Lost the Plot</h2><p>${Object.keys(adventureScenes).length} movie scenes · ${endingCount} endings · 4 acts</p><div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/adventure">▶ Test the new interactive movie</a><a class="ev-button ev-secondary" href="#/everlasting/rehearse/0">Private premiere rehearsal ↗</a><a class="ev-button ev-primary" href="#/everlasting/progress">Bella’s progress &amp; answers ↗</a><button type="button" class="ev-button ev-secondary" data-act="logout">Sign out</button></div></section>
       <div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/rehearse">Resume rehearsal ↗</a>
         <a class="ev-button ev-secondary" href="#/everlasting/rehearse/0">Start at the opening ↗</a>
         <a class="ev-button ev-secondary" href="#/everlasting">Open teaser ↗</a>
@@ -340,7 +340,7 @@ export function mountDirector(host, { request, upload, checkMedia }) {
     } catch (error) {
       if (!signal.aborted && !quiet) noticePage(host,'Director Command on standby',
         error.code === 'PGRST202' ? 'Apply the additive Project Everlasting migration to an isolated staging project, then return here.'
-          : error.message, '<a class="ev-button ev-secondary" href="#/everlasting/command">Return to Finale Command</a>');
+          : error.message, '<a class="ev-button ev-primary" href="#/everlasting/progress">Bella’s progress &amp; answers</a> <a class="ev-button ev-secondary" href="#/everlasting/command">Return to Finale Command</a>');
     }
   }
   async function mutate(name,payload,success) {
