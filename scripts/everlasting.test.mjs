@@ -373,3 +373,24 @@ test('workbench defines phone, Chromebook and reduced-motion layout rules', asyn
  assert.match(code,/oc-tabs/);
  assert.match(code,/preventScroll:true/);
 });
+
+
+test('interactive 3D monitor chooses a distinct animation family for every puzzle category', async()=>{
+ const {visualSeed,monitorMode}=await import('../everlasting/console-stage.js');
+ assert.equal(monitorMode({}),'city');
+ assert.equal(monitorMode({ending:{id:'test',final:true},category:'Finale'}),'finale');
+ const families=['Constellations','Time machine','Multiverse portals','Matrix','Radio','Reality switches','Command terminal','Keypad','Interactions'];
+ assert.equal(new Set(families.map(category=>monitorMode({ending:{id:'test'},category}))).size,families.length);
+ assert.equal(visualSeed('test'),visualSeed('test'));
+ assert.notEqual(visualSeed('test'),visualSeed('another'));
+});
+test('3D machine uses bundled WebGL renderer, live canvas texture and native fallback',async()=>{
+ const code=await readFile(new URL('../everlasting/console-stage.js',import.meta.url),'utf8');
+ const game=await readFile(new URL('../everlasting/secret-console.js',import.meta.url),'utf8');
+ assert.match(code,/new T\.WebGLRenderer/);
+ assert.match(code,/new T\.CanvasTexture/);
+ assert.match(code,/new T\.Raycaster/);
+ assert.match(code,/oc-stage-fallback/);
+ assert.match(game,/mountPhysicalStage/);
+ assert.match(game,/stage\?\.destroy\(\)/);
+});
