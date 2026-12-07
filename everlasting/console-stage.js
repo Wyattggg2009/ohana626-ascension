@@ -283,8 +283,14 @@ export function mountPhysicalStage(root,onAction){
    for(let i=0;i<4;i++){const a=i*Math.PI/2;const blade=box(.07,.28,.024,dark,0,0,0);fan.add(blade);blade.position.set(Math.sin(a)*.06,Math.cos(a)*.06,0);blade.rotation.z=a;}
    for(let i=0;i<4;i++){const col=[0x79d5a4,0xe7bd6e,0x72b2ce,0xd76f68][i];const ledmat=new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.45});const o=cyl(.045,.045,.034,ledmat,-2.18+i*.105,1.48,-.60);o.rotation.x=Math.PI/2;}
    // Reset switch remains usable in an outcome; other physical controls stay locked.
-   cyl(.15,.19,.11,mat(0x507866),-2.21,1.19,.15,'reset');
-   textPlane('RESET',-2.21,.40,.46,'reset');
+   // Reset mounted directly on the right-hand CRT bezel, below the analog meter.
+   box(.40,.29,.075,edge,2.06,1.78,-.59,'reset');
+   const resetBase=cyl(.125,.145,.07,brass,2.06,1.78,-.535,'reset');resetBase.rotation.x=Math.PI/2;
+   const resetButton=cyl(.098,.115,.08,mat(0x507866),2.06,1.78,-.47,'reset');resetButton.rotation.x=Math.PI/2;
+   const resetLabelCanvas=document.createElement('canvas');resetLabelCanvas.width=256;resetLabelCanvas.height=64;
+   const rp=resetLabelCanvas.getContext('2d');rp.fillStyle='#202e32';rp.fillRect(0,0,256,64);rp.fillStyle='#d5e0c8';rp.textAlign='center';rp.font='bold 42px monospace';rp.fillText('RESET',128,46);
+   const resetTexture=new T.CanvasTexture(resetLabelCanvas);
+   mesh(new T.PlaneGeometry(.40,.10),new T.MeshBasicMaterial({map:resetTexture}),2.06,1.56,-.55,'reset');
 
    // Direct manipulation of the frequency receiver and the service documents.
    const frequencyBase=servicePart(box(.86,.07,.53,edge,-1.0,1.16,-.46,'tab-service'));
