@@ -74,12 +74,12 @@ export function mountPhysicalStage(root,onAction){
  function update(next){
   const sig=next.ending?.id||'idle';if(sig!==signature){epoch=performance.now();signature=sig;}
   if((next.redCount||0)>previousRed)pressAt=performance.now();previousRed=next.redCount||0;info=next;transcript.textContent=next.ending?next.ending.title+' — '+next.ending.text:next.message||'';transcript.hidden=!transcript.textContent;label.textContent=next.ending?'EVENT '+String(next.number).padStart(3,'0')+' • SIGNAL CAPTURED':'EXTERNAL CAMERA • '+(next.open?'SERVICE MODE':'ONLINE');
-  if(three){three.screw.visible=Boolean(next.tool);three.drawer.position.z=next.tool?1.92:1.66;three.drawerHandle.position.z=next.tool?2.07:1.81;three.tool.visible=Boolean(next.tool);three.hatch.rotation.x=next.open?-.72:0;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open);});}
+  if(three){three.screw.visible=Boolean(next.tool);three.drawer.position.z=next.tool?1.92:1.66;three.drawerHandle.position.z=next.tool?2.07:1.81;three.tool.visible=Boolean(next.tool);three.hatch.rotation.x=next.open?-.72:0;three.hatch.position.y=next.open?1.42:1.13;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open);});}
   if(ctx)paint(ctx,320,180,info,0);
  }
  const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;}):null;observer?.observe(root);
- function setLight(value){lightweight=value;root.classList.toggle('oc-stage-lite',value||!three);root.querySelector('[data-stage="quality"]').textContent=value?'Lite':'3D';help.textContent=value||!three?'Lightweight animated monitor. All controls are available below.':'Drag-free camera • click the equipment or use the arrows.';}
- function action(ev){const b=ev.target.closest('[data-stage]');if(!b)return;const a=b.dataset.stage;if(a==='left')desired=Math.max(-.7,desired-.22);if(a==='right')desired=Math.min(.7,desired+.22);if(a==='center'){desired=0;desiredZoom=0;}if(a==='zoom'){desiredZoom=desiredZoom?0:1;b.textContent=desiredZoom?'−':'＋';}if(a==='quality')setLight(!lightweight);}
+ function setLight(value){lightweight=value;root.classList.toggle('oc-stage-lite',value||!three);root.querySelector('[data-stage="quality"]').textContent=value||!three?'Lite':'3D';root.querySelector('[data-stage="quality"]').setAttribute('aria-pressed',String(value||!three));help.textContent=value||!three?'Lightweight animated monitor. All controls are available below.':'Drag-free camera • click the equipment or use the arrows.';}
+ function action(ev){const b=ev.target.closest('[data-stage]');if(!b)return;const a=b.dataset.stage;if(a==='left')desired=Math.max(-.7,desired-.22);if(a==='right')desired=Math.min(.7,desired+.22);if(a==='center'){desired=0;desiredZoom=0;}if(a==='zoom'){desiredZoom=desiredZoom?0:1;b.textContent=desiredZoom?'−':'＋';}if(a==='quality'&&three)setLight(!lightweight);}
  root.addEventListener('click',action);raf=requestAnimationFrame(renderFrame);root.classList.add('oc-stage-lite');
  async function build(){
   let T,renderer;try{
@@ -93,7 +93,7 @@ export function mountPhysicalStage(root,onAction){
    function mesh(g,m,x,y,z,action){const o=new T.Mesh(g,m);o.position.set(x,y,z);scene.add(o);if(action){o.userData.action=action;controls.push(o);}return o;}
    const box=(a,b,c,m,x,y,z,act)=>mesh(new T.BoxGeometry(a,b,c),m,x,y,z,act);
    const cyl=(a,b,h,m,x,y,z,act)=>mesh(new T.CylinderGeometry(a,b,h,24),m,x,y,z,act);
-   const floor=box(22,.16,20,black,0,-.13,0);
+   box(22,.16,20,black,0,-1.28,0);
    box(5.6,.48,3.2,edge,0,.28,.08);box(5.45,.66,3.04,dark,0,.65,.08);box(5.36,.14,2.98,metal,0,1.03,.08);box(5.53,.12,3.12,brass,0,.45,.08);
    box(4.75,.36,.55,dark,0,1.22,-1.1);box(4.65,2.03,.55,edge,0,2.15,-1.19);box(4.53,1.92,.3,metal,0,2.15,-.94);
    box(3.92,1.64,.14,black,0,2.16,-.75);
