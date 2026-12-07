@@ -1,9 +1,11 @@
 import { countdownMarkup, mountCountdown } from './countdown.js';
 import { mountDailyCountdown } from './daily-countdown.js?v=2';
+import {PrivateNarrator} from './private-narrator.js?v=1';
 import { html, icon, preferences, savePreferences, stationHeader } from './ui.js';
 
 const stations = [
   { id: 'sound', symbol: '≋', title: 'Audio check', body: 'Play a short signal to set your volume.', button: 'Play test' },
+  { id: 'narrator', symbol: '◉', title: 'British narrator check', body: 'Hear a real recorded AI voice sample, without revealing the story.', button: 'Test George' },
   { id: 'controls', symbol: '⌘', title: 'Controls check', body: 'Test keyboard, mouse, or touch input.', button: 'Test input' },
   { id: 'graphics', symbol: '◈', title: 'Device check', body: 'Check graphics, motion, and browser support.', button: 'Check device' }
 ];
@@ -61,6 +63,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
     }
   });
   let live = true;
+  const narrator=new PrivateNarrator({win:window,onStatus:state=>{const target=host.querySelector('#ev-result-narrator');if(target&&live)target.textContent=state.detail;}});
   let checkingInput = false;
   let audio;
   const settings = preferences();
@@ -91,6 +94,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
       graphics?.getExtension('WEBGL_lose_context')?.loseContext();
       savePreferences(settings);
     }
+    if (type === 'narrator') narrator.recordedTest();
     if (type === 'sound') {
       try {
         const Context = window.AudioContext || window.webkitAudioContext;
@@ -120,7 +124,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
   window.addEventListener('keydown', completeInput);
   return () => {
     live = false;
-    stopCountdown();stopDaily();
+    stopCountdown();stopDaily();narrator.destroy();
     host.removeEventListener('click', action);
     host.removeEventListener('pointerdown', completeInput);
     window.removeEventListener('keydown', completeInput);
