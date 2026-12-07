@@ -413,3 +413,51 @@ test('daily countdown changes at Eastern midnight and never reveals a future pha
  for(let i=0;i<8;i++){const at=Date.UTC(2026,11,7+i,5);assert.equal(countdownPhase(at),i);assert.match(dailyCountdownMarkup(at),new RegExp('data-daily-phase="'+i+'"'));if(i>0)assert.equal(countdownPhase(at-1),i-1);}
  assert.equal(countdownPhase(Date.UTC(2026,11,16)),7);
 });
+
+
+test('British narrator selects a local UK voice and never silently switches to another accent',async()=>{
+ const {chooseBritishVoice,splitNarration,voiceSettings}=await import('../everlasting/private-narrator.js');
+ const voices=[{lang:'en-US',name:'George',localService:true},{lang:'en-GB',name:'Google UK',localService:false},{lang:'en_GB',name:'Daniel',localService:true},{lang:'en-GB',name:'Other',localService:true}];
+ assert.equal(chooseBritishVoice(voices).name,'Daniel');
+ assert.equal(chooseBritishVoice(voices.slice(0,2)),null);
+ assert.equal(chooseBritishVoice(voices.slice(0,2),true).name,'Google UK');
+ assert.equal(chooseBritishVoice([{lang:'en-US',name:'George',localService:true}],true),null);
+ const long=('This is a deliberately long narration sentence. ').repeat(25).trim();
+ const chunks=splitNarration(long);assert(chunks.length>1);assert(chunks.every(s=>s.length<=200));assert.equal(chunks.join(' '),long);
+ assert.equal(splitNarration('').length,0);
+ assert.equal(voiceSettings({getItem:()=>'{'}).network,false);
+ assert.deepEqual(voiceSettings({getItem:()=>JSON.stringify({enabled:false,rate:99,volume:3,network:true})}),{enabled:false,rate:.92,volume:1,network:true});
+});
+test('private narrator waits for British voices, handles playback, pause, replay, cancellation and errors',async()=>{
+ const {PrivateNarrator}=await import('../everlasting/private-narrator.js');
+ let voices=[],listeners=new Map(),utterances=[],cancelled=0,paused=0,resumed=0;
+ const synth={getVoices:()=>voices,addEventListener:(k,v)=>listeners.set(k,v),removeEventListener:k=>listeners.delete(k),cancel:()=>cancelled++,pause:()=>paused++,resume:()=>resumed++,speak:u=>utterances.push(u)};
+ class Utterance{constructor(text){this.text=text}}
+ const storage={value:null,getItem(){return this.value},setItem(k,v){this.value=v}};
+ const n=new PrivateNarrator({win:{speechSynthesis:synth,SpeechSynthesisUtterance:Utterance},storage});
+ try{
+  assert.equal(n.state,'unavailable');assert.equal(n.speak('A line'),false);
+  voices=[{lang:'en-GB',name:'Daniel',localService:true}];listeners.get('voiceschanged')();assert.equal(n.state,'ready');
+  n.configure({rate:1.05,volume:.5});assert.equal(JSON.parse(storage.value).rate,1.05);
+  assert.equal(n.speak('A line'),true);let first=utterances.at(-1);assert.equal(first.lang,'en-GB');assert.equal(first.voice.name,'Daniel');assert.equal(first.rate,1.05);assert.equal(first.volume,.5);
+  first.onstart();assert.equal(n.state,'playing');n.togglePause();assert.equal(n.state,'paused');assert.equal(paused,1);n.togglePause();assert.equal(n.state,'playing');assert(resumed>=1);
+  n.speak('A replacement line');const second=utterances.at(-1);first.onend();first.onerror({error:'interrupted'});assert.equal(n.state,'loading');second.onstart();second.onend();assert.equal(n.detail,'Narration complete.');
+  n.speak('A blocked line');utterances.at(-1).onerror({error:'not-allowed'});assert.equal(n.state,'error');assert.match(n.detail,/blocked/);
+  n.configure({enabled:false});assert.equal(n.state,'muted');assert.equal(n.speak('Muted'),false);
+  n.configure({enabled:true});assert.equal(n.speak('New line'),true);n.stop();assert(cancelled>0);assert.equal(n.state,'ready');
+ }finally{n.destroy()}assert.equal(listeners.size,0);
+});
+test('recorded George AI voice test is a real saved clip and reports success or failure',async()=>{
+ const {PrivateNarrator,SAMPLE_FILE,SAMPLE_LINE}=await import('../everlasting/private-narrator.js');
+ const {voiceFiles}=await import('../everlasting/voice-ready.js');assert.equal(voiceFiles[SAMPLE_LINE],SAMPLE_FILE);
+ assert((await stat(asset('narration/'+SAMPLE_FILE))).size>1024);
+ let audio;class MockAudio{constructor(url){this.url=url;this.listeners={};audio=this;}addEventListener(k,v){this.listeners[k]=v;}play(){return Promise.resolve()}pause(){}removeAttribute(){}load(){}}
+ const n=new PrivateNarrator({win:{Audio:MockAudio}});
+ try{assert.equal(n.recordedTest(),true);assert.equal(n.state,'loading');assert(audio.url.endsWith(SAMPLE_FILE));audio.listeners.playing();assert.match(n.detail,/George/);audio.listeners.ended();assert.match(n.detail,/completed/);n.recordedTest();audio.listeners.error();assert.equal(n.state,'error');}finally{n.destroy();}
+});
+test('private narrator controls are attached to story and game and expose accessible diagnostics',async()=>{
+ const {narratorMarkup}=await import('../everlasting/private-narrator.js');
+ const markup=narratorMarkup('data-oc');assert.match(markup,/data-oc="voice-test"/);assert.match(markup,/data-oc="voice-stop"/);assert.match(markup,/data-narrator-setting="network"/);assert.match(markup,/role="status"/);
+ const story=await readFile(new URL('../everlasting/anniversary.js',import.meta.url),'utf8');const game=await readFile(new URL('../everlasting/secret-console.js',import.meta.url),'utf8');
+ assert.match(story,/narratorMarkup\(\)/);assert.match(game,/narratorMarkup\('data-oc'\)/);assert.match(story,/narrator\.destroy\(\)/);assert.match(game,/narrator\.recordedTest\(\)/);
+});
