@@ -3,6 +3,7 @@ name: Everlasting checks
 on:
   pull_request:
   push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -27,4 +28,7 @@ jobs:
       - name: Run Everlasting tests
         run: node --test scripts/everlasting.test.mjs
       - name: Check GitHub Pages asset budget
-        run: node scripts/check-pages-size.mjs
+        shell: bash
+        run: |
+          printf '## GitHub Pages storage\n\n' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/check-pages-size.mjs | tee -a "$GITHUB_STEP_SUMMARY"

@@ -52,4 +52,4 @@ node --test scripts/everlasting.test.mjs
 node scripts/check-pages-size.mjs
 ```
 
-GitHub Actions runs both commands and checks JavaScript syntax on pushes and pull requests. The test suite checks the rehearsal imports, project artwork and audio, the Director's draft insertion, and the private media upload and lookup logic. Start a static file server and open `#/everlasting/practice` to verify playback and controls in a browser.
+GitHub Actions runs both commands and checks JavaScript syntax on pull requests and pushes to `main`. The test suite checks the rehearsal imports, project artwork and audio, the Director's draft insertion, and the private media upload and lookup logic. Start a static file server and open `#/everlasting/practice` to verify playback and controls in a browser.
