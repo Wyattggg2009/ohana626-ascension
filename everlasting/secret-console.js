@@ -1,5 +1,5 @@
 import {html} from './ui.js';
-import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=voice-studio';
+import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=voice-studio-2';
 
 import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=1';
 
