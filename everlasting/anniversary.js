@@ -1,4 +1,4 @@
-import {mountConsole} from './secret-console.js?v=release-2';
+import {mountConsole} from './secret-console.js?v=compact-1';
 import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=release-2';
 import {directorAudioMarkup,playDirectorAudio,uploadDirectorAudio,checkDirectorAudio} from './director-audio.js?v=release-1';
 import { html, stationHeader } from './ui.js?v=admin-signout-1';
