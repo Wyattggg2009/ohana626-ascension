@@ -171,7 +171,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=expedition').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=camera-cuts').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -292,7 +292,10 @@ root.addEventListener('submit',async ev=>{const form=ev.target.closest('form');i
 root.addEventListener('click',async ev=>{const shareBtn=ev.target.closest('[data-share]');if(shareBtn){await handleLiveShare(shareBtn.dataset.share);return}const btn=ev.target.closest('[data-act]');if(!btn||busy)return;busy=true;try{await click(btn)}catch(err){console.warn(err);alertMsg(err.message||String(err),true);render()}finally{busy=false}});
 window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlasting(url()))window.OHANA_VOICE?.route(url());if(!isEverlasting(url()))notifyLiveRoute(url());if(role()==='player'&&prepared()&&!isEverlasting(url()))rpc('ohana_track',{p_page:url()}).catch(()=>{})}});
 async function boot(){
- const publicEvent=()=>['/everlasting','/everlasting/practice','/everlasting/practice/expedition'].includes(url());
+ const publicEvent=()=>{
+  const path=url();
+  return path==='/everlasting'||path==='/everlasting/practice'||path.startsWith('/everlasting/practice/');
+ };
  if(publicEvent())render();
  if(!cfg.url||!cfg.publishableKey||!cfg.adminEmail||!cfg.playerEmail){
   if(!publicEvent())configError('Your existing config.js is missing a valid Supabase URL, publishable key, or login aliases.');

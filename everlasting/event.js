@@ -1,3 +1,4 @@
+import { eventFilms, sceneFilm, showFilm } from './event-films.js';
 import { expeditionArt, expeditionImage } from './expedition-media.js';
 import { Atmosphere, Soundstage } from './atmosphere.js?v=expedition';
 import { calendar, downloadCertificate, sceneObjects, visualLayer } from './presentation.js';
@@ -44,9 +45,9 @@ class EventRun {
     window.addEventListener('keydown', event => this.key(event), { signal });
     window.addEventListener('online', () => this.reload(), { signal });
     document.addEventListener('visibilitychange', () => {
-      this.world?.pause(Boolean(this.cinema) || document.hidden || this.isPaused);
-      this.cinema?.pause(document.hidden || this.isPaused || !this.entered);
-      this.sound.pause(document.hidden || this.isPaused);
+      this.world?.pause(Boolean(this.cinema || this.filmDialog) || document.hidden || this.isPaused);
+      this.cinema?.pause(Boolean(this.filmDialog) || document.hidden || this.isPaused || !this.entered);
+      this.sound.pause(Boolean(this.filmDialog) || document.hidden || this.isPaused);
       this.scheduleCaption();
       if (!document.hidden) this.reload(true);
     }, { signal });
@@ -101,6 +102,8 @@ class EventRun {
       const state = await this.api(operation, query);
       if (this.closed) return;
       if (!state?.scene) {
+        this.filmDialog?.close();
+        this.filmDialog = null;
         const msg = state?.sealed
           ? 'Complete Day 20, unseal the final Storybook, and return at the authorized premiere time.'
           : 'The Director can prepare the event in OHANA Director Command.';
@@ -180,7 +183,10 @@ class EventRun {
     requestAnimationFrame(() => stage.classList.add('ev-impact'));
   }
   render(focus = false) {
+    this.filmDialog?.close();
+    this.filmDialog = null;
     this.world?.destroy();
+    this.world = undefined;
     if (this.cinema && this.cinemaPosition === this.state.position) this.cinemaPose = this.cinema.pose();
     else if (this.cinemaPosition !== this.state.position) this.cinemaPose = undefined;
     this.cinema?.destroy();
@@ -201,6 +207,11 @@ class EventRun {
       this.host.innerHTML = `<main class="ev ev-end" data-reduced="${this.settings.reduced}" data-scene-title tabindex="-1">
         <h1>${html(scene.title)}</h1>${(scene.beats ?? []).map(paragraph).join('')}
         ${this.practiceScenes ? expeditionPostcards() : ''}
+        <section class="ev-end-films" aria-labelledby="ev-end-films-title">
+          <h2 id="ev-end-films-title">Event cinematics</h2>
+          <div class="ev-actions">${Object.entries(eventFilms).map(([id,name])=>
+            buttons('scene-film',html(name),false,`data-film="${id}"`)).join('')}</div>
+        </section>
         <a class="ev-button ev-primary" href="${destination}">${label} ↗</a>
       </main>`;
       if (focus) focusTitle(this.host);
@@ -214,11 +225,16 @@ class EventRun {
     const cues = linesFor(scene);
     const note = cues[Math.min(this.beat, cues.length - 1)] ?? '';
     const previousOption = this.settingsOpen;
+    const filmId = sceneFilm(scene.world);
     this.host.innerHTML = `<main class="ev ev-run ${film ? 'ev-film' : ''} ${this.gesture ? 'ev-gesture' : ''}" data-framing="${html(scene.pace?.layout ?? '')}" data-theme="${theme}" data-reduced="${this.settings.reduced}" data-quality="${html(this.quality)}">
       <header class="ev-run-bar"><a class="ev-run-exit" href="${this.station}">← Exit</a>
       <span class="ev-small">OHANA–626 <span aria-hidden="true">/</span> ${this.practiceScenes ? 'DEVICE PRACTICE' : this.mode === 'preview' ? 'DIRECTOR REHEARSAL' : 'PROJECT EVERLASTING'}</span>
       <div class="ev-run-tools">${buttons('pause', this.paused ? 'Resume' : 'Pause')}${buttons('settings', 'Settings', false, 'aria-controls="ev-settings" aria-expanded="' + Boolean(previousOption) + '"')}
       <button type="button" class="ev-run-full" data-run="fullscreen" aria-label="Toggle fullscreen" ${document.fullscreenEnabled ? '' : 'hidden'}>⛶</button></div></header>
+      ${this.practiceScenes ? `<nav class="ev-rehearsal-tools" aria-label="Rehearsal controls">
+        <a class="ev-button ev-secondary" href="#/everlasting/practice/scenes">Scene picker</a>
+        ${buttons('restart-practice','Restart scene')}
+      </nav>` : ''}
       <section class="ev-stage${hasLocation?' ev-location-stage':''}${hasBridge?' ev-bridge-stage':''}" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
         <div class="ev-stage-back"></div><canvas class="ev-canvas" aria-hidden="true"></canvas>
         ${hasWorld ? '<div class="ev-world-surface" data-world-surface><canvas aria-hidden="true"></canvas><div class="ev-world-flare"></div></div>' : ''}
@@ -248,6 +264,7 @@ class EventRun {
             ${scene.counter_since ? '<p class="ev-clock" data-relationship-clock></p>' : ''}
             ${this.state.message ? '<p class="ev-director-note" role="status">Director · ' + html(this.state.message) + '</p>' : ''}
             ${this.field ? this.fieldKey() : ''}
+            ${filmId ? buttons('scene-film','Watch cinematic') : ''}
             ${film || this.gesture ? transcript(scene) : ''}
           </div>
           ${this.scenePanel()}
@@ -394,7 +411,7 @@ class EventRun {
   }
   scheduleCaption() {
     clearTimeout(this.captionTimer);
-    if (!this.scene || !isFilmScene(this.scene) || !this.entered || this.isPaused || this.pending
+    if (this.filmDialog || !this.scene || !isFilmScene(this.scene) || !this.entered || this.isPaused || this.pending
       || document.hidden || !this.settings.autoCaptions) return;
     if (this.beat < linesFor(this.scene).length-1) {
       this.captionTimer = setTimeout(() => this.showCaption(this.beat+1),captionDuration(this.scene,this.beat));
@@ -470,7 +487,7 @@ class EventRun {
       });
       this.cinemaPosition=this.state.position;
       this.world.pause(true);
-      this.cinema.pause(this.isPaused || document.hidden || !this.entered);
+      this.cinema.pause(Boolean(this.filmDialog) || this.isPaused || document.hidden || !this.entered);
     } catch { fallback(); }
     let last;
     surface.addEventListener('pointerdown',event=>{
@@ -581,6 +598,7 @@ class EventRun {
     avatar?.style.setProperty('--y', this.point.y + '%');
   }
   key(event) {
+    if (this.filmDialog) return;
     const key = event.key.toLowerCase();
     if (this.cinema?.explorable && !this.isPaused && !this.busy && !this.pending
       && !event.target?.closest?.('input,textarea,select')) {
@@ -616,6 +634,29 @@ class EventRun {
     const target = event.target.closest('[data-run]');
     if (!target || !this.scene) return;
     const action = target.dataset.run;
+    if (action === 'restart-practice' && this.practiceScenes) {
+      this.paused = false;
+      this.takePractice(this.state.position);
+      return;
+    }
+    if (action === 'scene-film') {
+      const id = this.scene.kind === 'end' ? target.dataset.film : sceneFilm(this.scene.world);
+      if (!Object.hasOwn(eventFilms,id) || this.filmDialog || typeof HTMLDialogElement === 'undefined') return;
+      this.world?.pause(true);
+      this.cinema?.pause(true);
+      this.sound.pause(true);
+      clearTimeout(this.captionTimer);
+      const dialog = showFilm(this.host,id,()=>{
+        if (this.closed || this.filmDialog !== dialog) return;
+        this.filmDialog = null;
+        this.world?.pause(Boolean(this.cinema) || document.hidden || this.isPaused);
+        this.cinema?.pause(document.hidden || this.isPaused || !this.entered);
+        this.sound.pause(document.hidden || this.isPaused);
+        this.scheduleCaption();
+      });
+      this.filmDialog = dialog;
+      return;
+    }
     if (action === 'settings') {
       this.settingsOpen = !this.settingsOpen;
       target.setAttribute('aria-expanded', this.settingsOpen);
@@ -915,6 +956,7 @@ class EventRun {
   }
   destroy() {
     this.abort.abort();
+    this.filmDialog?.close();
     clearInterval(this.poll);
     clearInterval(this.clock);
     clearTimeout(this.round);

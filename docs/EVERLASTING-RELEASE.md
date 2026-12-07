@@ -6,6 +6,7 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 | --- | --- |
 | `#/everlasting` | Premiere teaser and device checks |
 | `#/everlasting/practice` | Six interactive scenes using the public 3D assets |
+| `#/everlasting/practice/scenes` | Scene picker with direct links to each practice stop |
 | `#/everlasting/practice/expedition` | Start at the grotto and continue to the observatory |
 | `#/everlasting/play` | Cleared players after server authorization |
 | `#/everlasting/command` | Director settings and rehearsal |
@@ -35,6 +36,7 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 - For a scene without existing 3D scenery, select a location under **Add 3D scenery** in the scene editor. Preview the saved release to check the lighting, camera and timing alongside the scene's dialogue.
 - Add the returned paths to the appropriate scene fields, then choose **Check draft media**. It checks the paths in the current editor, including narration, artwork, and photos, and identifies scenes that reference unavailable files. Rehearse the saved release with the actual recordings to confirm playback and check that captions match.
 - Grotto and observatory artwork and ambient audio load when the player reaches those scenes. Low graphics uses smaller panoramas and floor textures. The device rehearsal ends with downloadable panorama artwork.
+- Open **Watch cinematic** in a supported chapter or select any of the six clips from the end of the event. Each clip defaults to 720p and starts muted. The 4K UHD option loads only when chosen. The shipped MP4s must total at least 400 MB, and the test suite checks that budget independently of the rest of the site.
 - The device rehearsal covers the public visuals. Before the premiere, verify the private release and media with actual Director and player logins. Confirm the intended Eastern launch time and run the private rehearsal on the devices that will be used for the event.
 
 ## Branch and data recovery

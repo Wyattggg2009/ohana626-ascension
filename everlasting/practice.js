@@ -30,30 +30,30 @@ export const sceneryPresets = {
 
 export const practiceScenes = [
   {
-    kind:'puzzle', mechanic:'gesture', title:'Light the bridge', chapter:1, theme:'indigo',
+    kind:'puzzle', mechanic:'gesture', id:'bridge', title:'Light the bridge', chapter:1, theme:'indigo',
     caption:'Wake the three relays. Use the markers on the bridge or the buttons below.',
     options:relays, world:{ ...sceneryPresets.Bridge, relays }, next_label:'Cross the bridge'
   },
   {
-    kind:'story', title:'Through the portal', chapter:2, theme:'cyan', cue:'portal',
+    kind:'story', id:'portal', title:'Through the portal', chapter:2, theme:'cyan', cue:'portal',
     caption:'The gate is open. Start the camera and watch the bridge give way to the valley.',
     beats:['The lookout is just ahead.'], world:sceneryPresets['Portal crossing'], next_label:'Visit the lookout'
   },
   {
-    kind:'story', title:'Send a light', chapter:3, theme:'aurora', cue:'dawn',
+    kind:'story', id:'lookout', title:'Send a light', chapter:3, theme:'aurora', cue:'dawn',
     caption:'At the lookout, send a light into the valley and follow it to the sky.',
     world:sceneryPresets['Valley lookout'],
     next_label:'Visit the courtyard'
   },
   {
-    kind:'story', title:'Explore the courtyard', chapter:4, theme:'amber', cue:'room',
+    kind:'story', id:'courtyard', title:'Explore the courtyard', chapter:4, theme:'amber', cue:'room',
     caption:'Step closer to the lantern or use the button below to inspect it.',
     objects:[{ label:'Lantern', body:'A tiny tide mark on the lantern points to the grotto under the courtyard.' }],
     world:{ ...sceneryPresets.Courtyard, points:[
       { id:'0', x:-1.5, y:2, z:-4, color:'#ffd78f', look:'lamp' }
     ] }, next_label:'Descend to the grotto'
   },
-  ...expeditionScenes(),
+  ...expeditionScenes().map((scene,index)=>({ ...scene, id:index===0?'grotto':'observatory' })),
   {
     kind:'end', title:'Practice complete',
     beats:['Take home the artwork from your last two stops.']
@@ -96,4 +96,10 @@ export function appendExpeditionScenes(scenes) {
     throw Error('The expedition would exceed the draft limit of 100 scenes or 400 KB.');
   }
   return next;
+}
+
+export function practiceStartAt(path) {
+  if (!path) return 0;
+  const id = path === 'expedition' ? 'grotto' : path;
+  return practiceScenes.findIndex(scene=>scene.id === id);
 }

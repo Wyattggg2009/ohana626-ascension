@@ -1,9 +1,10 @@
-import { mountTeaser } from './teaser.js?v=expedition';
-import { mountRun, noticePage } from './event.js?v=expedition';
-import { mountDirector } from './director.js?v=expedition';
+import { mountTeaser } from './teaser.js?v=camera-cuts';
+import { mountRun, noticePage } from './event.js?v=camera-cuts';
+import { mountDirector } from './director.js?v=camera-cuts';
 import { checkPrivateMedia } from './private-media.js';
-import { practiceScenes } from './practice.js';
-import { mountMuseum } from './museum.js?v=expedition';
+import { html, stationHeader } from './ui.js';
+import { practiceScenes, practiceStartAt } from './practice.js';
+import { mountMuseum } from './museum.js?v=camera-cuts';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const signIn = '<a class="ev-button ev-primary" href="#/login">Secure sign in ↗</a>';
@@ -30,9 +31,25 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
     return url;
   };
   if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
-  if (route === '/everlasting/practice' || route === '/everlasting/practice/expedition') {
-    const practiceStart=route.endsWith('/expedition') ? practiceScenes.findIndex(scene=>scene.world?.location==='grotto') : 0;
-    return mountRun(host,{ mode:'practice',practiceScenes,practiceStart });
+  const practice = route.match(/^\/everlasting\/practice(?:\/([^/]+))?$/);
+  if (practice) {
+    const id = practice[1];
+    const practiceStart = practiceStartAt(id);
+    if (practiceStart >= 0) return mountRun(host,{ mode:'practice',practiceScenes,practiceStart });
+    host.innerHTML = `<main class="ev ev-command">
+      ${stationHeader('#/everlasting','Premiere station',false)}
+      <section class="ev-workspace ev-rehearsal-picker">
+        <h1>Rehearsal scenes</h1>
+        ${id !== 'scenes' ? '<p>That scene link is unavailable. Choose a scene below.</p>' : '<p>Choose where to start testing. You can continue through the remaining scenes.</p>'}
+        <nav class="ev-desk-grid" aria-label="Rehearsal scenes">
+          ${practiceScenes.filter(scene=>scene.id).map(scene=>`<a class="ev-desk-card ev-rehearsal-card"
+            href="#/everlasting/practice/${scene.id}"><strong>${html(scene.title)}</strong><span>${html(scene.caption)}</span></a>`).join('')}
+        </nav>
+      </section>
+    </main>`;
+    host.querySelector('h1').tabIndex=-1;
+    host.querySelector('h1').focus();
+    return () => {};
   }
   if (!role) {
     noticePage(host,'OHANA clearance required','Sign in with your existing agent name and password.',signIn + exit);

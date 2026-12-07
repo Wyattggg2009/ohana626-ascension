@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { open, readFile, stat } from 'node:fs/promises';
 import test from 'node:test';
+import { eventFilms, filmUrl, sceneFilm } from '../everlasting/event-films.js';
 import { expeditionArt, expeditionImage } from '../everlasting/expedition-media.js';
-import { appendExpeditionScenes, practiceScenes } from '../everlasting/practice.js';
+import { appendExpeditionScenes, practiceScenes, practiceStartAt } from '../everlasting/practice.js';
 import { checkPrivateMedia, draftMedia, uploadPlan } from '../everlasting/private-media.js';
 
 test('the browser route and lazy-loaded 3D renderer resolve their imports', async () => {
@@ -131,4 +132,39 @@ test('media checks stop requesting more batches after cancellation', async () =>
   const statuses=await checkPrivateMedia(bucket,paths,()=>assert.fail('unexpected artwork request'),controller.signal);
   assert.equal(requests,1);
   assert.equal(statuses.size,0);
+});
+
+test('public rehearsal scene links and film mappings cover every playable stop', () => {
+  const stops=practiceScenes.filter(scene=>scene.id);
+  assert.equal(new Set(stops.map(scene=>scene.id)).size,stops.length);
+  for (const [position,scene] of stops.entries()) {
+    assert.equal(practiceStartAt(scene.id),position);
+    assert.equal(sceneFilm(scene.world),scene.id);
+  }
+  assert.equal(practiceStartAt('expedition'),practiceStartAt('grotto'));
+  assert.equal(practiceStartAt('missing-scene'),-1);
+});
+
+test('the shipped event films contain at least 400 MB with a lighter option for each stop', async context => {
+  let total = 0;
+  for (const id of Object.keys(eventFilms)) {
+    const full = new URL(filmUrl(id,'4k'));
+    const light = new URL(filmUrl(id,'720p'));
+    const [master,stream] = await Promise.all([stat(full),stat(light)]);
+    assert(master.size<100*1024*1024,`${id} falls outside GitHub file limits`);
+    assert(stream.size>0 && stream.size<master.size,`${id} is missing a smaller stream`);
+    for (const path of [full,light]) {
+      const file=await open(path);
+      try {
+        const header=Buffer.alloc(8);
+        await file.read(header);
+        assert.equal(header.toString('ascii',4,8),'ftyp',path.href);
+      } finally {
+        await file.close();
+      }
+    }
+    total += master.size+stream.size;
+  }
+  assert(total>=400_000_000,`Event films only total ${total} bytes`);
+  context.diagnostic('Event films: ' + (total/1_000_000).toFixed(2) + ' MB');
 });

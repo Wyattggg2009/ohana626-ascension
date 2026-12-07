@@ -43,6 +43,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
       <div class="ev-actions">
         <a class="ev-button ev-secondary" href="#/everlasting/practice">Play the 3D device rehearsal ↗</a>
         <a class="ev-button ev-secondary" href="#/everlasting/practice/expedition">Play the bonus expedition ↗</a>
+        <a class="ev-button ev-secondary" href="#/everlasting/practice/scenes">Choose a rehearsal scene ↗</a>
       </div>
     </section>
     <footer class="ev-footer"><span>OHANA-626 <b> / </b> THE FINAL TRANSMISSION</span><span>DECEMBER 14, 2026</span></footer>
