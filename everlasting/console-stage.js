@@ -60,10 +60,33 @@ function paint(ctx,w,h,info,t){
  label('● LIVE',w-45,10,'#a6dbad');
  for(let y=0;y<h;y+=2)box(0,y,w,1,'#07110e28');
 }
+// Selectors share exactly the same data and rules as the accessible equipment controls.
+export function cycleExperimentValue(panel,values,index,direction){
+ const options=panel?.groups?.[index]?.options;
+ if(!Array.isArray(options)||!options.length||!Number.isInteger(index)||![-1,1].includes(direction))return null;
+ const next=panel.groups.map((g,i)=>g.options.includes(values?.[i])?values[i]:g.options[0]);
+ const at=options.indexOf(next[index]);next[index]=options[(at+direction+options.length)%options.length];return next;
+}
+function drawExperiment(ctx,panel,values,index,total){
+ const w=512,h=256;ctx.fillStyle='#101d1c';ctx.fillRect(0,0,w,h);
+ const text=(v,x,y,size=13,color='#b9e6b5')=>{ctx.font='bold '+size+'px monospace';ctx.fillStyle=color;ctx.fillText(String(v),x,y);};
+ ctx.fillStyle='#2c4540';ctx.fillRect(0,0,w,35);text('EXPERIMENT MODULE '+String(index+1).padStart(2,'0')+' / '+total,12,23,15);
+ text(panel?.label||'Awaiting module',12,57,20,'#e0e9c9');
+ const groups=panel?.groups||[];
+ groups.forEach((g,i)=>{const y=76+i*30;ctx.fillStyle=i%2?'#1c302c':'#223a34';ctx.fillRect(9,y,w-18,26);text(String(i+1)+'. '+g.label,17,y+17,12,'#a4bdad');ctx.save();ctx.textAlign='right';text(values?.[i]??g.options[0],w-65,y+18,14,'#eff4c8');ctx.restore();});
+ text('SELECT WITH +/-  •  EXECUTE BELOW',12,244,12,'#a0bda8');
+}
+
 export function mountPhysicalStage(root,onAction){
  root.innerHTML='<div class="oc-stage-bar"><div><strong>REALITY CONTROL TERMINAL</strong><span data-oc-stage-label>EXTERNAL CAMERA • ONLINE</span></div><div class="oc-stage-view"><button type="button" data-stage="left" aria-label="Rotate console left">◀</button><button type="button" data-stage="center" aria-label="Center console">◎</button><button type="button" data-stage="right" aria-label="Rotate console right">▶</button><button type="button" data-stage="zoom" aria-label="Toggle close-up view">＋</button><button type="button" data-stage="quality" aria-label="Switch between 3D and lightweight view">3D</button></div></div><div class="oc-stage-window"><canvas class="oc-stage-fallback" width="320" height="180" aria-label="Animated external camera monitor"></canvas><div class="oc-stage-webgl" aria-hidden="true"></div><p class="oc-stage-help">Loading interactive console…</p></div><p class="oc-stage-transcript" data-stage-transcript hidden></p><div class="oc-stage-actions"><button class="oc-button" type="button" data-oc="reset">Reset</button><button class="oc-button" type="button" data-oc="toggle-inspect">Inspect equipment</button><button class="oc-button" type="button" data-oc="tab-archive">Archive</button><button class="oc-button" type="button" data-oc="mute">Sound on</button><button class="oc-button" type="button" data-oc="read-monitor">Read</button><button class="oc-button" type="button" data-oc="exit">Exit</button><button class="oc-button oc-primary" type="button" data-oc="finish" hidden>Continue</button></div><p class="oc-stage-caption">Click or tap the physical controls. Use the accessible controls below for precise input.</p>';
  const fallback=root.querySelector('.oc-stage-fallback'),ctx=fallback.getContext('2d'),surface=root.querySelector('.oc-stage-webgl'),help=root.querySelector('.oc-stage-help'),label=root.querySelector('[data-oc-stage-label]'),transcript=root.querySelector('[data-stage-transcript]');
- let info={},destroyed=false,visible=true,raf=0,last=0,epoch=performance.now(),signature='',three=null,lightweight=false,angle=0,desired=0,zoom=0,desiredZoom=0,pressAt=-100,previousRed=0;
+ let info={},labIndex=0,labOpen=false,destroyed=false,visible=true,raf=0,last=0,epoch=performance.now(),signature='',three=null,lightweight=false,angle=0,desired=0,zoom=0,desiredZoom=0,pressAt=-100,previousRed=0;
+ function currentLab(){return info.labs?.[labIndex];}
+ function refreshLab(){
+  if(!three)return;const panel=currentLab();const show=Boolean(labOpen&&info.open&&!info.ending&&panel&&!lightweight);
+  three.labGroup.visible=show;three.labRows.forEach((row,i)=>{row.visible=show&&i<(panel?.groups.length||0);});
+  if(show){drawExperiment(three.labCtx,panel,info.panels?.[panel.id],labIndex,info.labs.length);three.labTexture.needsUpdate=true;}
+ }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const renderFrame=now=>{
   if(destroyed)return;raf=requestAnimationFrame(renderFrame);
@@ -73,12 +96,12 @@ export function mountPhysicalStage(root,onAction){
  };
  function update(next){
   const sig=next.ending?.id||'idle';if(sig!==signature){epoch=performance.now();signature=sig;}
-  if((next.redCount||0)>previousRed)pressAt=performance.now();previousRed=next.redCount||0;info=next;root.querySelector('[data-oc="toggle-inspect"]').textContent=next.inspectOpen?'Hide equipment':'Inspect equipment';root.querySelector('[data-oc="toggle-inspect"]').setAttribute('aria-expanded',String(Boolean(next.inspectOpen)));root.querySelector('[data-oc="mute"]').textContent=next.muted?'Sound off':'Sound on';root.querySelector('[data-oc="finish"]').hidden=!next.ending?.final;transcript.textContent=next.ending?next.ending.title+' — '+next.ending.text:next.message||'';transcript.hidden=!transcript.textContent;label.textContent=(next.ending?'EVENT '+String(next.number).padStart(3,'0'):'CAMERA '+(next.open?'SERVICE':'ONLINE'))+' • '+(next.found||0)+' / '+(next.total||626);
+  if((next.redCount||0)>previousRed)pressAt=performance.now();previousRed=next.redCount||0;info=next;if(!next.open||next.ending){labOpen=false;labIndex=0;}refreshLab();root.querySelector('[data-oc="toggle-inspect"]').textContent=next.inspectOpen?'Hide equipment':'Inspect equipment';root.querySelector('[data-oc="toggle-inspect"]').setAttribute('aria-expanded',String(Boolean(next.inspectOpen)));root.querySelector('[data-oc="mute"]').textContent=next.muted?'Sound off':'Sound on';root.querySelector('[data-oc="finish"]').hidden=!next.ending?.final;transcript.textContent=next.ending?next.ending.title+' — '+next.ending.text:next.message||'';transcript.hidden=!transcript.textContent;label.textContent=(next.ending?'EVENT '+String(next.number).padStart(3,'0'):'CAMERA '+(next.open?'SERVICE':'ONLINE'))+' • '+(next.found||0)+' / '+(next.total||626);
   if(three){three.screw.visible=Boolean(next.tool);three.drawer.position.z=next.tool?1.92:1.66;three.drawerHandle.position.z=next.tool?2.07:1.81;three.tool.visible=Boolean(next.tool);three.hatch.rotation.x=next.open?-.72:0;three.hatch.position.y=next.open?1.42:1.13;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open)&&(!o.userData.coverUntilOpen||!next.open);});}
   if(ctx)paint(ctx,320,180,info,0);
  }
  const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;}):null;observer?.observe(root);
- function setLight(value){lightweight=value;root.classList.toggle('oc-stage-lite',value||!three);root.querySelector('[data-stage="quality"]').textContent=value||!three?'Lite':'3D';root.querySelector('[data-stage="quality"]').setAttribute('aria-pressed',String(value||!three));help.textContent=value||!three?'Lightweight animated monitor. All controls are available below.':'Drag-free camera • click the equipment or use the arrows.';}
+ function setLight(value){lightweight=value;refreshLab();root.classList.toggle('oc-stage-lite',value||!three);root.querySelector('[data-stage="quality"]').textContent=value||!three?'Lite':'3D';root.querySelector('[data-stage="quality"]').setAttribute('aria-pressed',String(value||!three));help.textContent=value||!three?'Lightweight animated monitor. All controls are available below.':'Drag-free camera • click the equipment or use the arrows.';}
  function action(ev){const b=ev.target.closest('[data-stage]');if(!b)return;const a=b.dataset.stage;if(a==='left')desired=Math.max(-.7,desired-.22);if(a==='right')desired=Math.min(.7,desired+.22);if(a==='center'){desired=0;desiredZoom=0;}if(a==='zoom'){desiredZoom=desiredZoom?0:1;b.textContent=desiredZoom?'−':'＋';}if(a==='quality'&&three)setLight(!lightweight);}
  root.addEventListener('click',action);raf=requestAnimationFrame(renderFrame);root.classList.add('oc-stage-lite');
  async function build(){
@@ -190,13 +213,36 @@ export function mountPhysicalStage(root,onAction){
    const coverTag=textPlane('FIELD ACCESS',-1.48,1.03,1.05,'drawer');coverTag.userData.coverUntilOpen=true;
    const monitorFrame=box(4.28,.09,.10,dark,0,1.26,-.62);box(4.28,.09,.10,dark,0,3.06,-.62);
 
+   // A physical swing-out experiment terminal. Native controls remain available.
+   const labGroup=new T.Group();labGroup.position.set(0,2.2,-.25);scene.add(labGroup);labGroup.visible=false;
+   const labCanvas=document.createElement('canvas');labCanvas.width=512;labCanvas.height=256;const labCtx=labCanvas.getContext('2d');if(!labCtx)throw Error('Experiment display unavailable');
+   const labTexture=new T.CanvasTexture(labCanvas);labTexture.minFilter=T.LinearFilter;labTexture.magFilter=T.LinearFilter;
+   function labMesh(g,m,x,y,z,act,value,parent=labGroup){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);if(act){o.userData.action=act;o.userData.value=value;controls.push(o);}return o;}
+   const lb=(w,h,d,m,x,y,z,act,value,parent)=>labMesh(new T.BoxGeometry(w,h,d),m,x,y,z,act,value,parent);
+   lb(4.15,2.02,.18,edge,0,0,0);lb(3.98,1.86,.035,metal,0,0,.105);
+   labMesh(new T.PlaneGeometry(3.07,1.53),new T.MeshBasicMaterial({map:labTexture}),-.36,.08,.14);
+   const labRows=[];
+   const buttonLabel=(label,x,y,act,value,parent=labGroup)=>{
+    lb(.34,.22,.10,brass,x,y,.18,act,value,parent);
+    const c=document.createElement('canvas');c.width=96;c.height=64;const p=c.getContext('2d');p.fillStyle='#303b35';p.fillRect(0,0,96,64);p.fillStyle='#e6e8bd';p.textAlign='center';p.font='bold 32px monospace';p.fillText(label,48,43);
+    const tex=new T.CanvasTexture(c);labMesh(new T.PlaneGeometry(.30,.18),new T.MeshBasicMaterial({map:tex}),x,y,.236,act,value,parent);
+   };
+   for(let i=0;i<5;i++){const row=new T.Group();labGroup.add(row);labRows.push(row);buttonLabel('−',1.37,.39-i*.23,'lab-cycle',i+':-1',row);buttonLabel('+',1.76,.39-i*.23,'lab-cycle',i+':1',row);}
+   buttonLabel('◀',-1.63,-.79,'lab-prev');buttonLabel('▶',-1.22,-.79,'lab-next');buttonLabel('GO',.98,-.79,'lab-commit');buttonLabel('×',1.76,.77,'lab-close');
+
    const resize=()=>{const w=Math.max(1,surface.clientWidth),h=Math.max(1,surface.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1.25?62:w/h<1.6?53:45;camera.updateProjectionMatrix();};
    const ro=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;ro?.observe(surface);window.addEventListener('resize',resize);
    const ray=new T.Raycaster(),pointer=new T.Vector2();
-   const pick=ev=>{if(lightweight)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(scene.children.filter(o=>o.visible),true);const nearest=hits.find(hit=>hit.object.visible&&hit.object.parent?.visible!==false);if(!nearest)return;let obj=nearest.object;while(obj&&!obj.userData?.action)obj=obj.parent;return obj&&controls.includes(obj)&&(!info.ending||['reset','monitor-view'].includes(obj.userData.action))?obj.userData:undefined;};
-   const hit=ev=>{const a=pick(ev);if(!a)return;if(a.action==='monitor-view'){desiredZoom=desiredZoom?0:1;root.querySelector('[data-stage="zoom"]').textContent=desiredZoom?'−':'＋';return;}onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
+   const pick=ev=>{if(lightweight)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(scene.children.filter(o=>o.visible),true);const visibleTree=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};const nearest=hits.find(hit=>visibleTree(hit.object));if(!nearest)return;let obj=nearest.object;while(obj&&!obj.userData?.action)obj=obj.parent;return obj&&controls.includes(obj)&&(!info.ending||['reset','monitor-view'].includes(obj.userData.action))?obj.userData:undefined;};
+   const hit=ev=>{const a=pick(ev);if(!a)return;
+    if(a.action==='tab-labs'&&info.open){labOpen=true;labIndex=0;desired=0;refreshLab();return;}
+    if(a.action==='lab-close'){labOpen=false;refreshLab();return;}
+    if(a.action==='lab-prev'||a.action==='lab-next'){const n=info.labs?.length||1;labIndex=(labIndex+(a.action==='lab-next'?1:-1)+n)%n;refreshLab();return;}
+    if(a.action==='lab-cycle'){const p=currentLab();if(p)onAction('panel-cycle:'+p.id,a.value);return;}
+    if(a.action==='lab-commit'){const p=currentLab();if(p)onAction('commit:'+p.id);return;}
+    if(a.action==='monitor-view'){desiredZoom=desiredZoom?0:1;root.querySelector('[data-stage="zoom"]').textContent=desiredZoom?'−':'＋';return;}onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
    const lost=ev=>{ev.preventDefault();setLight(true);};renderer.domElement.addEventListener('webglcontextlost',lost);
-   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
+   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,labGroup,labRows,labCtx,labTexture,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
    if(destroyed){three.dispose();return;}setLight(false);resize();update(info);
   }catch(err){renderer?.dispose();surface.replaceChildren();three=null;setLight(true);help.textContent='3D unavailable on this device. The animated monitor and all puzzle controls still work.';}
  }
