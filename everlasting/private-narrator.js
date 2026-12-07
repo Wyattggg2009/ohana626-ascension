@@ -1,0 +1,58 @@
+// Shared private narration engine. No private text is transmitted to an external TTS API.
+// Browser voices marked non-local may use a network service; prefer verified local voices.
+export const SAMPLE_LINE='Good evening. The narrator has been given a microphone. This was a mistake.';
+export const SAMPLE_FILE='reaction-2576db07667c00991ec1.mp3';
+export function chooseBritishVoice(voices=[],allowNetwork=false){
+ const eligible=voices.filter(v=>/^en[-_]GB$/i.test(v.lang||'')&&(allowNetwork||v.localService===true));
+ const score=v=>(v.localService?100:0)+(/george|daniel|ryan|oliver|arthur|guy/i.test(v.name)?30:0)+(/natural|enhanced|premium/i.test(v.name)?15:0)+(v.default?1:0);
+ return [...eligible].sort((a,b)=>score(b)-score(a)||String(a.name).localeCompare(String(b.name)))[0]||null;
+}
+export function splitNarration(text,max=200){
+ const words=String(text??'').trim().split(/\s+/).filter(Boolean),chunks=[];let current='';
+ for(const word of words){if(current&&current.length+word.length+1>max){chunks.push(current);current='';}if(word.length>max){if(current){chunks.push(current);current='';}for(let i=0;i<word.length;i+=max)chunks.push(word.slice(i,i+max));}else current+=(current?' ':'')+word;}if(current)chunks.push(current);return chunks;
+}
+export function voiceSettings(storage){
+ try{const v=JSON.parse(storage?.getItem('ohana-narrator-settings-v1')||'{}');return {enabled:v.enabled!==false,rate:[.82,.92,1.05].includes(v.rate)?v.rate:.92,volume:Number.isFinite(v.volume)?Math.max(0,Math.min(1,v.volume)):.85,network:v.network===true};}catch{return {enabled:true,rate:.92,volume:.85,network:false};}
+}
+export class PrivateNarrator{
+ constructor({win=globalThis.window,storage,onStatus=()=>{}}={}){
+  this.win=win;this.synth=win?.speechSynthesis;this.settings=voiceSettings(storage);this.storage=storage;this.onStatus=onStatus;this.serial=0;this.state='ready';this.detail='Tap Listen to start narration.';this.last='';this.current=null;this.audio=null;
+  this.changed=()=>this.refresh();this.synth?.addEventListener?.('voiceschanged',this.changed);this.refresh();
+ }
+ get voice(){return chooseBritishVoice(this.synth?.getVoices?.()||[],this.settings.network);}
+ get snapshot(){const v=this.voice;return {state:this.state,detail:this.detail,voice:v?.name||'',local:v?.localService===true,available:Boolean(this.synth&&this.win?.SpeechSynthesisUtterance),...this.settings};}
+ report(state,detail){this.state=state;this.detail=detail;this.onStatus(this.snapshot);}
+ refresh(){if(['ready','unavailable','muted'].includes(this.state)){const v=this.voice;this.report(!this.settings.enabled?'muted':v?'ready':'unavailable',!this.settings.enabled?'Narration off. Captions remain available.':v?'Ready: '+v.name+' · British English':'No eligible British voice yet. Try the recorded George test, or enable network voices.');}else this.onStatus(this.snapshot);}
+ configure(patch){this.settings={...this.settings,...patch};try{this.storage?.setItem('ohana-narrator-settings-v1',JSON.stringify(this.settings));}catch{}if(!this.settings.enabled)this.stop('muted','Narration off. Captions remain available.');else if(!['playing','paused','loading'].includes(this.state))this.refresh();}
+ stop(state='ready',detail='Narration stopped.'){this.serial++;clearTimeout(this.watchdog);this.watchdog=null;this.current=null;const a=this.audio;this.audio=null;if(a){a.pause();a.removeAttribute('src');a.load();}this.synth?.cancel?.();this.report(state,detail);}
+ speak(text,{force=false}={}){
+  const line=String(text??'').trim();if(!line)return false;this.last=line;if(!this.settings.enabled&&!force)return false;
+  this.stop();const voice=this.voice;if(!voice||!this.win?.SpeechSynthesisUtterance){this.report('unavailable','British voice unavailable. Captions are ready; try the recorded test or voice settings.');return false;}
+  const token=this.serial, chunks=splitNarration(line);let i=0;
+  const next=()=>{if(token!==this.serial)return;clearTimeout(this.watchdog);if(i>=chunks.length){this.current=null;this.report('ready','Narration complete.');return;}
+   const u=new this.win.SpeechSynthesisUtterance(chunks[i++]);this.current=u;u.lang='en-GB';u.voice=voice;u.rate=this.settings.rate;u.volume=this.settings.volume;u.pitch=1;
+   const fail=reason=>{if(token!==this.serial||this.current!==u)return;this.stop('error',reason);};
+   u.onstart=()=>{if(token!==this.serial||this.current!==u)return;clearTimeout(this.watchdog);this.report('playing','Speaking · '+voice.name);this.watchdog=setTimeout(()=>fail('Narration stalled. Tap Listen to retry.'),Math.max(35000,u.text.length*400));};
+   u.onend=()=>{if(token===this.serial&&this.current===u)next();};u.onerror=ev=>fail(ev?.error==='not-allowed'?'Audio blocked. Tap Listen to enable it.':'Narration could not play. Tap Listen to retry.');
+   this.report('loading','Starting British narrator…');this.watchdog=setTimeout(()=>fail('Voice did not start. Tap Listen to retry.'),8000);
+   try{this.synth.resume?.();this.synth.speak(u);}catch{fail('Speech unavailable. Captions remain available.');}
+  };next();return true;
+ }
+ recordedTest(){
+  this.stop();if(!this.win?.Audio){this.report('unavailable','Recorded audio unavailable.');return false;}const token=this.serial,a=new this.win.Audio(new URL('./world-assets/narration/'+SAMPLE_FILE,import.meta.url).href);this.audio=a;a.volume=this.settings.volume;a.preload='auto';const fail=()=>{if(token===this.serial&&this.audio===a)this.stop('error','Recorded audio blocked or unavailable. Tap Test George again.');};
+  a.addEventListener('playing',()=>{if(token===this.serial){clearTimeout(this.watchdog);this.report('playing','Playing recorded AI voice · George');}},{once:true});a.addEventListener('ended',()=>{if(token===this.serial){this.audio=null;this.report('ready','Recorded George test completed.');}},{once:true});a.addEventListener('error',fail,{once:true});this.report('loading','Loading recorded George test…');this.watchdog=setTimeout(fail,10000);try{Promise.resolve(a.play()).catch(fail);}catch{fail();}return true;
+ }
+ togglePause(){if(this.state==='paused'){if(this.audio){this.audio.play().catch(()=>this.report('error','Tap Listen to retry.'));}else this.synth?.resume?.();this.report('playing','Narration resumed.');if(this.current){const token=this.serial;this.watchdog=setTimeout(()=>{if(token===this.serial)this.stop('error','Narration stalled. Tap Listen to retry.');},60000);}}else if(this.state==='playing'){clearTimeout(this.watchdog);if(this.audio)this.audio.pause();else this.synth?.pause?.();this.report('paused','Narration paused.');}}
+ destroy(){this.synth?.removeEventListener?.('voiceschanged',this.changed);this.onStatus=()=>{};this.stop();}
+}
+export function narratorMarkup(attr='data-secret'){
+ return '<section class="ohana-narrator" aria-label="British narrator controls"><div class="ohana-narrator-heading"><span class="ohana-narrator-icon" aria-hidden="true">◉</span><div><strong>British narrator</strong><p data-narrator-status role="status">Checking voice…</p></div></div><div class="ohana-narrator-actions"><button type="button" '+attr+'="listen">▶ Listen</button><button type="button" '+attr+'="voice-pause">Pause</button><button type="button" '+attr+'="voice-stop">Stop</button><button type="button" '+attr+'="voice-test">Test George</button><button type="button" '+attr+'="voice" aria-pressed="true">Narration on</button></div><details><summary>Voice settings &amp; diagnostics</summary><p data-narrator-info></p><label>Speed <select data-narrator-setting="rate"><option value=".82">Slow</option><option value=".92">Normal</option><option value="1.05">Fast</option></select></label><label>Volume <input type="range" min="0" max="1" step=".05" data-narrator-setting="volume"></label><label><input type="checkbox" data-narrator-setting="network"> Allow online browser voices (may send narration text to your device provider)</label><p>George is a prerecorded AI voice sample. Custom story lines use an available British browser voice. Captions are always available.</p></details></section>';
+}
+export function updateNarratorUI(root,state){
+ for(const e of root.querySelectorAll('[data-narrator-status]'))e.textContent=state.detail;
+ for(const e of root.querySelectorAll('[data-narrator-info]'))e.textContent=state.voice?'Selected: '+state.voice+(state.local?' · on-device':' · online voice'):'No British voice selected. '+(state.available?'Speech API available.':'Speech API unavailable.');
+ for(const e of root.querySelectorAll('[data-secret="voice"],[data-oc="voice"]')){e.textContent=state.enabled?'Narration on':'Narration off';e.setAttribute('aria-pressed',String(state.enabled));}
+ for(const e of root.querySelectorAll('[data-secret="voice-pause"],[data-oc="voice-pause"]')){e.textContent=state.state==='paused'?'Resume':'Pause';e.disabled=!['playing','paused'].includes(state.state);}
+ for(const e of root.querySelectorAll('[data-narrator-setting]')){const k=e.dataset.narratorSetting;if(k==='network')e.checked=state.network;else if(e!==root.ownerDocument?.activeElement)e.value=String(state[k]);}
+}
+export function narratorSetting(engine,target){const k=target.dataset.narratorSetting;if(k==='network')engine.configure({network:target.checked});if(k==='rate'&&[.82,.92,1.05].includes(Number(target.value)))engine.configure({rate:Number(target.value)});if(k==='volume'&&Number.isFinite(Number(target.value)))engine.configure({volume:Math.max(0,Math.min(1,Number(target.value)))});}
