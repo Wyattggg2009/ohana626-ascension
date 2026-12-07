@@ -1,5 +1,5 @@
 import {html} from './ui.js';
-import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=reset-bezel';
+import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=ui-polish';
 
 export function freshPanel(){return {counts:{},panels:{},tool:false,open:false,code:'',dial:0,sequence:[],message:'',ending:null};}
 export function completionCount(found,config){return config.endings.filter(e=>!e.final&&found.has(e.id)).length;}
