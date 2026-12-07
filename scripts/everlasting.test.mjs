@@ -461,3 +461,21 @@ test('private narrator controls are attached to story and game and expose access
  const story=await readFile(new URL('../everlasting/anniversary.js',import.meta.url),'utf8');const game=await readFile(new URL('../everlasting/secret-console.js',import.meta.url),'utf8');
  assert.match(story,/narratorMarkup\(\)/);assert.match(game,/narratorMarkup\('data-oc'\)/);assert.match(story,/narrator\.destroy\(\)/);assert.match(game,/narrator\.recordedTest\(\)/);
 });
+
+
+test('recorded British fallback uses only existing public reaction clips',async()=>{
+ const {georgeReactionFile,PrivateNarrator}=await import('../everlasting/private-narrator.js');
+ const categories=['story','keypad','radio','matrix','constellations','portal','time machine','command','patience','personal','final','switches'];
+ for(const category of categories){assert.match(georgeReactionFile(category),/^reaction-[a-f0-9]+\.mp3$/);assert((await stat(asset('narration/'+georgeReactionFile(category)))).size>1024);}
+ let audio;class FakeAudio{constructor(url){this.url=url;this.listeners={};audio=this;}addEventListener(k,v){this.listeners[k]=v;}play(){return Promise.reject(Object.assign(new Error('blocked'),{name:'NotAllowedError'}));}pause(){}removeAttribute(){}load(){}}
+ const n=new PrivateNarrator({win:{Audio:FakeAudio}});
+ try{assert.equal(n.speak('private caption',{reaction:'matrix'}),true);await Promise.resolve();await Promise.resolve();assert.equal(n.state,'blocked');assert(audio.url.endsWith(georgeReactionFile('matrix')));audio.play=()=>Promise.resolve();n.togglePause();audio.listeners.playing();assert.equal(n.state,'playing');audio.listeners.ended();assert.match(n.detail,/Full caption/);}finally{n.destroy();}
+});
+test('private voice upload verification is slot-safe and never returns signed URLs to the UI',async()=>{
+ const {directorAudioSlots,directorAudioPath,checkDirectorAudio,uploadDirectorAudio,playDirectorAudio}=await import('../everlasting/director-audio.js');
+ assert.equal(directorAudioSlots.length,10);assert.equal(new Set(directorAudioSlots).size,10);assert.throws(()=>directorAudioPath('../other'));
+ const calls=[];const client={storage:{from(bucket){assert.equal(bucket,'ohana-director-audio');return {createSignedUrl:async path=>({data:path==='final.mp3'?null:{signedUrl:'https://example.invalid/private'},error:path==='final.mp3'?Error('sealed'):null}),upload:async(path,file)=>{calls.push(path);return {error:null};}}}}};
+ const results=await checkDirectorAudio(client);assert.equal(results.filter(r=>r.available).length,9);assert(results.every(r=>Object.keys(r).sort().join(',')==='available,slot'));
+ await assert.rejects(uploadDirectorAudio(client,'welcome',{name:'final.mp3',size:2048}),/matching welcome/);await uploadDirectorAudio(client,'welcome',{name:'welcome.mp3',size:2048});assert.deepEqual(calls,['welcome.mp3']);
+ const n={serial:0,stop(){this.serial++},report(state){this.state=state},playRecording(){this.played=true;return true;}};assert.equal(await playDirectorAudio(client,n,'welcome'),true);assert(n.played);assert.equal(await playDirectorAudio(client,n,'final'),false);assert.equal(n.state,'unavailable');
+});
