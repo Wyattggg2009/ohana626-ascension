@@ -1,5 +1,5 @@
 import { countdownMarkup, mountCountdown } from './countdown.js';
-import { mountDailyCountdown } from './daily-countdown.js?v=1';
+import { mountDailyCountdown } from './daily-countdown.js?v=2';
 import { html, icon, preferences, savePreferences, stationHeader } from './ui.js';
 
 const stations = [
