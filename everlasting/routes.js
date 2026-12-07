@@ -1,7 +1,7 @@
-import { mountTeaser } from './teaser.js';
-import { mountRun, noticePage } from './event.js?v=finale-cut';
-import { mountDirector } from './director.js?v=finale-cut';
-import { mountMuseum } from './museum.js?v=finale-cut';
+import { mountTeaser } from './teaser.js?v=live-3d';
+import { mountRun, noticePage } from './event.js?v=live-3d';
+import { mountDirector } from './director.js?v=live-3d';
+import { mountMuseum } from './museum.js?v=live-3d';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const signIn = '<a class="ev-button ev-primary" href="#/login">Secure sign in ↗</a>';

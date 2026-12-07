@@ -23,6 +23,13 @@ The [verification report](FINAL-TRANSMISSION-VERIFICATION.md) records the checks
 5. Upload the private kit’s artwork using the paths in its setup guide. In the scene editor, add Wyatt’s recorded narration and its verbatim transcript. Review the draft letter and add any optional photos or memories approved for inclusion.
 6. Use the private walkthrough and recording script to check each act at the intended difficulty. Time a normal run on the target devices before approving release.
 
+## Rehearse the 3D ending
+
+- The updated private scene package enables live 3D during the transformation, reveal and post-credits scenes. Open the transformation from Director Command or use `#/everlasting/rehearse/24` for this cut.
+- Start playback to enable the film score and timed audio cues. The camera follows the scene automatically. Use the camera controls or drag the scenery to look around. The light interaction is available in selected scenes.
+- **Reduce motion and effects** holds the camera steady. **Use 3D scenes when supported** enables the WebGL 2 renderer. Unsupported devices and Director **Lightweight mode** use the illustrated version and the same checkpoints.
+- The site serves a pinned Three.js 0.187.0 browser bundle under its MIT license. The private scene release supplies the scene arrangements and figure geometry.
+
 ## Director Command
 
 - **Premiere settings** accepts a timestamp with an offset. On December 14 in New York use `-05:00`. For example, `2026-12-14T19:00:00-05:00` means 7:00 p.m. Eastern. The countdown consults the server’s clock.

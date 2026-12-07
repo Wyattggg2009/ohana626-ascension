@@ -96,8 +96,10 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
     if (type === 'graphics') {
       const surface = document.createElement('canvas');
       const canvas = Boolean(surface.getContext('2d'));
+      const graphics = document.createElement('canvas').getContext('webgl2');
       const touch = navigator.maxTouchPoints > 0;
-      report('graphics', [canvas ? 'Canvas ready' : 'Basic display ready', touch ? 'Touch supported' : 'Keyboard and pointer', settings.quality + ' graphics selected', settings.reduced ? 'Reduced motion on' : '', document.fullscreenEnabled ? 'Fullscreen supported' : 'Windowed playback'].filter(Boolean).join(' · '));
+      report('graphics', [canvas ? 'Canvas ready' : 'Basic display ready', graphics ? '3D available' : 'Illustrated playback available', touch ? 'Touch supported' : 'Keyboard and pointer', settings.quality + ' graphics selected', settings.reduced ? 'Reduced motion on' : '', document.fullscreenEnabled ? 'Fullscreen supported' : 'Windowed playback'].filter(Boolean).join(' · '));
+      graphics?.getExtension('WEBGL_lose_context')?.loseContext();
       savePreferences(settings);
     }
     if (type === 'sound') {

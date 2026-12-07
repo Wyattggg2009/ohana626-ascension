@@ -30,18 +30,21 @@ export class Soundstage {
     if (!this.context || this.paused || !this.settings.effects || this.context.state !== 'running') return;
     const { context } = this;
     const at = context.currentTime;
-    if (type === 'resolve') {
-      [261.63,329.63,392,523.25].forEach((frequency,index) => {
+    if (['resolve','starlight','swell'].includes(type)) {
+      const frequencies={resolve:[261.63,329.63,392,523.25],starlight:[392,523.25,659.25,783.99],swell:[65.41,98,130.81,196,261.63]};
+      frequencies[type].forEach((frequency,index) => {
         const tone = context.createOscillator();
         const envelope = context.createGain();
-        const note = at + index * 0.13;
+        const rise = type === 'swell' ? 0.9 : 0.10;
+        const tail = type === 'swell' ? 3.4 : 1.2;
+        const note = at + index * (type === 'swell' ? 0.22 : 0.13);
         tone.frequency.value = frequency;
         envelope.gain.setValueAtTime(0.001,note);
-        envelope.gain.linearRampToValueAtTime(0.05 * this.settings.effects,note + 0.10);
-        envelope.gain.exponentialRampToValueAtTime(0.001,note + 1.2);
+        envelope.gain.linearRampToValueAtTime(0.05 * this.settings.effects,note + rise);
+        envelope.gain.exponentialRampToValueAtTime(0.001,note + tail);
         tone.connect(envelope).connect(context.destination);
         tone.start(note);
-        tone.stop(note + 1.22);
+        tone.stop(note + tail + .02);
       });
       return;
     }

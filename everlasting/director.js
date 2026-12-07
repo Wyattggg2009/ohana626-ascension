@@ -1,5 +1,5 @@
 import { difficulties, easternTime, html, stationHeader } from './ui.js';
-import { downloadReport, noticePage } from './event.js?v=finale-cut';
+import { downloadReport, noticePage } from './event.js?v=live-3d';
 
 function action(command, name, extra = '') {
   return `<button type="button" class="ev-button ev-secondary" data-command="${command}" ${extra}>${name}</button>`;

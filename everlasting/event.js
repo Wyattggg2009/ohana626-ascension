@@ -1,10 +1,11 @@
-import { Atmosphere, Soundstage } from './atmosphere.js?v=finale-cut';
+import { Atmosphere, Soundstage } from './atmosphere.js?v=live-3d';
 import { calendar, downloadCertificate, sceneObjects, visualLayer } from './presentation.js';
 import { captionDuration, dateDials, isFilmScene, lights, linesFor, transcript } from './cinema.js';
-import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=finale-cut';
+import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=live-3d';
 
 const pad = value => String(value).padStart(2, '0');
 const safeArt = new Set(['signal','facility','alarm','amber','cyan','indigo','collapse','void','frost','aurora','blackout']);
+const worldModes = new Set(['gate','crossing','horizon','afterglow']);
 const focusTitle = host => host.querySelector('[data-scene-title]')?.focus({ preventScroll:true });
 const paragraph = value => value ? `<p>${html(value)}</p>` : '';
 const buttons = (command, label, primary = false, more = '') => `<button type="button" class="ev-button ${primary ? 'ev-primary' : 'ev-secondary'}" data-run="${command}" ${more}>${label.replace(/ ↗$/,' <span aria-hidden="true">↗</span>')}</button>`;
@@ -32,7 +33,8 @@ class EventRun {
     window.addEventListener('keydown', event => this.key(event), { signal });
     window.addEventListener('online', () => this.reload(), { signal });
     document.addEventListener('visibilitychange', () => {
-      this.world?.pause(document.hidden || this.isPaused);
+      this.world?.pause(Boolean(this.cinema) || document.hidden || this.isPaused);
+      this.cinema?.pause(document.hidden || this.isPaused || !this.entered);
       this.sound.pause(document.hidden || this.isPaused);
       this.scheduleCaption();
       if (!document.hidden) this.reload(true);
@@ -76,6 +78,7 @@ class EventRun {
           : 'The Director can prepare the event in OHANA Director Command.';
         this.state = null;
         this.world?.destroy();
+        this.cinema?.destroy();
         this.sound.stopVoice();
         noticePage(this.host, state?.sealed ? 'Transmission sealed' : 'Transmission on standby', msg,
           `<a class="ev-button ev-primary" href="#/${this.mode === 'preview' ? 'everlasting/command' : 'everlasting'}">Return to station</a>
@@ -126,6 +129,7 @@ class EventRun {
     const newEffect = state.revision !== this.state?.revision ? state.effect : undefined;
     this.state = state;
     if (reset) {
+      this.cinemaPosition = null;
       this.beat = 0;
       this.object = undefined;
       this.selected = [];
@@ -149,9 +153,14 @@ class EventRun {
   }
   render(focus = false) {
     this.world?.destroy();
+    if (this.cinema && this.cinemaPosition === this.state.position) this.cinemaPose = this.cinema.pose();
+    else if (this.cinemaPosition !== this.state.position) this.cinemaPose = undefined;
+    this.cinema?.destroy();
+    this.cinema = undefined;
     const { scene } = this.state;
     clearTimeout(this.captionTimer);
     const film = isFilmScene(scene);
+    const hasWorld = worldModes.has(scene.world?.mode) && this.settings.cinema3d && !this.state.safe;
     const theme = safeArt.has(scene.theme) ? scene.theme : 'signal';
     const cue = this.state.music ?? scene.cue;
     this.sound.mood(theme,
@@ -182,6 +191,7 @@ class EventRun {
       <button type="button" class="ev-run-full" data-run="fullscreen" aria-label="Toggle fullscreen" ${document.fullscreenEnabled ? '' : 'hidden'}>⛶</button></div></header>
       <section class="ev-stage" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
         <div class="ev-stage-back"></div><canvas class="ev-canvas" aria-hidden="true"></canvas>
+        ${hasWorld ? '<div class="ev-world-surface" data-world-surface><canvas aria-hidden="true"></canvas><div class="ev-world-flare"></div></div>' : ''}
         ${visualLayer(scene)}
         ${egg ? `<button type="button" class="ev-egg" data-run="egg" data-shape="${egg.shape === 'constellation' ? 'constellation' : 'point'}" style="--egg-x:${eggPosition(egg.x)}%;--egg-y:${eggPosition(egg.y)}" aria-label="${html(egg.label ?? 'Inspect unusual signal')}">${seenEgg ? '✦' : '·'}</button>` : ''}
         ${film || this.gesture ? '<div class="ev-film-shade" aria-hidden="true"></div>' : ''}
@@ -189,6 +199,11 @@ class EventRun {
           <div class="ev-small ev-purple">CHAPTER ${pad(chapter)}${this.state.modern ? '' : ' / 10'} ${scene.section ? ' <span aria-hidden="true">·</span> ' + html(scene.section) : ''}</div>
           <span class="ev-connection" data-link-state>${this.isReplay ? 'Replay' : 'Checkpoint linked'}</span>
         </div>
+        ${hasWorld ? `<div class="ev-world-controls" data-world-controls hidden ${this.isPaused ? 'inert' : ''}>
+          ${this.entered ? '' : buttons('world-play','Play with sound',true)}
+          <div role="group" aria-label="3D camera">${buttons('pan-left','←',false,'aria-label="Look left"')}${buttons('pan-reset','Center view')}${buttons('pan-right','→',false,'aria-label="Look right"')}</div>
+          ${scene.world.light ? buttons('cast-light','Send a light') : ''}
+        </div>` : ''}
         <div class="ev-stage-layout ${this.field ? 'ev-field-layout' : ''} ${film && scene.kind === 'story' && !scene.timeline ? 'ev-film-dialogue' : ''}" ${this.isPaused ? 'inert' : ''}>
           <div class="ev-briefing">
             <h1 data-scene-title tabindex="-1">${title}</h1>
@@ -216,10 +231,11 @@ class EventRun {
     </main>`;
     const panel = this.host.querySelector('#ev-settings');
     panel.hidden = !previousOption;
-    const canvas = this.host.querySelector('canvas');
+    const canvas = this.host.querySelector('.ev-canvas');
     this.world = new Atmosphere(canvas, theme, this.quality, this.settings.reduced);
     this.world.pause(this.isPaused);
     this.loadMedia();
+    if (hasWorld) this.loadCinema(scene.world);
     this.refreshCounter();
     this.scheduleCaption();
     if (focus) {
@@ -354,6 +370,47 @@ class EventRun {
     if (this.entered) return;
     this.entered = true;
     this.sound.enable();
+    this.host.querySelector('[data-run="world-play"]')?.remove();
+    this.cinema?.pause(this.isPaused || document.hidden);
+  }
+  async loadCinema(spec) {
+    const stage=this.host.querySelector('.ev-stage');
+    const surface=stage.querySelector('[data-world-surface]');
+    const controls=stage.querySelector('[data-world-controls]');
+    const canvas=surface.querySelector('canvas');
+    const fallback=()=>{
+      if (!stage.isConnected) return;
+      this.cinema?.destroy();
+      this.cinema=undefined;
+      stage.classList.remove('ev-has-3d');
+      controls.hidden=true;
+      this.world.pause(this.isPaused || document.hidden);
+    };
+    try {
+      const {CinemaWorld}=await import('./cinema-world.js?v=live-3d');
+      if (this.closed || !stage.isConnected) return;
+      stage.classList.add('ev-has-3d');
+      controls.hidden=false;
+      this.cinema=new CinemaWorld(canvas,spec,{
+        quality:this.quality,reduced:this.settings.reduced,pose:this.cinemaPose,
+        cue:name=>this.sound.cue(name),fallback
+      });
+      this.cinemaPosition=this.state.position;
+      this.world.pause(true);
+      this.cinema.pause(this.isPaused || document.hidden || !this.entered);
+    } catch { fallback(); }
+    let last;
+    surface.addEventListener('pointerdown',event=>{
+      if (!this.cinema || this.isPaused || !event.isPrimary) return;
+      last=event.clientX;
+      surface.setPointerCapture(event.pointerId);
+    });
+    surface.addEventListener('pointermove',event=>{
+      if (last===undefined || this.isPaused) return;
+      this.cinema?.pan((last-event.clientX)/230);
+      last=event.clientX;
+    });
+    surface.addEventListener('lostpointercapture',()=>{ last=undefined; });
   }
   touchLight(id) {
     if (this.selected.includes(id) || !this.options.some(item => item.id === id)) return;
@@ -491,6 +548,16 @@ class EventRun {
       return;
     }
     if (this.isPaused || this.pending || this.busy) return;
+    if (action === 'pan-left') this.cinema?.pan(-.22);
+    if (action === 'pan-right') this.cinema?.pan(.22);
+    if (action === 'pan-reset') this.cinema?.center();
+    if (action === 'cast-light') {
+      this.begin();
+      this.cinema?.release();
+      this.sound.cue('starlight');
+      this.say('A light joined the sky.');
+      if (isFilmScene(this.scene)) this.showCaption(this.beat);
+    }
     if (action === 'object') {
       this.object = Number(target.dataset.object);
       const detail = this.host.querySelector('.ev-object-detail');
@@ -505,8 +572,8 @@ class EventRun {
       await this.collect(target);
       return;
     }
-    if (['begin','voice','node','light','light-complete','light-alternative','next','verify'].includes(action)) this.begin();
-    if (action === 'begin') {
+    if (['begin','world-play','voice','node','light','light-complete','light-alternative','next','verify'].includes(action)) this.begin();
+    if (action === 'begin' || action === 'world-play') {
       this.playVoice();
       this.showCaption(this.beat,true);
       return;
@@ -660,7 +727,7 @@ class EventRun {
     savePreferences(this.settings);
     this.sound.apply();
     if (pref === 'autoCaptions') this.scheduleCaption();
-    if (pref === 'quality' || pref === 'reduced') {
+    if (pref === 'quality' || pref === 'reduced' || pref === 'cinema3d') {
       this.render();
       this.host.querySelector('[data-pref="' + pref + '"]')?.focus();
       if (!this.isReplay) this.api('telemetry',{ quality:this.quality }).catch(() => {});
@@ -729,6 +796,7 @@ class EventRun {
     clearTimeout(this.captionTimer);
     this.sound.destroy();
     this.world?.destroy();
+    this.cinema?.destroy();
     if (document.fullscreenElement === this.host) document.exitFullscreen?.().catch(() => {});
   }
 }

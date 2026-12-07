@@ -119,7 +119,7 @@ begin
     'envelope',scene->'envelope','timeline',scene->'timeline','credits',scene->'credits',
     'unlock',scene->'unlock','pace',scene->'pace','art',scene->'art','next_label',scene->'next_label',
     'visual',scene->'visual','choice',scene->'choice','egg',scene->'egg','objects',scene->'objects','achievement',scene->'achievement',
-    'counter_since',scene->'counter_since','cue',scene->'cue');
+    'counter_since',scene->'counter_since','cue',scene->'cue','world',scene->'world');
   return jsonb_strip_nulls(safe_scene);
 end
 $$;
@@ -162,6 +162,11 @@ begin
       where jsonb_typeof(entry) <> 'object' or coalesce(char_length(entry->>'label'),0) not between 1 and 100
       or coalesce(char_length(entry->>'body'),0) not between 1 and 5000)) then
       raise exception 'Scene % has invalid interactive objects.', step + 1;
+    end if;
+    if node ? 'world' and (jsonb_typeof(node->'world') is distinct from 'object'
+      or coalesce(node->'world'->>'mode','') not in ('gate','crossing','horizon','afterglow')
+      or octet_length((node->'world')::text) > 22000) then
+      raise exception 'Scene % has an invalid 3D world.', step + 1;
     end if;
     step := step + 1;
   end loop;

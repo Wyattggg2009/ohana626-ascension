@@ -1,6 +1,6 @@
 import { calendar, downloadCertificate, sceneObjects } from './presentation.js';
 import { html, stationHeader } from './ui.js';
-import { downloadReport, noticePage } from './event.js?v=finale-cut';
+import { downloadReport, noticePage } from './event.js?v=live-3d';
 
 export function mountMuseum(host,{ request, asset, chapters }) {
   const stop = new AbortController();
