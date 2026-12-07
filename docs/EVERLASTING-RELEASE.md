@@ -5,6 +5,7 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 | Route | Audience |
 | --- | --- |
 | Site home and `#/everlasting` | Premiere countdown, sign-in, and device checks |
+| `#/everlasting/adventure` | Public branching video story with three endings |
 | `#/everlasting/practice` | Six interactive scenes using the public 3D assets |
 | `#/everlasting/practice/scenes` | Scene picker with direct links to each practice stop |
 | `#/everlasting/practice/expedition` | Start at the grotto and continue to the observatory |

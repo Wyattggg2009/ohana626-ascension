@@ -183,3 +183,41 @@ test('event deep links return to the requested player or Director route after si
     assert.equal(eventSignInTarget('/login?next='+encodeURIComponent(invalid)),null);
   }
 });
+
+test('premiere status distinguishes the schedule, standby, and Storybook access', async () => {
+  const { premiereAccess } = await import('../everlasting/entry.js');
+  assert.match(premiereAccess({
+    premiere_at:'2026-12-15T00:00:00Z',server_time:'2026-12-07T14:00:00Z',on_air:false
+  }).copy,/December 14, 2026.*7:00 PM EST/);
+  assert.equal(premiereAccess({
+    premiere_at:'2026-12-15T00:00:00Z',server_time:'2026-12-15T00:00:01Z',on_air:false
+  }).title,'Premiere on standby');
+  assert.equal(premiereAccess({on_air:true}).title,'Transmission sealed');
+});
+
+test('the interactive video has six playable clips and three reachable endings', async () => {
+  const { adventureScenes } = await import('../everlasting/adventure.js');
+  const visited = new Set();
+  const endings = new Set();
+  function visit(id,trail) {
+    assert(!trail.includes(id),'The story cycles through '+id);
+    const scene=adventureScenes[id];
+    assert(scene,'Missing scene '+id);
+    visited.add(id);
+    if (scene.ending) {
+      assert(!scene.choices?.length,'An ending contains more choices');
+      endings.add(scene.ending);
+      return;
+    }
+    assert(scene.choices.length>=2);
+    for (const choice of scene.choices) visit(choice.next,[...trail,id]);
+  }
+  visit('bridge',[]);
+  assert.equal(visited.size,Object.keys(adventureScenes).length);
+  assert.equal(endings.size,3);
+  const clips=Object.values(adventureScenes).map(scene=>scene.film).filter(Boolean);
+  assert.deepEqual([...clips].sort(),Object.keys(eventFilms).sort());
+  for (const id of clips) {
+    assert((await stat(asset('films/'+id+'-poster.webp'))).size>0);
+  }
+});

@@ -1,11 +1,12 @@
+import { mountAdventure } from './adventure.js';
 import { eventSignIn } from './entry.js';
-import { mountTeaser } from './teaser.js?v=event-entry-fixes';
-import { mountRun, noticePage } from './event.js?v=event-entry-fixes';
-import { mountDirector } from './director.js?v=event-entry-fixes';
+import { mountTeaser } from './teaser.js?v=video-choices';
+import { mountRun, noticePage } from './event.js?v=video-choices';
+import { mountDirector } from './director.js?v=video-choices';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
 import { practiceScenes, practiceStartAt } from './practice.js';
-import { mountMuseum } from './museum.js?v=event-entry-fixes';
+import { mountMuseum } from './museum.js?v=video-choices';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters, openOriginal }) {
   const signIn = '<a class="ev-button ev-primary" href="'+eventSignIn(route)+'">Secure sign in ↗</a>';
@@ -32,6 +33,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters, ope
     return url;
   };
   if (route === '/' || route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
+  if (route === '/everlasting/adventure') return mountAdventure(host);
   const practice = route.match(/^\/everlasting\/practice(?:\/([^/]+))?$/);
   if (practice) {
     const id = practice[1];
@@ -81,7 +83,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters, ope
     });
     return ()=>{ active=false; };
   }
-  if (route === '/everlasting/play' && role === 'player') return mountRun(host,{ request,asset,mode:'live' });
+  if (route === '/everlasting/play' && role === 'player') return mountRun(host,{ request,asset,mode:'live',getStatus:()=>rpc('everlasting_signal') });
   if (['/everlasting/archive','/everlasting/world'].includes(route) && role === 'player') return mountMuseum(host,{ request,asset,chapters });
   const replay = route.match(/^\/everlasting\/replay\/(\d{1,3})$/);
   if (replay && role === 'player') return mountRun(host,{ request,asset,mode:'live',replay:Number(replay[1]) });

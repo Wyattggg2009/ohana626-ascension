@@ -1,3 +1,4 @@
+import { premiereAccess } from './entry.js';
 import { eventFilms, sceneFilm, showFilm } from './event-films.js';
 import { expeditionArt, expeditionImage } from './expedition-media.js';
 import { Atmosphere, Soundstage } from './atmosphere.js?v=expedition';
@@ -104,9 +105,7 @@ class EventRun {
       if (!state?.scene) {
         this.filmDialog?.close();
         this.filmDialog = null;
-        const msg = state?.sealed
-          ? 'Complete Day 20, unseal the final Storybook, and return at the authorized premiere time.'
-          : 'The Director can prepare the event in OHANA Director Command.';
+        if (!state?.sealed && !state?.unconfigured) throw Error('Unexpected event response');
         this.state = null;
         this.world?.destroy();
         this.world = undefined;
@@ -114,9 +113,7 @@ class EventRun {
         this.cinema = undefined;
         this.sound.stopVoice();
         this.sound.pause(true);
-        noticePage(this.host, state?.sealed ? 'Transmission sealed' : 'Transmission on standby', msg,
-          `<a class="ev-button ev-primary" href="#/${this.mode === 'preview' ? 'everlasting/command' : 'everlasting'}">Return to station</a>
-            ${this.mode === 'live' ? '<a class="ev-button ev-secondary" href="#/vault">Open Storybook ↗</a>' : ''}`);
+        await this.showStandby(state);
         return;
       }
       this.link(false);
@@ -146,11 +143,37 @@ class EventRun {
         return;
       }
       if (this.scene) this.link(true, this.pending ? 'Checkpoint queued. Reconnecting…' : 'Connection interrupted. Reconnecting…');
-      else noticePage(this.host, 'Signal interrupted', 'The secure event connection is unavailable. This page will retry automatically.',
-        `<a class="ev-button ev-secondary" href="#/everlasting">Return to station</a>`);
+      else noticePage(this.host,'Signal interrupted','The secure event connection is unavailable. This page will retry automatically.',
+        buttons('retry-link','Retry connection',true)+'<a class="ev-button ev-secondary" href="#/everlasting">Return to station</a>');
     } finally {
       this.loading = false;
     }
+  }
+  async showStandby(state) {
+    const links = '<a class="ev-button ev-secondary" href="#/everlasting">Return to station</a>';
+    if (this.isReplay) {
+      noticePage(this.host,'Replay sealed','Complete the final transmission before replaying scenes.',links);
+      return;
+    }
+    if (this.mode === 'preview') {
+      noticePage(this.host,'Rehearsal on standby','Publish a scene package to rehearsal in Director Command.',
+        '<a class="ev-button ev-primary" href="#/everlasting/command">Director Command ↗</a>');
+      return;
+    }
+    if (state.unconfigured) {
+      noticePage(this.host,'Premiere on standby','The Director is preparing the premiere release.',links);
+      return;
+    }
+    if (this.getStatus && (!this.checkedSignalAt || performance.now()-this.checkedSignalAt>30000)) {
+      this.checkedSignalAt=performance.now();
+      this.premiereSignal=await this.getStatus().catch(()=>null);
+    }
+    if (this.closed) return;
+    const { title,copy }=premiereAccess(this.premiereSignal);
+    const options = '<a class="ev-button ev-primary" href="#/everlasting/adventure">Play the interactive video ↗</a>'
+      + '<a class="ev-button ev-secondary" href="#/vault">Open Storybook ↗</a>' + links;
+    if (this.host.querySelector('.ev-notice h1')?.textContent !== title) noticePage(this.host,title,copy,options);
+    else this.host.querySelector('.ev-notice p').textContent=copy;
   }
   syncClock(state) {
     const time = Date.parse(state.server_time);
@@ -217,6 +240,7 @@ class EventRun {
         ${this.practiceScenes ? expeditionPostcards() : ''}
         <section class="ev-end-films" aria-labelledby="ev-end-films-title">
           <h2 id="ev-end-films-title">Event cinematics</h2>
+          <a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the interactive video ↗</a>
           <div class="ev-actions">${Object.entries(eventFilms).map(([id,name])=>
             buttons('scene-film',html(name),false,`data-film="${id}"`)).join('')}</div>
         </section>
@@ -640,8 +664,13 @@ class EventRun {
   }
   async click(event) {
     const target = event.target.closest('[data-run]');
-    if (!target || !this.scene) return;
+    if (!target) return;
     const action = target.dataset.run;
+    if (action === 'retry-link') {
+      this.reload();
+      return;
+    }
+    if (!this.scene) return;
     if (action === 'restart-practice' && this.practiceScenes) {
       this.paused = false;
       this.takePractice(this.state.position);
@@ -930,6 +959,8 @@ class EventRun {
     try {
       const result = await this.request('act', { mode:this.mode, ...payload });
       if (this.closed) return;
+      if (!result?.scene && result?.correct !== false && !result?.rate_limited &&
+        !result?.conflict && !result?.paused && !result?.sealed) throw Error('Unexpected checkpoint response');
       this.pending = null;
       if (result.correct === false || result.rate_limited) {
         this.host.querySelectorAll('[data-run="next"],[data-run="verify"],[data-ev-answer] button').forEach(el => { el.disabled = false; });
@@ -938,6 +969,7 @@ class EventRun {
       } else if (result.conflict || result.paused || result.sealed) {
         this.busy = false;
         this.loading = false;
+        this.host.querySelectorAll('[data-run="next"],[data-run="verify"],[data-ev-answer] button').forEach(el => { el.disabled = false; });
         await this.reload();
       } else if (result.scene) {
         clearTimeout(this.round);
