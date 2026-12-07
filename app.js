@@ -1,5 +1,5 @@
 import { countdownMarkup, mountCountdown } from './everlasting/countdown.js';
-import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=1';
+import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=2';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=secret-1';
 import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
@@ -49,6 +49,8 @@ const difficulty=()=>BOLT_LEVELS.some(x=>x.id===snapshot?.bolt_difficulty)?snaps
 const difficultyName=()=>BOLT_LEVELS.find(x=>x.id===difficulty())?.label||'Easy';
 function shell(content,here=''){const admin=role()==='admin',links=admin?[['/admin','⌂ CONTROL'],['/world-editor/1','✎ STORY EDITOR'],['/director/1','✦ PREVIEW'],['/finale-rehearsal','▶ FINALE'],['/everlasting/command','◇ EVERLASTING']]:[['/dashboard','⌂ HOME'],['/worlds','✧ WORLDS'],['/cases','◇ CHAPTERS'],['/board','◈ COLLECTIBLES'],['/vault','♡ STORYBOOK'],['/everlasting','◇ PREMIERE']];
  root.innerHTML='<div class="shell"><header class="top"><a class="identity" href="#'+(admin?'/admin':'/dashboard')+'"><img alt="" src="emblem.svg"><span>PROJECT OHANA-626<small>THE ENCHANTED MULTIVERSE / 2026</small></span></a><nav class="top-nav">'+links.map(([u,t])=>'<a class="nav-pill '+(here===u?'active':'')+'" href="#'+u+'">'+t+'</a>').join('')+'<a class="nav-pill" href="training.html">◉ TRAINING</a><button class="tiny" data-act="logout">EXIT</button></nav></header>'+toast()+(!prepared()?'<div class="warning"><strong>DIRECTOR SETUP REQUIRED:</strong> the November 25–December 14 database migration has not been run yet. The 20-day puzzle answers cannot be checked until Wyatt updates Supabase. The training simulator still works. <a href="training.html">Open training ↗</a></div>':'')+'<main>'+content+'</main><footer>20 MAGICAL ADVENTURES / NOV 25 – DEC 14 / MADE BY WYATT FOR BUNNY ♡</footer></div>';
+ root.querySelector('.shell')?.classList.toggle('ohana-player-shell',!admin);
+ if(!admin&&here==='/dashboard')root.querySelector('.shell')?.classList.add('ohana-home');
  const countdown=root.querySelector('[data-premiere-countdown]');
  if(countdown)stopPremiereCard=mountCountdown(countdown,()=>rpc('everlasting_signal'));
  stopDailyCountdown?.();stopDailyCountdown=!admin&&root.querySelector('[data-daily-countdown]')?mountDailyCountdown(root):null;
@@ -65,9 +67,9 @@ function mini(m){
 }
 function home(){
  const m=nextCase(),done=count(),z=zoneFor(m.id),messages=(snapshot?.notes||[]);
- const body='<section class="hero"><span class="tag">✦ A PERSONAL GIFT FROM WYATT · NOV 25 – DEC 14</span><div class="kicker" style="margin-top:17px">BELLA / BUNNY / KEEPER OF STORIES</div><h1>YOUR STORY.<br><span class="accent">YOUR MAGIC.</span></h1><p>Stitch broke the portals between five worlds. Help your favorite characters, solve real mysteries, and uncover the little things Wyatt remembered about you. Every adventure brings you closer to the movie he made just for Bella.</p><div class="hero-actions"><a class="cta" href="#/case/'+m.id+'">✦ '+(allow(m.id)?'CONTINUE YOUR ADVENTURE':'SEE YOUR NEXT CHAPTER')+' ↗</a><a class="secondary" href="#/worlds">EXPLORE WORLD MAP</a></div></section>'
- +'<div class="stats">'+stat('STORY SPARKS',done+' / 20')+stat('ARCHIVE SEALS',Math.min(60,done*3+(solved(m.id)?0:stage(m.id)))+' / 60')+stat('CURRENT WORLD',z.short)+'</div>'
- +'<div data-daily-countdown></div>'+premiereCard()
+ const body='<section class="hero ohana-welcome"><div class="ohana-welcome-copy"><span class="tag">✦ YOUR PRIVATE ADVENTURE</span><div class="kicker">PROJECT OHANA / STORYBOOK</div><h1>Welcome back,<br><span class="accent">Bunny.</span></h1><p>Five worlds. Twenty stories. A special surprise waiting at the end. Follow the next clue and make another little memory today.</p><div class="hero-actions"><a class="cta" href="#/case/'+m.id+'">'+(allow(m.id)?'Continue adventure':'View next chapter')+' ↗</a><a class="secondary" href="#/worlds">Explore worlds</a></div></div><div class="ohana-welcome-orbit" aria-hidden="true"><span class="ohana-orbit-ring"></span><span class="ohana-orbit-ring"></span><span class="ohana-orbit-ring"></span><img src="emblem.svg" alt=""><i>✦</i><i>✧</i><i>✦</i></div></section>'
+ +'<div class="stats ohana-progress-stats">'+stat('STORY SPARKS',done+' / 20')+stat('ARCHIVE SEALS',Math.min(60,done*3+(solved(m.id)?0:stage(m.id)))+' / 60')+stat('CURRENT WORLD',z.short)+'</div>'
+ +'<div class="ohana-premiere-grid"><div data-daily-countdown></div>'+premiereCard()+'</div>'
  +portalMap({canPlay:allow,completed:solved})
  +'<div class="section-title"><span>YOUR NEXT ADVENTURE</span><a href="#/cases">ALL TWENTY CHAPTERS ↗</a></div>'
  +worldHero(m.id)
