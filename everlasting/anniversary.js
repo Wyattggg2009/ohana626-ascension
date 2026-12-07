@@ -1,4 +1,4 @@
-import {mountConsole} from './secret-console.js?v=our-story';
+import {mountConsole} from './secret-console.js?v=reset-bezel';
 import { html, stationHeader } from './ui.js?v=admin-signout-1';
 
 export function mountAnniversary(host,{client,role}) {
