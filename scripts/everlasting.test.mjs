@@ -195,10 +195,11 @@ test('premiere status distinguishes the schedule, standby, and Storybook access'
   assert.equal(premiereAccess({on_air:true}).title,'Transmission sealed');
 });
 
-test('the interactive video has six playable clips and three reachable endings', async () => {
-  const { adventureScenes } = await import('../everlasting/adventure.js');
+test('the interactive video has 27 routes and 12 filmed endings', async () => {
+  const { adventureScenes, endingCount, storyFilmUrl } = await import('../everlasting/film-story.js');
   const visited = new Set();
   const endings = new Set();
+  let paths = 0;
   function visit(id,trail) {
     assert(!trail.includes(id),'The story cycles through '+id);
     const scene=adventureScenes[id];
@@ -206,18 +207,46 @@ test('the interactive video has six playable clips and three reachable endings',
     visited.add(id);
     if (scene.ending) {
       assert(!scene.choices?.length,'An ending contains more choices');
-      endings.add(scene.ending);
+      endings.add(id);
+      paths++;
       return;
     }
-    assert(scene.choices.length>=2);
+    assert.equal(scene.choices.length,3);
     for (const choice of scene.choices) visit(choice.next,[...trail,id]);
   }
   visit('bridge',[]);
   assert.equal(visited.size,Object.keys(adventureScenes).length);
-  assert.equal(endings.size,3);
-  const clips=Object.values(adventureScenes).map(scene=>scene.film).filter(Boolean);
+  assert.equal(endings.size,endingCount);
+  assert.equal(endingCount,12);
+  assert.equal(paths,27);
+  const clips=new Set(Object.values(adventureScenes).map(scene=>scene.film));
   assert.deepEqual([...clips].sort(),Object.keys(eventFilms).sort());
   for (const id of clips) {
     assert((await stat(asset('films/'+id+'-poster.webp'))).size>0);
   }
+  for (const id of endings) {
+    const file=await open(new URL(storyFilmUrl(adventureScenes[id])));
+    try {
+      const header=Buffer.alloc(8);
+      await file.read(header);
+      assert.equal(header.toString('ascii',4,8),'ftyp',id);
+    } finally {
+      await file.close();
+    }
+  }
+});
+
+test('the private premiere offers three choices and keeps the ending after the saved finale', async () => {
+  const { adventureScenes, nextFilmChoice, validTrail } = await import('../everlasting/film-story.js');
+  const { cutFor } = await import('../everlasting/event-cut.js');
+  assert.deepEqual(validTrail(['bridge','grotto','bogus','keeper']),['bridge','grotto']);
+  assert.equal(nextFilmChoice(['bridge'],0,38),adventureScenes.bridge);
+  assert.equal(nextFilmChoice(['bridge','portal'],11,38),undefined);
+  assert.equal(nextFilmChoice(['bridge','portal'],12,38),adventureScenes.portal);
+  assert.equal(nextFilmChoice(['bridge','portal','relay'],24,38),adventureScenes.relay);
+  const ending=adventureScenes.rescue;
+  assert.equal(cutFor({kind:'story'},ending,true).ending,undefined);
+  assert.equal(cutFor({kind:'end'},ending),ending);
+  assert.equal(cutFor({kind:'puzzle',theme:'cyan'},null).film,'grotto');
+  assert.equal(cutFor({kind:'field',theme:'unknown'},null).film,'bridge');
 });

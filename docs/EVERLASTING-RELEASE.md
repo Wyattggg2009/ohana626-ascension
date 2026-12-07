@@ -5,7 +5,7 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 | Route | Audience |
 | --- | --- |
 | Site home and `#/everlasting` | Premiere countdown, sign-in, and device checks |
-| `#/everlasting/adventure` | Public branching video story with three endings |
+| `#/everlasting/adventure` | Public branching video story with 27 routes and 12 endings |
 | `#/everlasting/practice` | Six interactive scenes using the public 3D assets |
 | `#/everlasting/practice/scenes` | Scene picker with direct links to each practice stop |
 | `#/everlasting/practice/expedition` | Start at the grotto and continue to the observatory |
@@ -40,6 +40,12 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 - Grotto and observatory artwork and ambient audio load when the player reaches those scenes. Low graphics uses smaller panoramas and floor textures. The device rehearsal ends with downloadable panorama artwork.
 - Open **Watch cinematic** in a supported chapter or select any of the six clips from the end of the event. Each clip defaults to 720p and starts muted. The 4K UHD option loads only when chosen. The shipped MP4s must total at least 400 MB, and the test suite checks that budget independently of the rest of the site.
 - The device rehearsal covers the public visuals. Before the premiere, verify the private release and media with actual Director and player logins. Confirm the intended Eastern launch time and run the private rehearsal on the devices that will be used for the event.
+
+## Interactive premiere
+
+- The live event and private Director rehearsal put video first in every scene. Use the video controls or read the scene captions. Supported scenes also offer 3D exploration.
+- Three choices change the cinematic route and select one of twelve filmed endings. The route is remembered in the browser. Your private puzzle answers and progress still use the saved event checkpoints in Supabase.
+- The public interactive video lets you try the same 27 routes before the premiere. Use **Back one choice** or **Restart adventure** to look for another ending.
 
 ## Branch and data recovery
 

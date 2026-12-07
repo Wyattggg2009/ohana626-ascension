@@ -543,3 +543,19 @@ body:has(.ev) #app { min-height:100vh; }
   .ev-adventure .ev-header { padding-inline:12px; }
   .ev-adventure .ev-header .ev-button { padding-inline:7px; gap:4px; font-size:11px; }
 }
+
+.ev-run .ev-video-stage .ev-stage-layout { align-items:start; min-height:0; width:100%; padding:23px 0; gap:clamp(16px,4vw,50px); }
+.ev-run .ev-video-stage .ev-stage-top { position:static; }
+.ev-scene-video { width:min(100%,960px); margin:8px auto 0; min-width:0; }
+.ev-scene-video video { display:block; width:100%; aspect-ratio:16/9; max-height:58svh; background:#080710; border:1px solid #6b5793; border-radius:8px; }
+.ev-scene-video [data-cut-status] { color:#ddd0f2; font-size:14px; margin-top:8px; }
+.ev-scene-video [data-cut-status]:empty { display:none; }
+.ev-path-choice,.ev-path-ending {
+  width:min(100%,960px); margin:12px auto; padding:clamp(12px,3vw,24px);
+  background:#161228e8; border:1px solid #745b9e; border-radius:8px; text-align:left;
+}
+.ev-path-choice h2,.ev-path-ending h2 { font:700 clamp(25px,4vw,36px)/1.12 var(--ev-display); color:#e5d6ff; margin-bottom:6px; }
+.ev-path-choice p,.ev-path-ending p,.ev-branch-caption { color:#d4c5ec; font:400 15px/1.45 var(--ev-body); letter-spacing:normal; }
+.ev-path-choice .ev-actions { margin-top:12px; }
+.ev-path-choice .ev-button { white-space:normal; text-align:left; padding-block:8px; }
+.ev-branch-caption { margin-top:8px !important; }

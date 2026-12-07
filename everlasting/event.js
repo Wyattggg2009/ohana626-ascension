@@ -1,3 +1,5 @@
+import { cutFor, cutMarkup, pathMarkup } from './event-cut.js';
+import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js';
 import { premiereAccess } from './entry.js';
 import { eventFilms, sceneFilm, showFilm } from './event-films.js';
 import { expeditionArt, expeditionImage } from './expedition-media.js';
@@ -39,6 +41,11 @@ class EventRun {
     this.selected = [];
     this.point = { x: 49, y: 80 };
     this.abort = new AbortController();
+    this.pathKey='everlasting-video-path-v1-'+this.mode;
+    this.trail=['bridge'];
+    if (this.filmStory) {
+      try { this.trail=validTrail(JSON.parse(localStorage.getItem(this.pathKey))); } catch {}
+    }
     const { signal } = this.abort;
     host.addEventListener('click', event => this.click(event), { signal });
     host.addEventListener('submit', event => this.form(event), { signal });
@@ -46,6 +53,7 @@ class EventRun {
     window.addEventListener('keydown', event => this.key(event), { signal });
     window.addEventListener('online', () => this.reload(), { signal });
     document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.cut?.pause();
       this.world?.pause(Boolean(this.cinema || this.filmDialog) || document.hidden || this.isPaused);
       this.cinema?.pause(Boolean(this.filmDialog) || document.hidden || this.isPaused || !this.entered);
       this.sound.pause(Boolean(this.filmDialog) || document.hidden || this.isPaused);
@@ -70,6 +78,15 @@ class EventRun {
   }
   get station() {
     return this.mode === 'preview' ? '#/everlasting/command' : this.isReplay ? '#/everlasting/archive' : '#/everlasting';
+  }
+  get eventVideo() { return !this.practiceScenes; }
+  get filmStory() { return this.eventVideo && !this.isReplay; }
+  get pathChoice() {
+    if (!this.filmStory || !this.scene) return undefined;
+    return nextFilmChoice(this.trail,this.state.position,this.state.total,this.scene.kind==='end');
+  }
+  saveFilmPath() {
+    try { localStorage.setItem(this.pathKey,JSON.stringify(this.trail)); } catch {}
   }
   get statusLabel() {
     return this.practiceScenes ? 'Device practice' : this.isReplay ? 'Replay' : 'Checkpoint linked';
@@ -105,6 +122,7 @@ class EventRun {
       if (!state?.scene) {
         this.filmDialog?.close();
         this.filmDialog = null;
+        this.stopCut();
         if (!state?.sealed && !state?.unconfigured) throw Error('Unexpected event response');
         this.state = null;
         this.world?.destroy();
@@ -188,6 +206,11 @@ class EventRun {
   }
   take(state, reset = true) {
     if (this.closed) return;
+    if (this.state?.position !== state.position) {
+      this.explore3d=false;
+      this.branchCutPosition=undefined;
+      this.suspendedCut=undefined;
+    }
     const newEffect = state.revision !== this.state?.revision ? state.effect : undefined;
     this.state = state;
     if (reset) {
@@ -216,6 +239,7 @@ class EventRun {
   render(focus = false) {
     this.filmDialog?.close();
     this.filmDialog = null;
+    const previousCut=this.stopCut();
     this.world?.destroy();
     this.world = undefined;
     if (this.cinema && this.cinemaPosition === this.state.position) this.cinemaPose = this.cinema.pose();
@@ -225,7 +249,11 @@ class EventRun {
     const { scene } = this.state;
     clearTimeout(this.captionTimer);
     const film = isFilmScene(scene);
-    const hasWorld = worldModes.has(scene.world?.mode) && this.settings.cinema3d && !this.state.safe;
+    const canExplore = worldModes.has(scene.world?.mode) && this.settings.cinema3d && !this.state.safe;
+    const videoFirst = this.eventVideo && (!this.explore3d || !canExplore);
+    const branch = this.filmStory && this.trail.length>1 ? adventureScenes[this.trail.at(-1)] : null;
+    const cut = videoFirst ? cutFor(scene,branch,this.branchCutPosition===this.state.position) : null;
+    const hasWorld = !videoFirst && canExplore;
     const hasBridge = hasWorld && this.gesture && Boolean(scene.world.relays?.length);
     const hasLocation = hasBridge || hasWorld && Array.isArray(scene.world.points) && scene.world.points.length>0;
     const theme = safeArt.has(scene.theme) ? scene.theme : 'signal';
@@ -238,6 +266,9 @@ class EventRun {
       this.host.innerHTML = `<main class="ev ev-end" data-reduced="${this.settings.reduced}" data-scene-title tabindex="-1">
         <h1>${html(scene.title)}</h1>${(scene.beats ?? []).map(paragraph).join('')}
         ${this.practiceScenes ? expeditionPostcards() : ''}
+        ${cut ? cutMarkup(cut,this.isPaused) : ''}
+        ${this.pathChoice ? pathMarkup(this.pathChoice) : branch?.ending ? `<section class="ev-path-ending">
+          <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p>${buttons('rechoose-path','Try a different ending')}</section>` : ''}
         <section class="ev-end-films" aria-labelledby="ev-end-films-title">
           <h2 id="ev-end-films-title">Event cinematics</h2>
           <a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the interactive video ↗</a>
@@ -246,6 +277,7 @@ class EventRun {
         </section>
         <a class="ev-button ev-primary" href="${destination}">${label} ↗</a>
       </main>`;
+      if (cut) this.mountCut(previousCut);
       if (focus) focusTitle(this.host);
       return;
     }
@@ -267,8 +299,8 @@ class EventRun {
         <a class="ev-button ev-secondary" href="#/everlasting/practice/scenes">Scene picker</a>
         ${buttons('restart-practice','Restart scene')}
       </nav>` : ''}
-      <section class="ev-stage${hasLocation?' ev-location-stage':''}${hasBridge?' ev-bridge-stage':''}" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
-        <div class="ev-stage-back"></div><canvas class="ev-canvas" aria-hidden="true"></canvas>
+      <section class="ev-stage${videoFirst?' ev-video-stage':''}${hasLocation?' ev-location-stage':''}${hasBridge?' ev-bridge-stage':''}" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
+        <div class="ev-stage-back"></div>${videoFirst?'':'<canvas class="ev-canvas" aria-hidden="true"></canvas>'}
         ${hasWorld ? '<div class="ev-world-surface" data-world-surface><canvas aria-hidden="true"></canvas><div class="ev-world-flare"></div></div>' : ''}
         ${hasLocation ? this.locationMarkers(hasBridge) : ''}
         ${visualLayer(scene)}
@@ -286,6 +318,8 @@ class EventRun {
           <div role="group" aria-label="3D camera">${buttons('pan-left','←',false,'aria-label="Look left"')}${buttons('pan-reset','Center view')}${buttons('pan-right','→',false,'aria-label="Look right"')}</div>
           ${scene.world.light ? buttons('cast-light','Send a light') : ''}
         </div>` : ''}
+        ${cut ? cutMarkup(cut,this.isPaused) : ''}
+        ${this.isPaused ? '' : pathMarkup(this.pathChoice)}
         <div class="ev-stage-layout ${this.field ? 'ev-field-layout' : ''} ${film && scene.kind === 'story' && !scene.timeline ? 'ev-film-dialogue' : ''}" ${this.isPaused ? 'inert' : ''}>
           <div class="ev-briefing">
             <h1 data-scene-title tabindex="-1">${title}</h1>
@@ -296,7 +330,9 @@ class EventRun {
             ${scene.counter_since ? '<p class="ev-clock" data-relationship-clock></p>' : ''}
             ${this.state.message ? '<p class="ev-director-note" role="status">Director · ' + html(this.state.message) + '</p>' : ''}
             ${this.field ? this.fieldKey() : ''}
-            ${filmId ? buttons('scene-film','Watch cinematic') : ''}
+            ${this.eventVideo && canExplore ? buttons('toggle-explore',videoFirst?'Explore in 3D':'Return to video') : ''}
+            ${!videoFirst && filmId ? buttons('scene-film','Watch cinematic') : ''}
+            ${branch && !branch.ending && !this.pathChoice ? `<p class="ev-branch-caption">${html(branch.story)}</p>` : ''}
             ${film || this.gesture ? transcript(scene) : ''}
           </div>
           ${this.scenePanel()}
@@ -315,8 +351,11 @@ class EventRun {
     const panel = this.host.querySelector('#ev-settings');
     panel.hidden = !previousOption;
     const canvas = this.host.querySelector('.ev-canvas');
-    this.world = new Atmosphere(canvas, theme, this.quality, this.settings.reduced);
-    this.world.pause(this.isPaused);
+    if (canvas) {
+      this.world = new Atmosphere(canvas,theme,this.quality,this.settings.reduced);
+      this.world.pause(this.isPaused);
+    }
+    if (cut) this.mountCut(previousCut);
     this.loadMedia();
     if (hasWorld) this.loadCinema(scene.world);
     else this.showExpeditionArt(this.host.querySelector('.ev-stage'));
@@ -326,6 +365,51 @@ class EventRun {
       window.scrollTo(0,0);
       focusTitle(this.host);
     }
+  }
+  stopCut() {
+    const video=this.cut;
+    if (!video) return undefined;
+    const previous={ position:this.cutPosition,src:video.getAttribute('src'),time:video.currentTime,playing:!video.paused&&!video.ended,muted:video.muted };
+    this.cut=null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    return previous;
+  }
+  mountCut(previous) {
+    const video=this.host.querySelector('[data-scene-video]');
+    this.cut=video;
+    this.cutPosition=this.state.position;
+    const sameCut=previous?.position===this.cutPosition && previous.src===video.getAttribute('src');
+    if (this.isPaused && sameCut && previous.playing) this.suspendedCut=previous;
+    const suspended=this.suspendedCut?.position===this.cutPosition &&
+      this.suspendedCut.src===video.getAttribute('src') ? this.suspendedCut : null;
+    if (!this.isPaused) this.suspendedCut=undefined;
+    const resume=suspended ?? (sameCut ? previous : null);
+    const retry=this.host.querySelector('[data-run="retry-cut"]');
+    const status=this.host.querySelector('[data-cut-status]');
+    const playable=()=>!this.closed&&this.cut===video;
+    video.muted=previous?.muted ?? this.videoMuted ?? true;
+    video.addEventListener('volumechange',()=>{ if (playable()) this.videoMuted=video.muted; });
+    video.addEventListener('play',()=>{
+      if (!playable() || this.isPaused) { video.pause(); return; }
+      this.videoStarted=true;
+      const start=!this.entered;
+      this.begin();
+      if (start && this.scene.kind!=='end') this.playVoice();
+      this.showCaption(this.beat);
+    });
+    video.addEventListener('ended',()=>{ if (playable()) this.scheduleCaption(); });
+    video.addEventListener('error',()=>{
+      if (!playable()) return;
+      status.textContent='This clip could not load. The captions and scene controls are available below.';
+      retry.hidden=false;
+      this.scheduleCaption();
+    });
+    if (resume?.time>0) video.addEventListener('loadedmetadata',()=>{
+      if (playable() && resume.time<video.duration) video.currentTime=resume.time;
+    },{once:true});
+    if (!this.isPaused && !document.hidden && (resume?.playing ?? this.videoStarted)) video.play().catch(()=>{});
   }
   updateSceneSound() {
     const {scene}=this.state;
@@ -449,7 +533,8 @@ class EventRun {
       this.captionTimer = setTimeout(() => this.showCaption(this.beat+1),captionDuration(this.scene,this.beat));
     } else {
       const delay = this.scene.pace?.advance_ms;
-      if (this.scene.kind === 'story' && !this.scene.objects?.length && Number.isFinite(delay)) {
+      if (!this.pathChoice && (!this.cut || this.cut.paused) &&
+        this.scene.kind === 'story' && !this.scene.objects?.length && Number.isFinite(delay)) {
         this.captionTimer = setTimeout(() => this.act(null), Math.min(35000,Math.max(1800,delay)));
       }
     }
@@ -676,9 +761,40 @@ class EventRun {
       this.takePractice(this.state.position);
       return;
     }
+    if (action === 'choose-film-path') {
+      if (this.isPaused || this.busy || !this.pathChoice?.choices.some(option=>option.next===target.dataset.next)) return;
+      this.trail.push(target.dataset.next);
+      this.branchCutPosition=this.state.position;
+      this.saveFilmPath();
+      this.render();
+      const focus=this.host.querySelector('.ev-path-choice button,[data-scene-video]');
+      focus?.focus();
+      return;
+    }
+    if (action === 'rechoose-path' && this.filmStory && this.scene.kind==='end') {
+      this.trail=['bridge'];
+      this.saveFilmPath();
+      this.render();
+      this.host.querySelector('.ev-path-choice button')?.focus();
+      return;
+    }
+    if (action === 'toggle-explore') {
+      this.explore3d=!this.explore3d;
+      this.render();
+      this.host.querySelector('[data-run="toggle-explore"]')?.focus();
+      return;
+    }
+    if (action === 'retry-cut' && this.cut) {
+      target.hidden=true;
+      this.host.querySelector('[data-cut-status]').textContent='';
+      this.cut.load();
+      this.cut.play().catch(()=>{});
+      return;
+    }
     if (action === 'scene-film') {
       const id = this.scene.kind === 'end' ? target.dataset.film : sceneFilm(this.scene.world);
       if (!Object.hasOwn(eventFilms,id) || this.filmDialog || typeof HTMLDialogElement === 'undefined') return;
+      this.cut?.pause();
       this.world?.pause(true);
       this.cinema?.pause(true);
       this.sound.pause(true);
@@ -755,6 +871,7 @@ class EventRun {
     }
     if (['begin','world-play','voice','node','light','light-complete','light-alternative','next','verify'].includes(action)) this.begin();
     if (action === 'begin' || action === 'world-play') {
+      if (action==='begin' && this.cut) this.cut.play().catch(()=>{});
       this.playVoice();
       this.showCaption(this.beat,true);
       return;
@@ -921,6 +1038,11 @@ class EventRun {
   }
   async act(answer) {
     if (this.busy || this.pending || this.isPaused) return;
+    if (this.pathChoice) {
+      this.host.querySelector('.ev-path-choice button')?.focus();
+      this.say('Choose your path to continue the film.');
+      return;
+    }
     if (this.practiceScenes) {
       const expected = this.scene.solution;
       if (expected && (!Array.isArray(answer) || expected.length !== answer.length ||
@@ -996,6 +1118,7 @@ class EventRun {
   }
   destroy() {
     this.abort.abort();
+    this.stopCut();
     this.filmDialog?.close();
     clearInterval(this.poll);
     clearInterval(this.clock);
