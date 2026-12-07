@@ -394,3 +394,14 @@ test('3D machine uses bundled WebGL renderer, live canvas texture and native fal
  assert.match(game,/mountPhysicalStage/);
  assert.match(game,/stage\?\.destroy\(\)/);
 });
+
+
+test('physical experiment selectors cycle in either direction without changing prior state',async()=>{
+ const {cycleExperimentValue,outcomeVisual}=await import('../everlasting/console-stage.js');
+ const panel={groups:[{options:['A','B','C']},{options:['X','Y']}]};
+ assert.deepEqual(cycleExperimentValue(panel,undefined,0,-1),['C','X']);
+ const old=['B','Y'];assert.deepEqual(cycleExperimentValue(panel,old,1,1),['B','X']);assert.deepEqual(old,['B','Y']);
+ assert.equal(cycleExperimentValue(panel,old,4,1),null);assert.equal(cycleExperimentValue(panel,old,0,2),null);
+ assert.deepEqual(outcomeVisual({id:'sample',condition:{type:'panel',panel:'example',value:['A','Y']}}).parts,['A','Y']);
+ assert.equal(outcomeVisual({id:'sample',condition:{type:'panel',panel:'example',value:['A','Y']}}).panel,'example');
+});
