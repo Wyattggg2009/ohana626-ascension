@@ -1,6 +1,6 @@
 import { countdownMarkup, mountCountdown } from './countdown.js';
 import { mountDailyCountdown } from './daily-countdown.js?v=2';
-import {PrivateNarrator} from './private-narrator.js?v=1';
+import {PrivateNarrator} from './private-narrator.js?v=release-2';
 import { html, icon, preferences, savePreferences, stationHeader } from './ui.js';
 
 const stations = [
