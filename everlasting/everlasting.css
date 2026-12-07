@@ -539,3 +539,7 @@ body:has(.ev) #app { min-height:100vh; }
   .ev-adventure-layout { grid-template-columns:minmax(0,1fr); }
   .ev-adventure-story { order:1; }
 }
+@media (max-width:390px) {
+  .ev-adventure .ev-header { padding-inline:12px; }
+  .ev-adventure .ev-header .ev-button { padding-inline:7px; gap:4px; font-size:11px; }
+}
