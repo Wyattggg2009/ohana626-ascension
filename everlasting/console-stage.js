@@ -196,7 +196,7 @@ export function mountPhysicalStage(root,onAction){
   if(destroyed)return;raf=requestAnimationFrame(renderFrame);
   if(!visible||document.hidden||now-last<(reduced?1000:42))return;last=now;
   const t=reduced?0:(now-epoch)/1000;if(ctx)paint(ctx,320,180,info,t);
-  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*(reduced?1:.15);zoom+=(desiredZoom-zoom)*(reduced?1:.12);const distance=(three.camera.aspect<1.25?6.65:6.8)-zoom*1.35;three.camera.position.set(Math.sin(angle)*distance,3.65-zoom*.28,Math.cos(angle)*distance);three.camera.lookAt(0,1.65+zoom*.03,0);three.red.position.y=1.27-(reduced?0:Math.max(0,1-(now-pressAt)/250)*.12);three.knob.rotation.y=(info.dial||0)*Math.PI/90;three.needle.rotation.z=-.78+Math.min(1,(info.dial||0)/999)*1.56+(reduced?0:Math.sin(t*2)*.035);three.beacon.material.emissiveIntensity=info.ending?1.0+(reduced?0:Math.sin(t*1.8)*.2):.28;three.fan.rotation.z=reduced?0:t*2;three.renderer.render(three.scene,three.camera);}
+  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*(reduced?1:.15);zoom+=(desiredZoom-zoom)*(reduced?1:.12);const distance=(three.camera.aspect<1.25?6.65:6.8)-zoom*1.35;three.camera.position.set(Math.sin(angle)*distance,3.65-zoom*.28,Math.cos(angle)*distance);three.camera.lookAt(0,1.65+zoom*.03,0);three.red.position.y=1.27-(reduced?0:Math.max(0,1-(now-pressAt)/250)*.12);three.knob.rotation.y=(info.dial||0)*Math.PI/90;three.needle.rotation.z=-.78+Math.min(1,(info.dial||0)/999)*1.56+(reduced?0:Math.sin(t*2)*.035);three.beacon.material.emissiveIntensity=info.ending?1.0+(reduced?0:Math.sin(t*1.8)*.2):.28;three.fan.rotation.z=reduced?0:t*2;three.meters.forEach((m,i)=>{m.material.emissiveIntensity=info.ending?.final?.9:info.ending?.55:reduced?.35:.32+Math.sin(t*2+i)*.18;});three.renderer.render(three.scene,three.camera);}
  };
  function update(next){
   const sig=next.ending?.id||'idle';if(sig!==signature){epoch=performance.now();signature=sig;}
@@ -324,6 +324,32 @@ export function mountPhysicalStage(root,onAction){
    const coverTag=textPlane('FIELD ACCESS',-1.48,1.03,1.05,'drawer');coverTag.userData.coverUntilOpen=true;
    const monitorFrame=box(4.28,.09,.10,dark,0,1.26,-.62);box(4.28,.09,.10,dark,0,3.06,-.62);
 
+   // Workshop detailing uses deterministic generated textures and original geometry.
+   function wearMap(base,light,dark,seed){
+    const c=document.createElement('canvas');c.width=256;c.height=256;const p=c.getContext('2d'),rnd=random(seed);
+    p.fillStyle=base;p.fillRect(0,0,256,256);
+    for(let i=0;i<2400;i++){p.fillStyle=rnd()>.55?light:dark;p.globalAlpha=.035+rnd()*.10;p.fillRect(rnd()*256,rnd()*256,1+rnd()*4,1+rnd()*2);}
+    for(let i=0;i<65;i++){p.globalAlpha=.14;p.strokeStyle=dark;const x=rnd()*256,y=rnd()*256;p.beginPath();p.moveTo(x,y);p.lineTo(x+5+rnd()*15,y+rnd()*3);p.stroke();}
+    const map=new T.CanvasTexture(c);if(T.SRGBColorSpace)map.colorSpace=T.SRGBColorSpace;return map;
+   }
+   metal.map=wearMap('#a0acb1','#e2e3d7','#3c535c',662);metal.color.set(0xffffff);metal.needsUpdate=true;
+   dark.map=wearMap('#526477','#7d91a1','#1d2b3e',626);dark.color.set(0xffffff);dark.needsUpdate=true;
+   const bolts=mat(0xaeb9b8,.65);const conduit=mat(0x34454a,.2);
+   for(const x of [-2.27,2.27]){for(const y of [1.34,2.92]){const screwHead=cyl(.042,.045,.025,bolts,x,y,-.72);screwHead.rotation.x=Math.PI/2;box(.06,.01,.012,black,x,y,-.702);}}
+   for(let j=0;j<13;j++)box(.20,.035,.035,edge,-2.10+j*.34,3.12,-.89);
+   for(let j=0;j<7;j++)box(.18,.03,.025,black,-2.49,1.66+j*.12,-.69);
+   for(let j=0;j<6;j++)box(.18,.025,.027,black,2.49,2.02+j*.11,-.7);
+   // Cable loops and connectors on the exterior wall.
+   for(let i=0;i<3;i++){const curve=new T.CatmullRomCurve3([new T.Vector3(-2.35+i*.13,1.12,-1.36),new T.Vector3(-2.78+i*.12,.85,-1.84),new T.Vector3(-2.95+i*.11,1.42,-2.7),new T.Vector3(-2.85+i*.10,2.62,-3.13)]);mesh(new T.TubeGeometry(curve,16,.024,6,false),conduit,0,0,0);}
+   box(.73,.48,.16,edge,-2.83,2.79,-3.15);box(.62,.37,.03,metal,-2.83,2.79,-3.055);for(let i=0;i<3;i++)box(.11,.12,.045,black,-3.02+i*.19,2.78,-3.02);
+   // Worn yellow/black hazard strip, engraved serial plate and pen.
+   const stripe=document.createElement('canvas');stripe.width=256;stripe.height=32;const sp=stripe.getContext('2d');sp.fillStyle='#bdab62';sp.fillRect(0,0,256,32);sp.fillStyle='#283336';for(let x=-32;x<256;x+=40){sp.beginPath();sp.moveTo(x,0);sp.lineTo(x+18,0);sp.lineTo(x+50,32);sp.lineTo(x+32,32);sp.fill();}
+   const stripeTex=new T.CanvasTexture(stripe);mesh(new T.PlaneGeometry(1.08,.135),new T.MeshBasicMaterial({map:stripeTex}),.15,.42,1.696);
+   const pen=cyl(.025,.025,.44,mat(0x293c61),-2.05,1.15,.36);pen.rotation.z=Math.PI/2;
+   const penTip=cyl(.004,.025,.07,bolts,-1.81,1.15,.36);penTip.rotation.z=-Math.PI/2;
+   // Small illuminated backlit status indicators are noninteractive decoration.
+   const meters=[];for(let i=0;i<3;i++){const em=new T.MeshStandardMaterial({color:0x68a792,emissive:0x4fae82,emissiveIntensity:.35,roughness:.4});const indicator=box(.075,.11,.035,em,1.78+i*.15,1.37,-.54);meters.push(indicator);}
+
    // A physical swing-out experiment terminal. Native controls remain available.
    const labGroup=new T.Group();labGroup.position.set(0,2.2,-.25);scene.add(labGroup);labGroup.visible=false;
    const labCanvas=document.createElement('canvas');labCanvas.width=512;labCanvas.height=256;const labCtx=labCanvas.getContext('2d');if(!labCtx)throw Error('Experiment display unavailable');
@@ -353,7 +379,7 @@ export function mountPhysicalStage(root,onAction){
     if(a.action==='lab-commit'){const p=currentLab();if(p)onAction('commit:'+p.id);return;}
     if(a.action==='monitor-view'){desiredZoom=desiredZoom?0:1;root.querySelector('[data-stage="zoom"]').textContent=desiredZoom?'−':'＋';return;}onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
    const lost=ev=>{ev.preventDefault();setLight(true);};renderer.domElement.addEventListener('webglcontextlost',lost);
-   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,knob,labGroup,labRows,labCtx,labTexture,memorySigns,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
+   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,knob,labGroup,labRows,labCtx,labTexture,memorySigns,meters,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
    if(destroyed){three.dispose();return;}setLight(false);resize();update(info);
   }catch(err){renderer?.dispose();surface.replaceChildren();three=null;setLight(true);help.textContent='3D unavailable on this device. The animated monitor and all puzzle controls still work.';}
  }
