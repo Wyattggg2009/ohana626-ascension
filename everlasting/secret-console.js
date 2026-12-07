@@ -1,5 +1,5 @@
 import {html} from './ui.js';
-import {mountPhysicalStage} from './console-stage.js?v=retro';
+import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=mechanical';
 
 export function freshPanel(){return {counts:{},panels:{},tool:false,open:false,code:'',dial:0,sequence:[],message:'',ending:null};}
 export function completionCount(found,config){return config.endings.filter(e=>!e.final&&found.has(e.id)).length;}
@@ -64,7 +64,7 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
   host.innerHTML='<main class="ev ev-command oc-page oc-game-mode '+(inspectOpen?'oc-inspect-open':'')+'">'+header()+'<section class="oc-room"><div class="oc-top"><div><p class="oc-label">OHANA-626 / EXPERIMENTAL STATION</p><h1>'+html(config.title)+'</h1><p class="oc-subtitle">Operator: '+(role==='admin'?'Director rehearsal':'Bunny')+'</p></div><div class="oc-count"><span>DISCOVERIES</span><strong>'+found.size+' <small>/ '+config.endings.length+'</small></strong><progress max="'+config.endings.length+'" value="'+found.size+'" aria-label="Total discoveries"></progress></div></div><div data-oc-stage-slot></div>'+tabNav+'<div class="oc-workbench"><aside class="oc-sidebar"><div class="oc-monitor '+(e?'oc-ending':'')+'" id="oc-monitor"><span class="oc-led"></span><p class="oc-label">'+(e?'OUTCOME '+String(foundIndex).padStart(3,'0'):'FEDERATION STATUS MONITOR')+'</p>'+outcomeArt+'<h2 tabindex="-1">'+html(e?e.title:state.open?'Maintenance mode':'System nominal')+'</h2><p role="status">'+html(e?e.text:state.message||config.intro)+'</p>'+(e?'<div class="oc-actions">'+button('Reset & discover again','reset','', 'oc-primary')+(e.final?button('Continue anniversary story','finish'):'')+'</div>':'')+'</div><div class="oc-side-info"><div><span>TOOL</span><b>'+ (state.tool?'ACQUIRED':'NOT FOUND')+'</b></div><div><span>SERVICE BAY</span><b>'+(state.open?'OPEN':'SEALED')+'</b></div><div><span>FINAL LOCK</span><b>'+completionCount(found,config)+'/625</b></div></div><div class="oc-actions oc-desktop-tools">'+button('Reset panel','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read monitor','read-monitor')+button('Return to story','exit')+'</div><p class="oc-sync">'+html(cloudStatus)+' Reset keeps your discoveries.</p></aside><div class="oc-main-panel">'+(tab==='archive'?archive():equipment)+'</div></div><nav class="oc-mobile-tools" aria-label="Quick controls">'+button('Monitor','jump-monitor')+button('Reset','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read','read-monitor')+button('Exit','exit')+'</nav></section></main>';
   const slot=host.querySelector('[data-oc-stage-slot]');
   if(!stageRoot){stageRoot=document.createElement('section');stageRoot.className='oc-physical-stage';stageRoot.setAttribute('aria-label','Interactive 3D control room');slot.append(stageRoot);stage=mountPhysicalStage(stageRoot,(a,v)=>{act(a,v);if(a.startsWith('tab-')&&!state.ending)host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});});}else{slot.append(stageRoot);}
-  stage?.update({ending:e,category:e?categoryOf(e):'',number:foundIndex,message:state.message||config.intro,tool:state.tool,open:state.open,redCount:state.counts.red||0,tab,code:state.code,dial:state.dial,sequence:state.sequence,inspectOpen,muted,found:found.size,total:config.endings.length});
+  stage?.update({ending:e,category:e?categoryOf(e):'',number:foundIndex,message:state.message||config.intro,tool:state.tool,open:state.open,redCount:state.counts.red||0,tab,code:state.code,dial:state.dial,sequence:state.sequence,inspectOpen,muted,found:found.size,total:config.endings.length,labs:config.controls.filter(c=>c.kind==='selector'),panels:state.panels});
   if(stageHadFocus&&focused?.isConnected)focused.focus({preventScroll:true});
   if(focusAttrs.length){const replacement=[...host.querySelectorAll('button,select')].find(el=>focusAttrs.every(([k,v])=>el.getAttribute(k)===v));replacement?.focus({preventScroll:true});}
 
@@ -72,7 +72,7 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
  function resolve(action){const e=config.endings.find(e=>endingMatch(e,state,action,found,config));if(!e)return false;if(e.final){unlockFinal(e);return true;}state.ending=e;found.add(e.id);saveLocal();clearTimeout(timer);render();showMonitor();narrate(e.text);syncDiscoveries().then(()=>{if(active)render()}).catch(()=>{if(active)render()});return true;}
  function arm(){clearTimeout(timer);if(state.ending||tab==='archive')return;const wait=config.endings.find(e=>e.condition.type==='idle')?.condition.value;if(!wait)return;timer=setTimeout(()=>{if(active&&!state.ending){state.idle=wait;resolve('idle')}},wait*1000);}
  function showMonitor(){const monitor=host.querySelector('#oc-monitor');monitor?.querySelector('h2')?.focus({preventScroll:true});(stageRoot||monitor)?.scrollIntoView({block:'start',behavior:'instant'});}
- function reset(){stopSpeech();state=freshPanel();tab='front';render();arm();}
+ function reset(){stopSpeech();state=freshPanel();tab='front';inspectOpen=false;render();arm();}
  function click(ev){const b=ev.target.closest('[data-oc]');if(b)act(b.dataset.oc,b.dataset.value);}
  function act(a,v){
   if(finalBusy&&a!=='exit')return;
@@ -85,6 +85,8 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
   if(a==='archive-prev'||a==='archive-next'){archivePage=Math.max(0,archivePage+(a==='archive-next'?1:-1));render();if(!state.ending)arm();return}
   if(a==='hint'){hintShown=!hintShown;render();if(!state.ending)arm();return}
   if(a==='reset'){reset();showMonitor();return}if(state.ending)return;
+  if(a.startsWith('panel-cycle:')){if(!state.open)return;const panel=config.controls.find(c=>c.kind==='selector'&&c.id===a.slice(12));const [index,direction]=String(v).split(':').map(Number);const next=cycleExperimentValue(panel,state.panels[panel?.id],index,direction);if(next){state.panels[panel.id]=next;beep();render();arm();}return;}
+  if(a.startsWith('commit:')&&!state.open)return;
   beep();state.counts[a]=(state.counts[a]||0)+1;state.idle=0;
   if(a==='drawer')state.tool=true;if(a==='screw'&&state.tool){state.open=true;tab='service';}
   if(a==='digit')state.code=(state.code.length>=4?'':state.code)+v;
