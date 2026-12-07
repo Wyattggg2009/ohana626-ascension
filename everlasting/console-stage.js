@@ -131,7 +131,7 @@ export function cycleExperimentValue(panel,values,index,direction){
 }
 function drawExperiment(ctx,panel,values,index,total){
  const w=512,h=256;ctx.fillStyle='#101d1c';ctx.fillRect(0,0,w,h);
- const text=(v,x,y,size=13,color='#b9e6b5')=>{ctx.font='bold '+size+'px monospace';ctx.fillStyle=color;ctx.fillText(String(v),x,y);};
+ const text=(v,x,y,size=13,color='#b9e6b5')=>{ctx.font='bold '+size+'px monospace';ctx.fillStyle=color;ctx.fillText(String(v),x,y,Math.max(1,ctx.textAlign==='right'?w-170:w-x-8));};
  ctx.fillStyle='#2c4540';ctx.fillRect(0,0,w,35);text('EXPERIMENT MODULE '+String(index+1).padStart(2,'0')+' / '+total,12,23,15);
  text(panel?.label||'Awaiting module',12,57,20,'#e0e9c9');
  const groups=panel?.groups||[];
@@ -154,7 +154,7 @@ export function mountPhysicalStage(root,onAction){
   if(destroyed)return;raf=requestAnimationFrame(renderFrame);
   if(!visible||document.hidden||now-last<(reduced?1000:42))return;last=now;
   const t=reduced?0:(now-epoch)/1000;if(ctx)paint(ctx,320,180,info,t);
-  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*(reduced?1:.15);zoom+=(desiredZoom-zoom)*(reduced?1:.12);const distance=(three.camera.aspect<1.25?6.65:6.8)-zoom*1.35;three.camera.position.set(Math.sin(angle)*distance,3.65-zoom*.28,Math.cos(angle)*distance);three.camera.lookAt(0,1.65+zoom*.03,0);three.red.position.y=1.27-(reduced?0:Math.max(0,1-(now-pressAt)/250)*.12);three.needle.rotation.z=-.78+Math.min(1,(info.dial||0)/999)*1.56+(reduced?0:Math.sin(t*2)*.035);three.beacon.material.emissiveIntensity=info.ending?1.0+(reduced?0:Math.sin(t*1.8)*.2):.28;three.fan.rotation.z=reduced?0:t*2;three.renderer.render(three.scene,three.camera);}
+  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*(reduced?1:.15);zoom+=(desiredZoom-zoom)*(reduced?1:.12);const distance=(three.camera.aspect<1.25?6.65:6.8)-zoom*1.35;three.camera.position.set(Math.sin(angle)*distance,3.65-zoom*.28,Math.cos(angle)*distance);three.camera.lookAt(0,1.65+zoom*.03,0);three.red.position.y=1.27-(reduced?0:Math.max(0,1-(now-pressAt)/250)*.12);three.knob.rotation.y=(info.dial||0)*Math.PI/90;three.needle.rotation.z=-.78+Math.min(1,(info.dial||0)/999)*1.56+(reduced?0:Math.sin(t*2)*.035);three.beacon.material.emissiveIntensity=info.ending?1.0+(reduced?0:Math.sin(t*1.8)*.2):.28;three.fan.rotation.z=reduced?0:t*2;three.renderer.render(three.scene,three.camera);}
  };
  function update(next){
   const sig=next.ending?.id||'idle';if(sig!==signature){epoch=performance.now();signature=sig;}
@@ -246,7 +246,7 @@ export function mountPhysicalStage(root,onAction){
 
    // Direct manipulation of the frequency receiver and the service documents.
    const frequencyBase=servicePart(box(.86,.07,.53,edge,-1.0,1.16,-.46,'tab-service'));
-   const knob=servicePart(cyl(.17,.19,.13,brass,-1.22,1.25,-.46,'dial'),1);
+   const knob=servicePart(cyl(.17,.19,.13,brass,-1.22,1.25,-.46,'dial'),1);const notch=box(.025,.014,.11,edge,0,0,0);knob.add(notch);notch.position.set(0,.071,.04);
    const decKnob=servicePart(cyl(.11,.13,.1,metal,-.78,1.25,-.47,'dial'),-1);
    const coarse=servicePart(cyl(.10,.12,.1,metal,-.96,1.25,-.28,'dial'),100);
    const tune=servicePart(box(.23,.10,.18,mat(0x58836e),-.65,1.24,-.28,'tune'));
@@ -297,14 +297,14 @@ export function mountPhysicalStage(root,onAction){
    const ray=new T.Raycaster(),pointer=new T.Vector2();
    const pick=ev=>{if(lightweight)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(scene.children.filter(o=>o.visible),true);const visibleTree=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};const nearest=hits.find(hit=>visibleTree(hit.object));if(!nearest)return;let obj=nearest.object;while(obj&&!obj.userData?.action)obj=obj.parent;return obj&&controls.includes(obj)&&(!info.ending||['reset','monitor-view'].includes(obj.userData.action))?obj.userData:undefined;};
    const hit=ev=>{const a=pick(ev);if(!a)return;
-    if(a.action==='tab-labs'&&info.open){labOpen=true;labIndex=0;desired=0;refreshLab();return;}
-    if(a.action==='lab-close'){labOpen=false;refreshLab();return;}
-    if(a.action==='lab-prev'||a.action==='lab-next'){const n=info.labs?.length||1;labIndex=(labIndex+(a.action==='lab-next'?1:-1)+n)%n;refreshLab();return;}
+    if(a.action==='tab-labs'&&info.open){labOpen=true;labIndex=0;desired=0;refreshLab();onAction('stage-activity');return;}
+    if(a.action==='lab-close'){labOpen=false;refreshLab();onAction('stage-activity');return;}
+    if(a.action==='lab-prev'||a.action==='lab-next'){const n=info.labs?.length||1;labIndex=(labIndex+(a.action==='lab-next'?1:-1)+n)%n;refreshLab();onAction('stage-activity');return;}
     if(a.action==='lab-cycle'){const p=currentLab();if(p)onAction('panel-cycle:'+p.id,a.value);return;}
     if(a.action==='lab-commit'){const p=currentLab();if(p)onAction('commit:'+p.id);return;}
     if(a.action==='monitor-view'){desiredZoom=desiredZoom?0:1;root.querySelector('[data-stage="zoom"]').textContent=desiredZoom?'−':'＋';return;}onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
    const lost=ev=>{ev.preventDefault();setLight(true);};renderer.domElement.addEventListener('webglcontextlost',lost);
-   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,labGroup,labRows,labCtx,labTexture,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
+   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,knob,labGroup,labRows,labCtx,labTexture,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
    if(destroyed){three.dispose();return;}setLight(false);resize();update(info);
   }catch(err){renderer?.dispose();surface.replaceChildren();three=null;setLight(true);help.textContent='3D unavailable on this device. The animated monitor and all puzzle controls still work.';}
  }
