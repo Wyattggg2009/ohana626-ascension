@@ -23,7 +23,8 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
         <div class="ev-actions">
           <a class="ev-button ev-primary" id="ev-entry" href="${signedIn && !director ? '#/everlasting/play' : accountLink}">${signedIn && !director ? 'Check event access' : accountLabel} <span aria-hidden="true">↗</span></a>
           <a class="ev-button ev-secondary" href="#/everlasting/practice/scenes">Explore the rehearsal <span aria-hidden="true">↗</span></a>
-          <a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the interactive story <span aria-hidden="true">↗</span></a>
+          <a class="ev-button ev-primary" href="${director ? '#/everlasting/anniversary-preview' : '#/everlasting/anniversary'}">December 14 secret transmission <span aria-hidden="true">↗</span></a>
+          <a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the original story <span aria-hidden="true">↗</span></a>
         </div>
       </div>
       <aside class="ev-transmission"><span class="ev-transmission-line"></span><div>
