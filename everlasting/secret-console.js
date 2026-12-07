@@ -14,7 +14,7 @@ export function endingMatch(rule,state,action,found,config){
 export function mountConsole(host,{config,header,role,onExit,onFinish}){
  const key='ohana-secret-console-v1-'+role;
  const found=new Set();try{for(const id of JSON.parse(localStorage.getItem(key)||'[]'))if(config.endings.some(e=>e.id===id))found.add(id)}catch{}
- let state=freshPanel(),active=true,timer=null,muted=false;
+ let state=freshPanel(),active=true,timer=null,muted=false,archiveFilter='all',hintId='',hintShown=false;
  let audio;
  const stopSpeech=()=>{if('speechSynthesis' in window)window.speechSynthesis.cancel()};
  const narrate=line=>{if(muted||!('speechSynthesis' in window))return;stopSpeech();const u=new SpeechSynthesisUtterance(line);u.lang='en-GB';u.rate=.92;const v=window.speechSynthesis.getVoices().find(v=>v.lang==='en-GB');if(v)u.voice=v;window.speechSynthesis.speak(u)};
@@ -30,10 +30,14 @@ export function mountConsole(host,{config,header,role,onExit,onFinish}){
   if(c.kind==='key')return '<section class="oc-module">'+title+'<p class="oc-digits">'+config.endings.filter(e=>e.seal&&found.has(e.id)).length+' / '+config.endings.filter(e=>e.seal).length+'</p>'+button('Turn key',c.id)+'</section>';
   return '<section class="oc-module oc-small">'+button(c.label,c.id,'',c.kind==='screw'?'oc-screw':'')+'</section>';
  };
+ const categoryOf=item=>item.category||({idle:'Patience',count:'Interactions',code:'Keypad',dial:'Radio',sequence:'Matrix',key:'Finale'}[item.condition.type]||'Other');
+ const categories=[...new Set(config.endings.map(categoryOf))];
+ const getHint=item=>item?.hint||({idle:'Sometimes the best action is no action.',count:'Try interacting with ordinary objects more than once.',code:'Inspect the engraved plate and look for meaningful numbers.',dial:'Inspect the maintenance notes for unusual frequencies.',sequence:'Inspect the notes and experiment with the signal colors.',key:'Restore the four original calibration seals.'}[item?.condition.type]||'Explore the equipment.');
+ function archive(){const indexed=config.endings.map((item,i)=>({item,i}));const available=indexed.filter(({item})=>!found.has(item.id));const selected=available.find(({item})=>item.id===hintId)||available[0];hintId=selected?.item.id||'';const filtered=indexed.filter(({item})=>archiveFilter==='all'||(archiveFilter==='new'?!found.has(item.id):archiveFilter==='found'?found.has(item.id):categoryOf(item)===archiveFilter));const options=[['all','All endings'],['new','Undiscovered'],['found','Discovered'],...categories.map(c=>[c,c])];return '<section class="oc-journal"><h2>Discovery archive</h2><progress max="'+config.endings.length+'" value="'+found.size+'" style="width:100%;accent-color:#b5ffc9" aria-label="Ending progress"></progress><div class="oc-actions" style="margin-top:12px"><label>Filter <select class="oc-button" data-oc-filter>'+options.map(([id,label])=>'<option value="'+html(id)+'" '+(archiveFilter===id?'selected':'')+'>'+html(label)+'</option>').join('')+'</select></label></div><div class="oc-archive">'+filtered.map(({item,i})=>'<span class="'+(found.has(item.id)?'oc-found':'')+'" title="'+html(found.has(item.id)?item.title:'Undiscovered · '+categoryOf(item))+'">'+html(found.has(item.id)?item.title:'?? '+String(i+1).padStart(3,'0')+' · '+categoryOf(item))+'</span>').join('')+'</div>'+(!available.length?'<p>Every ending discovered!</p>':'<div class="oc-module"><span class="oc-label">Optional clue terminal</span><label>Undiscovered ending <select class="oc-button" data-oc-hint>'+available.map(({item,i})=>'<option value="'+html(item.id)+'" '+(hintId===item.id?'selected':'')+'>#'+String(i+1).padStart(3,'0')+' · '+html(categoryOf(item))+'</option>').join('')+'</select></label>'+button(hintShown?'Hide clue':'Reveal optional clue','hint')+(hintShown?'<p role="status">'+html(getHint(selected.item))+'</p>':'')+'</div>')+'</section>';}
  function render(){
   if(!active)return;
   const e=state.ending;
-  host.innerHTML='<main class="ev ev-command">'+header()+'<section class="oc-room"><div class="oc-top"><div><p class="ev-small ev-purple">OHANA • CLASSIFIED CONTROL ROOM</p><h1>'+html(config.title)+'</h1></div><span class="oc-count">'+found.size+' / '+config.endings.length+' discoveries</span></div><div class="oc-monitor '+(e?'oc-ending':'')+'"><span class="oc-led"></span><p class="oc-label">'+(e?'OUTCOME RECORDED':'FEDERATION STATUS MONITOR')+'</p><h2>'+html(e?e.title:state.open?'Maintenance mode':'System nominal')+'</h2><p role="status">'+html(e?e.text:state.message||config.intro)+'</p>'+(e?'<div class="oc-actions">'+button('Reset console','reset')+(e.final?button('Continue anniversary story','finish'):'')+'</div>':'')+'</div><div class="oc-console" '+(e?'inert':'')+'>'+config.controls.map(control).join('')+'</div><section class="oc-journal"><h2>Discovery archive</h2><div class="oc-archive">'+config.endings.map((item,i)=>'<span class="'+(found.has(item.id)?'oc-found':'')+'" title="'+html(found.has(item.id)?item.title:'Undiscovered')+'">'+html(found.has(item.id)?item.title:'?? '+String(i+1).padStart(2,'0'))+'</span>').join('')+'</div></section><div class="oc-actions">'+button('Reset panel','reset')+button(muted?'Sound off':'Sound on','mute')+button('Return to story','exit')+'</div><p class="ev-small">Discoveries are saved on this device. Reset keeps your discovered endings.</p></section></main>';
+  host.innerHTML='<main class="ev ev-command">'+header()+'<section class="oc-room"><div class="oc-top"><div><p class="ev-small ev-purple">OHANA • CLASSIFIED CONTROL ROOM</p><h1>'+html(config.title)+'</h1></div><span class="oc-count">'+found.size+' / '+config.endings.length+' discoveries</span></div><div class="oc-monitor '+(e?'oc-ending':'')+'"><span class="oc-led"></span><p class="oc-label">'+(e?'OUTCOME RECORDED':'FEDERATION STATUS MONITOR')+'</p><h2>'+html(e?e.title:state.open?'Maintenance mode':'System nominal')+'</h2><p role="status">'+html(e?e.text:state.message||config.intro)+'</p>'+(e?'<div class="oc-actions">'+button('Reset console','reset')+(e.final?button('Continue anniversary story','finish'):'')+'</div>':'')+'</div><div class="oc-console" '+(e?'inert':'')+'>'+config.controls.map(control).join('')+'</div>'+archive()+'<div class="oc-actions">'+button('Reset panel','reset')+button(muted?'Sound off':'Sound on','mute')+button('Return to story','exit')+'</div><p class="ev-small">Discoveries are saved on this device. Reset keeps your discovered endings.</p></section></main>';
  }
  function resolve(action){const e=config.endings.find(e=>endingMatch(e,state,action,found,config));if(!e)return false;state.ending=e;found.add(e.id);try{localStorage.setItem(key,JSON.stringify([...found]))}catch{};clearTimeout(timer);render();narrate(e.text);return true;}
  function arm(){clearTimeout(timer);if(state.ending)return;const wait=config.endings.find(e=>e.condition.type==='idle')?.condition.value;if(!wait)return;timer=setTimeout(()=>{if(active&&!state.ending){state.idle=wait;resolve('idle')}},wait*1000);}
@@ -41,6 +45,7 @@ export function mountConsole(host,{config,header,role,onExit,onFinish}){
  function click(ev){const b=ev.target.closest('[data-oc]');if(!b)return;const a=b.dataset.oc,v=b.dataset.value;
   if(a==='exit'||a==='finish'){destroy();(a==='finish'?onFinish:onExit)();return}
   if(a==='mute'){muted=!muted;if(muted)stopSpeech();render();return}
+  if(a==='hint'){hintShown=!hintShown;render();if(!state.ending)arm();return}
   if(a==='reset'){reset();return}if(state.ending)return;
   beep();state.counts[a]=(state.counts[a]||0)+1;state.idle=0;
   if(a==='drawer')state.tool=true;if(a==='screw'&&state.tool)state.open=true;
@@ -53,6 +58,7 @@ export function mountConsole(host,{config,header,role,onExit,onFinish}){
   if(a==='submit')state.code='';
   render();arm();
  }
- function destroy(){active=false;clearTimeout(timer);stopSpeech();audio?.close().catch(()=>{});host.removeEventListener('click',click)}
- host.addEventListener('click',click);reset();return destroy;
+ function change(ev){if(ev.target.matches('[data-oc-filter]')){archiveFilter=ev.target.value;render();if(!state.ending)arm();}else if(ev.target.matches('[data-oc-hint]')){hintId=ev.target.value;hintShown=false;render();if(!state.ending)arm();}}
+ function destroy(){active=false;clearTimeout(timer);stopSpeech();audio?.close().catch(()=>{});host.removeEventListener('click',click);host.removeEventListener('change',change)}
+ host.addEventListener('click',click);host.addEventListener('change',change);reset();return destroy;
 }
