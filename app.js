@@ -193,7 +193,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=event-entry-fixes').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=video-choices').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -328,7 +328,7 @@ window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlastin
 async function boot(){
  const publicEvent=()=>{
   const path=url();
-  return path==='/'||path==='/everlasting'||path==='/everlasting/practice'||path.startsWith('/everlasting/practice/');
+  return path==='/'||path==='/everlasting'||path==='/everlasting/adventure'||path==='/everlasting/practice'||path.startsWith('/everlasting/practice/');
  };
  if(publicEvent())render();
  if(!cfg.url||!cfg.publishableKey||!cfg.adminEmail||!cfg.playerEmail){

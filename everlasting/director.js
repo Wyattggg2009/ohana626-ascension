@@ -1,7 +1,7 @@
 import { difficulties, easternTime, html, stationHeader } from './ui.js';
 import { appendExpeditionScenes, sceneryPresets } from './practice.js';
 import { acceptedMedia, draftMedia, uploadPlan } from './private-media.js';
-import { downloadReport, noticePage } from './event.js?v=event-entry-fixes';
+import { downloadReport, noticePage } from './event.js?v=video-choices';
 
 function action(command, name, extra = '') {
   return `<button type="button" class="ev-button ev-secondary" data-command="${command}" ${extra}>${name}</button>`;

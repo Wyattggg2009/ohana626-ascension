@@ -522,3 +522,20 @@ body:has(.ev) #app { min-height:100vh; }
 
 .sheet .ev-countdown { width:min(100%,470px); max-width:none; margin-top:16px; padding:12px; border:1px solid #7563a8; border-radius:9px; background:#14162f; color:#efe7ff; }
 .sheet .ev-countdown .ev-launch-time { font-size:12px; }
+
+.ev-adventure .ev-workspace { max-width:1250px; }
+.ev-adventure-head { display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:10px 20px; margin-bottom:24px; }
+.ev-adventure-head .ev-actions { margin-top:0; }
+.ev-adventure-layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); align-items:start; gap:16px; }
+.ev-adventure-screen video { width:100%; display:block; aspect-ratio:16/9; border-radius:8px; border:1px solid #594575; background:#0b0a13; }
+.ev-adventure-screen .ev-actions { margin:9px 0; }
+.ev-adventure-screen [data-adventure-status] { color:#d4c5ec; font-size:14px; }
+.ev-adventure-story h2 { margin-bottom:12px; }
+.ev-adventure-choice { display:grid; gap:10px; margin-top:20px; }
+.ev-adventure-choice .ev-button { white-space:normal; text-align:center; padding-block:9px; }
+.ev-adventure-ending { color:#b7ffe1; font:700 28px/1.2 var(--ev-display); }
+.ev-adventure-endings { margin-top:18px !important; color:var(--ev-sub); }
+@media (max-width:760px) {
+  .ev-adventure-layout { grid-template-columns:minmax(0,1fr); }
+  .ev-adventure-story { order:1; }
+}
