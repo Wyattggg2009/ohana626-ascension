@@ -1,0 +1,11 @@
+// Only finished, consented voice clips are stored. Never store a cloning reference/model in public GitHub.
+export const directorAudioBucket='ohana-director-audio';
+export const directorAudioSlots=['welcome','final'];
+export function directorAudioPath(slot){if(!directorAudioSlots.includes(slot))throw Error('Invalid voice clip');return slot+'.mp3';}
+export async function playDirectorAudio(client,narrator,slot){
+ narrator.stop();const serial=narrator.serial;
+ try{const {data,error}=await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath(slot),90);if(narrator.serial!==serial)return false;if(error||!data?.signedUrl)throw Error('Clip unavailable');return narrator.playRecording(data.signedUrl,'Wyatt · recorded message');}
+ catch{if(narrator.serial===serial)narrator.report('unavailable','Wyatt’s message has not been added or is still sealed.');return false;}
+}
+export function directorAudioMarkup(admin=false){return '<section class="ohana-director-audio"><div><p class="oc-label">PRIVATE VOICE CHANNEL</p><strong>A message from Wyatt</strong><p data-director-audio-status role="status">Optional personal voice messages.</p></div><div class="oc-actions"><button type="button" class="oc-button" data-secret="director-welcome">Listen to Wyatt</button>'+(admin?'<button type="button" class="oc-button" data-secret="director-final">Preview final recording</button>':'')+'</div>'+(admin?'<details><summary>Director voice upload</summary><p>Upload an MP3 you recorded or generated using your own voice. Only finished messages, not a voice-cloning model or reference sample. Maximum 8 MB per clip.</p><label>Welcome message <input type="file" accept=".mp3,audio/mpeg" data-director-slot="welcome"></label><label>Final message <input type="file" accept=".mp3,audio/mpeg" data-director-slot="final"></label></details>':'')+'</section>';}
+export async function uploadDirectorAudio(client,slot,file){if(!file||!file.name.toLowerCase().endsWith('.mp3')||file.size<1024||file.size>8388608)throw Error('Choose a valid MP3 between 1 KB and 8 MB.');const {error}=await client.storage.from(directorAudioBucket).upload(directorAudioPath(slot),file,{upsert:true,contentType:'audio/mpeg',cacheControl:'0'});if(error)throw error;}
