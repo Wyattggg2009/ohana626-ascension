@@ -21,15 +21,15 @@ function paint(ctx,w,h,info,t){
  const circle=(x,y,rad,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,Math.max(0,rad),0,Math.PI*2);ctx.fill();};
  const line=(x,y,a,b,color,width=1)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.stroke();};
  const label=(text,x,y,color='#b9e6b5',size=8)=>{ctx.font=size+'px monospace';ctx.fillStyle=color;ctx.fillText(String(text),x,y);};
- const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#081c25');sky.addColorStop(1,mode==='city'?'#41655c':'hsl('+hue+' 36% 24%)');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
- for(let i=0;i<55;i++){let x=r()*w,y=r()*h*.72;box(x,y,1+(i%8===0),1+(i%8===0),'rgba(205,236,211,'+(.22+.4*(.5+.5*Math.sin(t*1.3+i)))+')');}
+ const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,mode==='city'?'#70956d':'#081c25');sky.addColorStop(1,mode==='city'?'#a1b984':'hsl('+hue+' 36% 24%)');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ for(let i=0;i<(mode==='city'?0:55);i++){let x=r()*w,y=r()*h*.72;box(x,y,1+(i%8===0),1+(i%8===0),'rgba(205,236,211,'+(.22+.4*(.5+.5*Math.sin(t*1.3+i)))+')');}
  if(mode==='city'||mode==='reality'||mode==='incident'){
-  circle(247,43,17,mode==='incident'?'#eea26e':'#d6dfae');circle(253,39,15,'#142e34');
-  for(let i=0;i<24;i++){let x=i*14-8,b=18+r()*65,y=h-24-b;box(x,y,12,b,'#173331');for(let j=0;j<Math.floor(b/7);j++)if(r()>.35)box(x+3,y+4+j*7,2,3,(Math.floor(t/2+i+j)%9===0)?'#819c83':'#b4c18b');}
+  if(mode==='city'){circle(247,43,15,'#c7d5a0');for(let i=0;i<5;i++){let x=((t*3+i*79)%390)-40,y=32+i%3*17;box(x,y,35,6,'#c1cf9b');box(x+9,y-5,23,6,'#c1cf9b');box(x+15,y-9,11,5,'#c1cf9b');}}else{circle(247,43,17,'#eea26e');circle(253,39,15,'#142e34');}
+  for(let i=0;i<24;i++){let x=i*14-8,b=18+r()*65+(i>8&&i<16?14:0),y=h-24-b;box(x,y,12,b,mode==='city'?'#263e2a':'#173331');if(i%5===0){box(x+4,y-7,5,7,'#263e2a');line(x+6,y-7,x+6,y-12,'#263e2a');}for(let j=0;j<Math.floor(b/7);j++)if(r()>.35)box(x+3,y+4+j*7,2,3,(Math.floor(t/2+i+j)%9===0)?'#819c83':'#b4c18b');}
   // Layered skyline, street signals and slowly drifting cloud banks.
   for(let i=0;i<3;i++){const x=((t*4+i*121)%390)-35;box(x,32+i*10,39,3,'#819e8b30');box(x+9,29+i*10,22,3,'#a6b9a32b');}
   for(let i=0;i<9;i++){const x=i*40;line(x,h-24,x,h-43,'#789284',1);box(x-3,h-45,7,2,'#d3c58b');}
-  box(0,h-24,w,24,'#10251f');line(0,h-23,w,h-23,'#67866a');
+  box(0,h-24,w,24,mode==='city'?'#263e2a':'#10251f');line(0,h-23,w,h-23,'#67866a');
   for(let i=0;i<3;i++){const x=((t*(14+i*3)+i*107)%360)-20;box(x,h-16-i*3,10,3,i===1?'#eba776':'#c1ddab');}
   if(mode==='reality'){for(let i=0;i<4;i++)box((i*83+t*19)%w,28+i*11,18,12,'hsl('+((hue+i*50)%360)+' 55% 63%)');}
   if(mode==='incident'){const x=160+Math.sin(t)*38;circle(x,77,12+Math.sin(t*2)*3,'#f2b97e');box(x-6,62,12,4,'#784d3a');}
@@ -58,7 +58,7 @@ function paint(ctx,w,h,info,t){
  label('OHANA / '+(mode==='city'?'EXTERNAL CAMERA':mode.toUpperCase()+' FEED'),7,10);
  label(info.ending?'EVENT '+String(info.number||0).padStart(3,'0'):'STATION '+(info.open?'SERVICE':'STANDBY'),7,h-5);
  label('● LIVE',w-45,10,'#a6dbad');
- for(let y=0;y<h;y+=3)box(0,y,w,1,'#07110e20');
+ for(let y=0;y<h;y+=2)box(0,y,w,1,'#07110e28');
 }
 export function mountPhysicalStage(root,onAction){
  root.innerHTML='<div class="oc-stage-bar"><div><strong>REALITY CONTROL TERMINAL</strong><span data-oc-stage-label>EXTERNAL CAMERA • ONLINE</span></div><div class="oc-stage-view"><button type="button" data-stage="left" aria-label="Rotate console left">◀</button><button type="button" data-stage="center" aria-label="Center console">◎</button><button type="button" data-stage="right" aria-label="Rotate console right">▶</button><button type="button" data-stage="zoom" aria-label="Toggle close-up view">＋</button><button type="button" data-stage="quality" aria-label="Switch between 3D and lightweight view">3D</button></div></div><div class="oc-stage-window"><canvas class="oc-stage-fallback" width="320" height="180" aria-label="Animated external camera monitor"></canvas><div class="oc-stage-webgl" aria-hidden="true"></div><p class="oc-stage-help">Loading interactive console…</p></div><p class="oc-stage-transcript" data-stage-transcript hidden></p><div class="oc-stage-actions"><button class="oc-button" type="button" data-oc="reset">Reset machine</button><button class="oc-button" type="button" data-oc="read-monitor">Read transmission</button><button class="oc-button" type="button" data-oc="tab-archive">Discovery archive</button></div><p class="oc-stage-caption">Click or tap the physical controls. Use the accessible controls below for precise input.</p>';
@@ -69,12 +69,12 @@ export function mountPhysicalStage(root,onAction){
   if(destroyed)return;raf=requestAnimationFrame(renderFrame);
   if(!visible||document.hidden||now-last<(reduced?1000:42))return;last=now;
   const t=reduced?0:(now-epoch)/1000;if(ctx)paint(ctx,320,180,info,t);
-  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*(reduced?1:.15);zoom+=(desiredZoom-zoom)*(reduced?1:.12);const distance=8-zoom*2.25;three.camera.position.set(Math.sin(angle)*distance,4.5-zoom*.65,Math.cos(angle)*distance);three.camera.lookAt(0,1.25+zoom*.15,0);three.red.position.y=1.27-(reduced?0:Math.max(0,1-(now-pressAt)/250)*.12);three.needle.rotation.z=-.78+Math.min(1,(info.dial||0)/999)*1.56+(reduced?0:Math.sin(t*2)*.035);three.beacon.material.emissiveIntensity=info.ending?1.0+(reduced?0:Math.sin(t*1.8)*.2):.28;three.fan.rotation.z=reduced?0:t*2;three.renderer.render(three.scene,three.camera);}
+  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*(reduced?1:.15);zoom+=(desiredZoom-zoom)*(reduced?1:.12);const distance=(three.camera.aspect<1.25?6.65:6.8)-zoom*1.35;three.camera.position.set(Math.sin(angle)*distance,3.65-zoom*.28,Math.cos(angle)*distance);three.camera.lookAt(0,1.65+zoom*.03,0);three.red.position.y=1.27-(reduced?0:Math.max(0,1-(now-pressAt)/250)*.12);three.needle.rotation.z=-.78+Math.min(1,(info.dial||0)/999)*1.56+(reduced?0:Math.sin(t*2)*.035);three.beacon.material.emissiveIntensity=info.ending?1.0+(reduced?0:Math.sin(t*1.8)*.2):.28;three.fan.rotation.z=reduced?0:t*2;three.renderer.render(three.scene,three.camera);}
  };
  function update(next){
   const sig=next.ending?.id||'idle';if(sig!==signature){epoch=performance.now();signature=sig;}
   if((next.redCount||0)>previousRed)pressAt=performance.now();previousRed=next.redCount||0;info=next;transcript.textContent=next.ending?next.ending.title+' — '+next.ending.text:next.message||'';transcript.hidden=!transcript.textContent;label.textContent=next.ending?'EVENT '+String(next.number).padStart(3,'0')+' • SIGNAL CAPTURED':'EXTERNAL CAMERA • '+(next.open?'SERVICE MODE':'ONLINE');
-  if(three){three.screw.visible=Boolean(next.tool);three.drawer.position.z=next.tool?1.92:1.66;three.drawerHandle.position.z=next.tool?2.07:1.81;three.tool.visible=Boolean(next.tool);three.hatch.rotation.x=next.open?-.72:0;three.hatch.position.y=next.open?1.42:1.13;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open);});}
+  if(three){three.screw.visible=Boolean(next.tool);three.drawer.position.z=next.tool?1.92:1.66;three.drawerHandle.position.z=next.tool?2.07:1.81;three.tool.visible=Boolean(next.tool);three.hatch.rotation.x=next.open?-.72:0;three.hatch.position.y=next.open?1.42:1.13;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open)&&(!o.userData.coverUntilOpen||!next.open);});}
   if(ctx)paint(ctx,320,180,info,0);
  }
  const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;}):null;observer?.observe(root);
@@ -84,11 +84,11 @@ export function mountPhysicalStage(root,onAction){
  async function build(){
   let T,renderer;try{
    T=await import('./vendor/three-0.187.js?v=locations');if(destroyed)return;
-   renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.setClearColor(0x141d20);surface.append(renderer.domElement);
+   renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.setClearColor(0x1d2837);surface.append(renderer.domElement);
    const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.1,60);camera.position.set(0,4.5,8);camera.lookAt(0,1.25,0);
-   scene.add(new T.HemisphereLight(0xe4eacb,0x303b42,2.1));const lamp=new T.DirectionalLight(0xffe1ac,2.6);lamp.position.set(-4,7,5);scene.add(lamp);const rim=new T.DirectionalLight(0x80d6d1,1.2);rim.position.set(5,4,-3);scene.add(rim);
+   scene.add(new T.HemisphereLight(0xc9d9f0,0x303b42,1.75));const lamp=new T.DirectionalLight(0xdbe9ff,2.3);lamp.position.set(-4,7,5);scene.add(lamp);const rim=new T.DirectionalLight(0x80d6d1,1.2);rim.position.set(5,4,-3);scene.add(rim);
    const mat=(c,metal=.15)=>new T.MeshStandardMaterial({color:c,roughness:.64,metalness:metal});
-   const dark=mat(0x303d3d,.4),metal=mat(0x697574,.5),edge=mat(0x172326,.3),brass=mat(0xa08c58,.5),red=mat(0xc5362c,.1),black=mat(0x0c181b),ivory=mat(0xb0b3a0);
+   const dark=mat(0x344454,.25),metal=mat(0x8294a0,.22),edge=mat(0x192a32,.3),brass=mat(0x92927d,.35),red=mat(0xc5362c,.1),black=mat(0x0c181b),ivory=mat(0xb0b3a0);
    const controls=[];
    function mesh(g,m,x,y,z,action){const o=new T.Mesh(g,m);o.position.set(x,y,z);scene.add(o);if(action){o.userData.action=action;controls.push(o);}return o;}
    const box=(a,b,c,m,x,y,z,act)=>mesh(new T.BoxGeometry(a,b,c),m,x,y,z,act);
@@ -96,21 +96,21 @@ export function mountPhysicalStage(root,onAction){
    box(22,.16,20,black,0,-1.28,0);
    box(5.6,.48,3.2,edge,0,.28,.08);box(5.45,.66,3.04,dark,0,.65,.08);box(5.36,.14,2.98,metal,0,1.03,.08);box(5.53,.12,3.12,brass,0,.45,.08);
    box(4.75,.36,.55,dark,0,1.22,-1.1);box(4.65,2.03,.55,edge,0,2.15,-1.19);box(4.53,1.92,.3,metal,0,2.15,-.94);
-   box(3.92,1.64,.14,black,0,2.16,-.75);
+   box(4.04,1.75,.14,black,0,2.16,-.75);
    if(!ctx)throw Error('Canvas unavailable');const texture=new T.CanvasTexture(fallback);texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
-   mesh(new T.PlaneGeometry(3.02,1.58),new T.MeshBasicMaterial({map:texture}),0,2.17,-.665);
+   mesh(new T.PlaneGeometry(3.76,1.64),new T.MeshBasicMaterial({map:texture}),0,2.17,-.665);
    for(let x of [-2.13,2.13])for(let y of [1.33,2.96]){let v=cyl(.055,.055,.035,brass,x,y,-.77);v.rotation.x=Math.PI/2;}
    const light=box(.11,.11,.05,mat(0x91ccab),2.04,1.43,-.64);
-   const redBase=cyl(.55,.58,.13,edge,-1.52,1.13,.75,'red');const redButton=cyl(.43,.49,.18,red,-1.52,1.27,.75,'red');
+   const redBase=cyl(.42,.46,.13,edge,0,1.13,.78,'red');const redButton=cyl(.33,.36,.18,red,0,1.27,.78,'red');
    const plate=box(1.03,.06,.45,brass,-1.51,1.15,-.02,'plate');
    const drawer=box(1.46,.43,.16,metal,.1,.69,1.66,'drawer');const drawerHandle=box(.46,.1,.18,edge,.1,.7,1.81,'drawer');
    const screw=cyl(.12,.12,.07,ivory,-.49,1.15,1.13,'screw');
    const cup=cyl(.29,.22,.46,ivory,1.94,1.32,.7,'cup');cyl(.245,.245,.025,mat(0x4d3225),1.94,1.56,.7,'cup');const handle=mesh(new T.TorusGeometry(.15,.055,8,16),ivory,2.23,1.34,.7,'cup');handle.rotation.y=Math.PI/2;
    const clock=cyl(.34,.34,.13,brass,1.63,1.16,-.08,'clock');cyl(.28,.28,.14,ivory,1.63,1.18,-.08,'clock');box(.035,.025,.21,black,1.63,1.263,-.04,'clock');box(.13,.025,.03,black,1.69,1.264,-.08,'clock');
-   const panel=box(1.3,.095,.95,dark,.2,1.13,.25,'tab-service');const hatch=panel;for(let i=0;i<3;i++)box(.93,.035,.09,metal,.2,1.192,-.01+i*.25,'tab-service');
-   const lab=box(.72,.09,.5,edge,1.05,1.13,1.05,'tab-labs');for(let i=0;i<3;i++)cyl(.075,.075,.08,brass,.88+i*.17,1.21,1.05,'tab-labs');
+   const panel=box(1.3,.095,.95,metal,1.55,1.13,.15,'tab-service');const hatch=panel;for(let i=0;i<3;i++)box(.93,.025,.025,dark,1.55,1.192,-.11+i*.25,'tab-service');
+   const lab=box(.72,.09,.5,edge,1.05,1.13,1.05,'tab-labs');lab.userData.serviceOnly=true;lab.visible=false;for(let i=0;i<3;i++){const switchMesh=cyl(.075,.075,.08,brass,.88+i*.17,1.21,1.05,'tab-labs');switchMesh.userData.serviceOnly=true;switchMesh.visible=false;}
    function textPlane(text,x,z,width,act){const c=document.createElement('canvas');c.width=256;c.height=64;const p=c.getContext('2d');p.fillStyle='#25322f';p.fillRect(0,0,256,64);p.fillStyle='#e1d7ae';p.textAlign='center';p.font='bold 24px monospace';p.fillText(text,128,41);const map=new T.CanvasTexture(c);const o=mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map}),x,1.16,z,act);o.rotation.x=-Math.PI/2;return o;}
-   textPlane('DO NOT PRESS',-1.52,1.44,1.25,'red');textPlane('MODEL 626',-1.51,-.02,.94,'plate');textPlane('SERVICE',.2,-.44,1.04,'tab-service');textPlane('EXPERIMENTS',1.05,1.4,.82,'tab-labs');
+   textPlane('STATION 626',-1.51,-.02,.94,'plate');textPlane('SERVICE',1.55,-.42,1.04,'tab-service');const labLabel=textPlane('EXPERIMENTS',1.05,1.4,.82,'tab-labs');labLabel.userData.serviceOnly=true;labLabel.visible=false;
    for(let i=0;i<6;i++)box(.11,.06,.34,edge,-2.3+i*.17,1.12,-.38);
    // The maintenance face exposes a real number pad and four signal contacts.
    // Every mesh invokes the same authorized game action as its native equivalent.
@@ -132,7 +132,7 @@ export function mountPhysicalStage(root,onAction){
 
    // Physical station scenery: a grounded cabinet, support legs, instrument rails,
    // conduit, fasteners, indicator lamps and an analogue meter.
-   const wood=mat(0x594d40,.02),wall=mat(0x293d40,.05),rubber=mat(0x141d1f),steel=mat(0x9da79d,.65);
+   const wood=mat(0x58636a,.02),wall=mat(0x3a4a58,.05),rubber=mat(0x141d1f),steel=mat(0x9da79d,.65);
    box(7.9,.22,4.4,wood,0,-.04,.15);
    for(const x of [-3.4,3.4])for(const z of [-1.5,1.7])box(.3,1.1,.3,edge,x,-.65,z);
    box(13,5,.18,wall,0,2.4,-3.4);box(.16,4.8,4.8,wall,-4.8,2.3,-1.0);box(.16,4.8,4.8,wall,4.8,2.3,-1.0);
@@ -159,7 +159,24 @@ export function mountPhysicalStage(root,onAction){
    cyl(.15,.19,.11,mat(0x507866),-2.21,1.19,.15,'reset');
    textPlane('RESET',-2.21,.40,.46,'reset');
 
-   const resize=()=>{const w=Math.max(1,surface.clientWidth),h=Math.max(1,surface.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1.25?54:w/h<1.6?45:39;camera.updateProjectionMatrix();};
+   // Original note and subtle wear marks make the scene feel like a used workstation.
+   function paperNote(lines,x,y,z,w,h,rot,act){
+    const c=document.createElement('canvas');c.width=256;c.height=160;const p=c.getContext('2d');
+    p.fillStyle='#c8c5a1';p.fillRect(0,0,256,160);p.fillStyle='#b8b48e';p.fillRect(0,142,256,18);
+    p.fillStyle='#303d3e';p.textAlign='center';p.font='bold 26px monospace';lines.forEach((v,i)=>p.fillText(v,128,48+i*35));
+    const map=new T.CanvasTexture(c);const o=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}),x,y,z,act);o.rotation.z=rot;return o;
+   }
+   paperNote(['BACK SOON','LEAVE IT ALONE'], -2.56,2.04,-.48,.83,.52,.09,'plate');
+   paperNote(['OHANA','SHIFT 626'], 3.0,2.55,-3.18,.9,.56,-.08);
+   paperNote(['MAINTENANCE','REPORT DUE'], -3.3,2.62,-3.18,.95,.59,.12);
+   const rng=random(626);for(let i=0;i<28;i++){const mark=box(.05+rng()*.21,.002,.008,edge,(rng()-.5)*4.7,1.103,(rng()-.5)*2.6);mark.rotation.y=rng()*Math.PI;}
+   // Decorative blank covers hide the actual controls until the screwdriver is used.
+   const blankCover=box(1.37,.05,.52,metal,-1.48,1.12,1.03,'drawer');
+   blankCover.userData.coverUntilOpen=true;
+   const coverTag=textPlane('FIELD ACCESS',-1.48,1.03,1.05,'drawer');coverTag.userData.coverUntilOpen=true;
+   const monitorFrame=box(4.28,.09,.10,dark,0,1.26,-.62);box(4.28,.09,.10,dark,0,3.06,-.62);
+
+   const resize=()=>{const w=Math.max(1,surface.clientWidth),h=Math.max(1,surface.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1.25?62:w/h<1.6?53:45;camera.updateProjectionMatrix();};
    const ro=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;ro?.observe(surface);window.addEventListener('resize',resize);
    const ray=new T.Raycaster(),pointer=new T.Vector2();
    const pick=ev=>{if(lightweight)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(controls.filter(o=>o.visible&&(!info.ending||o.userData.action==='reset')),false);return hits[0]?.object?.userData;};
