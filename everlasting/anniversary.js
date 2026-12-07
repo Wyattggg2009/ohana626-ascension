@@ -1,5 +1,5 @@
-import {mountConsole} from './secret-console.js?v=release-1';
-import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=release-1';
+import {mountConsole} from './secret-console.js?v=release-2';
+import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=release-2';
 import {directorAudioMarkup,playDirectorAudio,uploadDirectorAudio,checkDirectorAudio} from './director-audio.js?v=release-1';
 import { html, stationHeader } from './ui.js?v=admin-signout-1';
 
@@ -9,7 +9,7 @@ export function mountAnniversary(host,{client,role}) {
  let storage;try{storage=window.localStorage;}catch{}
  const narrator=new PrivateNarrator({win:window,storage,onStatus:state=>updateNarratorUI(host,state)});
  const stopVoice=()=>narrator.stop();
- const speak=(force=false)=>{const line=story?.scenes[position]?.narration;if(line)narrator.speak(line,{force});};
+ const speak=(force=false)=>{const line=story?.scenes[position]?.narration;if(line)narrator.speak(line,{force,reaction:'story'});};
  const header=()=>stationHeader(admin?'#/everlasting/command':'#/everlasting',admin?'Director command':'Premiere station',false,true);
  function status(title,copy,retry=false){host.innerHTML='<main class="ev ev-command">'+header()+'<section class="ev-workspace"><div class="ev-eyebrow">CLASSIFIED ANNIVERSARY TRANSMISSION</div><h1>'+html(title)+'</h1><p>'+html(copy)+'</p>'+(retry?'<button type="button" class="ev-button ev-primary" data-secret="load">Check access again</button>':'')+'</section></main>';}
  function render(){if(!active||!story)return;const scene=story.scenes[position];if(!scene){status('Transmission interrupted','Return to the start.',true);return;}
