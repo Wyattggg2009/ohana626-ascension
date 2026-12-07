@@ -1,5 +1,5 @@
 import {html} from './ui.js';
-import {mountPhysicalStage} from './console-stage.js?v=1';
+import {mountPhysicalStage} from './console-stage.js?v=2';
 
 export function freshPanel(){return {counts:{},panels:{},tool:false,open:false,code:'',dial:0,sequence:[],message:'',ending:null};}
 export function completionCount(found,config){return config.endings.filter(e=>!e.final&&found.has(e.id)).length;}
@@ -64,7 +64,7 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
   host.innerHTML='<main class="ev ev-command oc-page">'+header()+'<section class="oc-room"><div class="oc-top"><div><p class="oc-label">OHANA-626 / RESTRICTED EQUIPMENT / MK-IV</p><h1>'+html(config.title)+'</h1><p class="oc-subtitle">Experimental Reality Control Station • Operator: '+(role==='admin'?'Director rehearsal':'Bunny')+'</p></div><div class="oc-count"><span>DISCOVERIES</span><strong>'+found.size+' <small>/ '+config.endings.length+'</small></strong><progress max="'+config.endings.length+'" value="'+found.size+'" aria-label="Total discoveries"></progress></div></div><div data-oc-stage-slot></div>'+tabNav+'<div class="oc-workbench"><aside class="oc-sidebar"><div class="oc-monitor '+(e?'oc-ending':'')+'" id="oc-monitor"><span class="oc-led"></span><p class="oc-label">'+(e?'OUTCOME '+String(foundIndex).padStart(3,'0'):'FEDERATION STATUS MONITOR')+'</p>'+outcomeArt+'<h2 tabindex="-1">'+html(e?e.title:state.open?'Maintenance mode':'System nominal')+'</h2><p role="status">'+html(e?e.text:state.message||config.intro)+'</p>'+(e?'<div class="oc-actions">'+button('Reset & discover again','reset','', 'oc-primary')+(e.final?button('Continue anniversary story','finish'):'')+'</div>':'')+'</div><div class="oc-side-info"><div><span>TOOL</span><b>'+ (state.tool?'ACQUIRED':'NOT FOUND')+'</b></div><div><span>SERVICE BAY</span><b>'+(state.open?'OPEN':'SEALED')+'</b></div><div><span>FINAL LOCK</span><b>'+completionCount(found,config)+'/625</b></div></div><div class="oc-actions oc-desktop-tools">'+button('Reset panel','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read monitor','read-monitor')+button('Return to story','exit')+'</div><p class="oc-sync">'+html(cloudStatus)+' Reset keeps your discoveries.</p></aside><div class="oc-main-panel">'+(tab==='archive'?archive():equipment)+'</div></div><nav class="oc-mobile-tools" aria-label="Quick controls">'+button('Monitor','jump-monitor')+button('Reset','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read','read-monitor')+button('Exit','exit')+'</nav></section></main>';
   const slot=host.querySelector('[data-oc-stage-slot]');
   if(!stageRoot){stageRoot=document.createElement('section');stageRoot.className='oc-physical-stage';stageRoot.setAttribute('aria-label','Interactive 3D control room');slot.append(stageRoot);stage=mountPhysicalStage(stageRoot,(a,v)=>{act(a,v);});}else{slot.append(stageRoot);}
-  stage?.update({ending:e,category:e?categoryOf(e):'',number:foundIndex,tool:state.tool,open:state.open,redCount:state.counts.red||0,tab,code:state.code,dial:state.dial,sequence:state.sequence});
+  stage?.update({ending:e,category:e?categoryOf(e):'',number:foundIndex,message:state.message,tool:state.tool,open:state.open,redCount:state.counts.red||0,tab,code:state.code,dial:state.dial,sequence:state.sequence});
   if(stageHadFocus&&focused?.isConnected)focused.focus({preventScroll:true});
   if(focusAttrs.length){const replacement=[...host.querySelectorAll('button,select')].find(el=>focusAttrs.every(([k,v])=>el.getAttribute(k)===v));replacement?.focus({preventScroll:true});}
 
@@ -76,7 +76,7 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
  function click(ev){const b=ev.target.closest('[data-oc]');if(b)act(b.dataset.oc,b.dataset.value);}
  function act(a,v){
   if(finalBusy&&a!=='exit')return;
-  if(a.startsWith('tab-')){tab=a.slice(4);render();arm();return;}
+  if(a.startsWith('tab-')){tab=a.slice(4);render();arm();if(tab==='archive')host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});return;}
   if(a==='jump-monitor'){showMonitor();return;}
   if(a==='read-monitor'){narrate(state.ending?.text||state.message||config.intro);return;}
   if(a==='exit'||a==='finish'){destroy();(a==='finish'?onFinish:onExit)();return}
