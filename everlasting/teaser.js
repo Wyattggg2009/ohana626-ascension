@@ -16,7 +16,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
       <div class="ev-hero-content">
         <div class="ev-eyebrow"><span class="ev-light"></span> CLASSIFIED TRANSMISSION <span class="ev-eyebrow-rule"></span> DAY 20 / 20</div>
         <p class="ev-pretitle">OHANA <span aria-hidden="true">/</span> A LIVE CINEMATIC EVENT</p>
-        <h1 id="ev-title">BEYOND THE<br><em>EXPERIMENT.</em></h1>
+        <h1 id="ev-title">THE FINAL<br><em>TRANSMISSION.</em></h1>
         <p class="ev-lede">Twenty days. One investigation. One final truth.<br>Everything changes December 14.</p>
         <section class="ev-countdown" aria-label="Premiere countdown">
           <div class="ev-count-heading"><span>TRANSMISSION OPENS IN</span><span class="ev-count-line"></span></div>
@@ -41,7 +41,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
         <button type="button" class="ev-text-button" data-ev="${station.id}">${station.button} <span aria-hidden="true">↗</span></button>
         <p class="ev-check-result" id="ev-result-${station.id}" role="status"></p></div></article>`).join('')}</div>
     </section>
-    <footer class="ev-footer"><span>OHANA-626 <b> / </b> PROJECT EVERLASTING</span><span>DECEMBER 14, 2026</span></footer>
+    <footer class="ev-footer"><span>OHANA-626 <b> / </b> THE FINAL TRANSMISSION</span><span>DECEMBER 14, 2026</span></footer>
   </main>`;
   const status = host.querySelector('#ev-network');
   const countdown = [...host.querySelectorAll('[data-remaining]')];
@@ -66,7 +66,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
       status.textContent = state.on_air ? 'Authorization available' : 'Awaiting premiere authorization';
       status.parentElement.classList.toggle('ev-online', state.on_air);
       const entry = host.querySelector('#ev-entry');
-      if (state.on_air && signedIn && !director) entry.innerHTML = 'Enter final transmission <span aria-hidden="true">↗</span>';
+      if (signedIn && !director) entry.innerHTML = (state.on_air ? 'Enter final transmission' : 'Check event access') + ' <span aria-hidden="true">↗</span>';
       tick();
     }).catch(() => {
       if (live) {
@@ -96,8 +96,10 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
     if (type === 'graphics') {
       const surface = document.createElement('canvas');
       const canvas = Boolean(surface.getContext('2d'));
+      const graphics = document.createElement('canvas').getContext('webgl2');
       const touch = navigator.maxTouchPoints > 0;
-      report('graphics', [canvas ? 'Canvas ready' : 'Basic display ready', touch ? 'Touch supported' : 'Keyboard and pointer', settings.quality + ' graphics selected', settings.reduced ? 'Reduced motion on' : '', document.fullscreenEnabled ? 'Fullscreen supported' : 'Windowed playback'].filter(Boolean).join(' · '));
+      report('graphics', [canvas ? 'Canvas ready' : 'Basic display ready', graphics ? '3D available' : 'Illustrated playback available', touch ? 'Touch supported' : 'Keyboard and pointer', settings.quality + ' graphics selected', settings.reduced ? 'Reduced motion on' : '', document.fullscreenEnabled ? 'Fullscreen supported' : 'Windowed playback'].filter(Boolean).join(' · '));
+      graphics?.getExtension('WEBGL_lose_context')?.loseContext();
       savePreferences(settings);
     }
     if (type === 'sound') {

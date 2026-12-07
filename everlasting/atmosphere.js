@@ -1,4 +1,6 @@
-import { FilmScore } from './score.js';
+import { FilmScore } from './score.js?v=locations';
+
+const roomTones = new Set(['bridge','courtyard','valley']);
 
 export class Soundstage {
   constructor(settings) {
@@ -6,9 +8,11 @@ export class Soundstage {
     this.request = 0;
     this.paused = false;
     this.score = new FilmScore();
+    this.room = new FilmScore({folder:'world-assets/ambience',catalog:roomTones,fallback:{}});
   }
   enable() {
     this.score.enabled = true;
+    this.room.enabled = true;
     this.apply();
     try {
       const Context = window.AudioContext || window.webkitAudioContext;
@@ -16,31 +20,37 @@ export class Soundstage {
       this.context.resume().catch(() => {});
     } catch {}
   }
-  mood(theme, silent = false) {
+  mood(theme, silent = false, cue, ambience) {
     this.theme = theme;
+    this.musicCue = cue;
+    this.ambience = ambience;
     this.silent = silent;
     this.apply();
   }
   apply(duck = this.speaking) {
-    this.score.mix(this.theme, this.paused || this.silent ? 0 : this.settings.music * (duck ? 0.20 : 0.7));
+    this.score.mix(this.theme, this.paused || this.silent ? 0 : this.settings.music * (duck ? 0.20 : 0.7), this.musicCue);
+    this.room.mix(this.theme,this.paused||this.silent?0:this.settings.effects*(duck ? .15 : .38),this.ambience);
     if (this.audio) this.audio.volume = this.settings.voice;
   }
   cue(type = 'soft') {
     if (!this.context || this.paused || !this.settings.effects || this.context.state !== 'running') return;
     const { context } = this;
     const at = context.currentTime;
-    if (type === 'resolve') {
-      [261.63,329.63,392,523.25].forEach((frequency,index) => {
+    if (['resolve','starlight','swell'].includes(type)) {
+      const frequencies={resolve:[261.63,329.63,392,523.25],starlight:[392,523.25,659.25,783.99],swell:[65.41,98,130.81,196,261.63]};
+      frequencies[type].forEach((frequency,index) => {
         const tone = context.createOscillator();
         const envelope = context.createGain();
-        const note = at + index * 0.13;
+        const rise = type === 'swell' ? 0.9 : 0.10;
+        const tail = type === 'swell' ? 3.4 : 1.2;
+        const note = at + index * (type === 'swell' ? 0.22 : 0.13);
         tone.frequency.value = frequency;
         envelope.gain.setValueAtTime(0.001,note);
-        envelope.gain.linearRampToValueAtTime(0.05 * this.settings.effects,note + 0.10);
-        envelope.gain.exponentialRampToValueAtTime(0.001,note + 1.2);
+        envelope.gain.linearRampToValueAtTime(0.05 * this.settings.effects,note + rise);
+        envelope.gain.exponentialRampToValueAtTime(0.001,note + tail);
         tone.connect(envelope).connect(context.destination);
         tone.start(note);
-        tone.stop(note + 1.22);
+        tone.stop(note + tail + .02);
       });
       return;
     }
@@ -71,7 +81,7 @@ export class Soundstage {
     }
     this.apply();
   }
-  async speak(scene, getAsset) {
+  async speak(scene, getAsset, unavailable) {
     this.stopVoice();
     if (this.paused) return;
     const revision = this.request;
@@ -88,7 +98,9 @@ export class Soundstage {
         }
         await audio.play();
         return;
-      } catch {}
+      } catch {
+        if (revision === this.request && !this.settings.narration) unavailable?.();
+      }
     }
     if (revision !== this.request || this.paused || !this.settings.narration || !window.SpeechSynthesisUtterance) return;
     const voice = window.speechSynthesis?.getVoices().find(item => item.localService && item.lang.startsWith('en'));
@@ -121,6 +133,7 @@ export class Soundstage {
     this.stopVoice();
     this.context?.close().catch(() => {});
     this.score.destroy();
+    this.room.destroy();
   }
 }
 

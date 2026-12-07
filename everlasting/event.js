@@ -1,9 +1,11 @@
-import { Atmosphere, Soundstage } from './atmosphere.js?v=cinematic';
+import { Atmosphere, Soundstage } from './atmosphere.js?v=locations';
+import { calendar, downloadCertificate, sceneObjects, visualLayer } from './presentation.js';
 import { captionDuration, dateDials, isFilmScene, lights, linesFor, transcript } from './cinema.js';
-import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=cinematic';
+import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=locations';
 
 const pad = value => String(value).padStart(2, '0');
 const safeArt = new Set(['signal','facility','alarm','amber','cyan','indigo','collapse','void','frost','aurora','blackout']);
+const worldModes = new Set(['gate','crossing','horizon','afterglow','courtyard']);
 const focusTitle = host => host.querySelector('[data-scene-title]')?.focus({ preventScroll:true });
 const paragraph = value => value ? `<p>${html(value)}</p>` : '';
 const buttons = (command, label, primary = false, more = '') => `<button type="button" class="ev-button ${primary ? 'ev-primary' : 'ev-secondary'}" data-run="${command}" ${more}>${label.replace(/ ↗$/,' <span aria-hidden="true">↗</span>')}</button>`;
@@ -31,13 +33,16 @@ class EventRun {
     window.addEventListener('keydown', event => this.key(event), { signal });
     window.addEventListener('online', () => this.reload(), { signal });
     document.addEventListener('visibilitychange', () => {
-      this.world?.pause(document.hidden || this.isPaused);
+      this.world?.pause(Boolean(this.cinema) || document.hidden || this.isPaused);
+      this.cinema?.pause(document.hidden || this.isPaused || !this.entered);
       this.sound.pause(document.hidden || this.isPaused);
       this.scheduleCaption();
+      if (!document.hidden) this.reload(true);
     }, { signal });
     this.poll = setInterval(() => {
       if (!document.hidden && !this.busy) this.reload(true);
     }, 8000);
+    this.clock = setInterval(() => this.refreshCounter(), 15000);
     this.reload();
   }
   get closed() { return this.abort.signal.aborted; }
@@ -73,6 +78,7 @@ class EventRun {
           : 'The Director can prepare the event in OHANA Director Command.';
         this.state = null;
         this.world?.destroy();
+        this.cinema?.destroy();
         this.sound.stopVoice();
         noticePage(this.host, state?.sealed ? 'Transmission sealed' : 'Transmission on standby', msg,
           `<a class="ev-button ev-primary" href="#/${this.mode === 'preview' ? 'everlasting/command' : 'everlasting'}">Return to station</a>
@@ -81,8 +87,12 @@ class EventRun {
       }
       this.link(false);
       const previous = this.state;
+      this.syncClock(state);
+      this.refreshCounter();
       if (!previous || previous.position !== state.position || previous.revision !== state.revision
         || previous.difficulty !== state.difficulty || previous.safe !== state.safe || previous.paused !== state.paused
+        || previous.share !== state.share || previous.standalone !== state.standalone
+        || previous.music !== state.music || previous.message !== state.message
         || previous.scene?.letter !== state.scene.letter || previous.scene?.caption !== state.scene.caption) {
         this.take(state, !previous || previous.position !== state.position || previous.difficulty !== state.difficulty
           || previous.revision !== state.revision && !state.effect);
@@ -103,6 +113,10 @@ class EventRun {
       this.loading = false;
     }
   }
+  syncClock(state) {
+    const time = Date.parse(state.server_time);
+    if (Number.isFinite(time)) this.serverClock = time - performance.now();
+  }
   link(offline, message = '') {
     const status = this.host.querySelector('[data-link-state]');
     if (status) {
@@ -112,9 +126,12 @@ class EventRun {
   }
   take(state, reset = true) {
     if (this.closed) return;
+    const newEffect = state.revision !== this.state?.revision ? state.effect : undefined;
     this.state = state;
     if (reset) {
+      this.cinemaPosition = null;
       this.beat = 0;
+      this.object = undefined;
       this.selected = [];
       this.point = { x:49, y:80 };
       clearTimeout(this.round);
@@ -122,10 +139,10 @@ class EventRun {
       this.feedback = '';
       this.sound.stopVoice();
     }
+    this.syncClock(state);
     this.render(reset);
-    if (reset && this.entered) this.sound.speak(this.scene, this.asset);
-    if (state.effect === 'dialogue' && this.entered) this.sound.speak(this.scene, this.asset);
-    if (state.effect === 'effect' || state.effect === 'cinematic') this.pulse();
+    if (this.entered && (reset || ['dialogue','narration'].includes(newEffect))) this.playVoice();
+    if (newEffect === 'effect' || newEffect === 'cinematic') this.pulse();
   }
   pulse() {
     this.sound.cue('impact');
@@ -136,21 +153,34 @@ class EventRun {
   }
   render(focus = false) {
     this.world?.destroy();
+    if (this.cinema && this.cinemaPosition === this.state.position) this.cinemaPose = this.cinema.pose();
+    else if (this.cinemaPosition !== this.state.position) this.cinemaPose = undefined;
+    this.cinema?.destroy();
+    this.cinema = undefined;
     const { scene } = this.state;
     clearTimeout(this.captionTimer);
     const film = isFilmScene(scene);
+    const hasWorld = worldModes.has(scene.world?.mode) && this.settings.cinema3d && !this.state.safe;
+    const hasBridge = hasWorld && this.gesture && Boolean(scene.world.relays?.length);
+    const hasLocation = hasBridge || hasWorld && Array.isArray(scene.world.points) && scene.world.points.length>0;
     const theme = safeArt.has(scene.theme) ? scene.theme : 'signal';
-    this.sound.mood(theme, theme === 'blackout' || scene.kind === 'end' || scene.pace?.quiet === true);
+    this.updateSceneSound();
     this.sound.pause(this.isPaused);
     if (scene.kind === 'end') {
-      this.host.innerHTML = `<main class="ev ev-end" data-scene-title tabindex="-1">${[scene.title, ...(scene.beats ?? [])].map((text,index) => index===2
-        ? `<p><a href="#/everlasting/${this.mode === 'preview' ? 'command' : 'archive'}">${html(text)}</a></p>`
-        : `<p>${html(text)}</p>`).join('')}</main>`;
+      const archive = this.mode === 'preview' ? 'command' : 'archive';
+      const label = this.mode === 'preview' ? 'Return to Director Command' : 'Open the private collection';
+      this.host.innerHTML = `<main class="ev ev-end" data-reduced="${this.settings.reduced}" data-scene-title tabindex="-1">
+        <h1>${html(scene.title)}</h1>${(scene.beats ?? []).map(paragraph).join('')}
+        <a class="ev-button ev-primary" href="#/everlasting/${archive}">${label} ↗</a>
+      </main>`;
       if (focus) focusTitle(this.host);
       return;
     }
     const title = html(scene.title);
     const chapter = Number(scene.chapter) || 1;
+    const egg = scene.egg;
+    const seenEgg = Boolean(egg && this.state.eggs?.includes(egg.id));
+    const eggPosition = value => Math.max(8, Math.min(94, Number(value) || 80));
     const cues = linesFor(scene);
     const note = cues[Math.min(this.beat, cues.length - 1)] ?? '';
     const previousOption = this.settingsOpen;
@@ -159,46 +189,98 @@ class EventRun {
       <span class="ev-small">OHANA–626 <span aria-hidden="true">/</span> ${this.mode === 'preview' ? 'DIRECTOR REHEARSAL' : 'PROJECT EVERLASTING'}</span>
       <div class="ev-run-tools">${buttons('pause', this.paused ? 'Resume' : 'Pause')}${buttons('settings', 'Settings', false, 'aria-controls="ev-settings" aria-expanded="' + Boolean(previousOption) + '"')}
       <button type="button" class="ev-run-full" data-run="fullscreen" aria-label="Toggle fullscreen" ${document.fullscreenEnabled ? '' : 'hidden'}>⛶</button></div></header>
-      <section class="ev-stage" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
+      <section class="ev-stage${hasLocation?' ev-location-stage':''}${hasBridge?' ev-bridge-stage':''}" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
         <div class="ev-stage-back"></div><canvas class="ev-canvas" aria-hidden="true"></canvas>
+        ${hasWorld ? '<div class="ev-world-surface" data-world-surface><canvas aria-hidden="true"></canvas><div class="ev-world-flare"></div></div>' : ''}
+        ${hasLocation ? this.locationMarkers(hasBridge) : ''}
+        ${visualLayer(scene)}
+        ${egg ? `<button type="button" class="ev-egg" data-run="egg" data-shape="${egg.shape === 'constellation' ? 'constellation' : 'point'}" style="--egg-x:${eggPosition(egg.x)}%;--egg-y:${eggPosition(egg.y)}" aria-label="${html(egg.label ?? 'Inspect unusual signal')}">${seenEgg ? '✦' : '·'}</button>` : ''}
         ${film || this.gesture ? '<div class="ev-film-shade" aria-hidden="true"></div>' : ''}
         <div class="ev-stage-top">
-          <div class="ev-small ev-purple">CHAPTER ${pad(chapter)} / 10 ${scene.section ? ' <span aria-hidden="true">·</span> ' + html(scene.section) : ''}</div>
+          <div class="ev-small ev-purple">CHAPTER ${pad(chapter)}${this.state.modern ? '' : ' / 10'} ${scene.section ? ' <span aria-hidden="true">·</span> ' + html(scene.section) : ''}</div>
           <span class="ev-connection" data-link-state>${this.isReplay ? 'Replay' : 'Checkpoint linked'}</span>
         </div>
+        ${hasWorld ? `<div class="ev-world-controls" data-world-controls hidden ${this.isPaused ? 'inert' : ''}>
+          ${this.entered ? '' : buttons('world-play','Play with sound',true)}
+          ${hasLocation ? `<div role="group" aria-label="Move through the scene">
+            ${buttons('walk-back','↓',false,'aria-label="Step back"')}${buttons('walk-forward','↑',false,'aria-label="Step forward"')}
+          </div>` : ''}
+          <div role="group" aria-label="3D camera">${buttons('pan-left','←',false,'aria-label="Look left"')}${buttons('pan-reset','Center view')}${buttons('pan-right','→',false,'aria-label="Look right"')}</div>
+          ${scene.world.light ? buttons('cast-light','Send a light') : ''}
+        </div>` : ''}
         <div class="ev-stage-layout ${this.field ? 'ev-field-layout' : ''} ${film && scene.kind === 'story' && !scene.timeline ? 'ev-film-dialogue' : ''}" ${this.isPaused ? 'inert' : ''}>
           <div class="ev-briefing">
             <h1 data-scene-title tabindex="-1">${title}</h1>
             ${scene.speaker ? '<p class="ev-small ev-speaker">' + html(scene.speaker) + '</p>' : ''}
             ${note ? '<p class="ev-caption" data-caption aria-live="polite">' + html(note) + '</p>' : ''}
-            ${cues.length > 1 ? `<span class="ev-caption-index" data-caption-index aria-label="Caption ${this.beat + 1} of ${cues.length}">${this.beat + 1} / ${cues.length}</span>` : ''}
+            ${film && cues.length > 1 ? `<span class="ev-caption-index" data-caption-index aria-label="Caption ${this.beat + 1} of ${cues.length}">${this.beat + 1} / ${cues.length}</span>` : ''}
             ${scene.audio || this.settings.narration ? '<button type="button" class="ev-text-button" data-run="voice">Play narration ↗</button>' : ''}
+            ${scene.counter_since ? '<p class="ev-clock" data-relationship-clock></p>' : ''}
+            ${this.state.message ? '<p class="ev-director-note" role="status">Director · ' + html(this.state.message) + '</p>' : ''}
             ${this.field ? this.fieldKey() : ''}
-            ${film ? transcript(scene) : ''}
+            ${film || this.gesture ? transcript(scene) : ''}
           </div>
           ${this.scenePanel()}
         </div>
         <footer class="ev-stage-foot"><progress aria-label="Event progress" value="${this.state.position}" max="${Math.max(1,this.state.total-1)}"></progress>
-          <span>${pad(this.state.position+1)} / ${pad(this.state.total)}</span>
+          <span class="ev-scene-index">${pad(this.state.position+1)} / ${pad(this.state.total)}</span>
           ${this.state.fragments?.length ? '<span class="ev-inventory" aria-label="Recovered fragments">' + this.state.fragments.map(html).join(' · ') + '</span>' : ''}
           <span class="ev-run-difficulty">${difficulties[this.state.difficulty]}</span></footer>
         ${this.isPaused ? `<div class="ev-pause"><div><h2>${this.state.paused ? 'Transmission paused' : 'Playback paused'}</h2>
-          ${this.state.paused ? '<p>Waiting for the Director to resume the event.</p>' : buttons('pause','Resume playback',true)}</div></div>` : ''}
+          ${this.state.paused ? '<p>Waiting for the Director to resume the event.</p>' +
+            (this.state.modern ? buttons('solo','Continue in standalone mode') : '') : buttons('pause','Resume playback',true)}</div></div>` : ''}
       </section>
-      ${settingsPanel(this.settings, this.state.safe)}
+      ${settingsPanel(this.settings, this.state.safe, this.state.modern && this.mode === 'live' && !this.isReplay ? this.state : null)}
       <p class="ev-run-status" role="status" data-run-status>${html(this.feedback ?? '')}</p>
     </main>`;
     const panel = this.host.querySelector('#ev-settings');
     panel.hidden = !previousOption;
-    const canvas = this.host.querySelector('canvas');
+    const canvas = this.host.querySelector('.ev-canvas');
     this.world = new Atmosphere(canvas, theme, this.quality, this.settings.reduced);
     this.world.pause(this.isPaused);
     this.loadMedia();
+    if (hasWorld) this.loadCinema(scene.world);
+    this.refreshCounter();
     this.scheduleCaption();
     if (focus) {
       window.scrollTo(0,0);
       focusTitle(this.host);
     }
+  }
+  updateSceneSound() {
+    const {scene}=this.state;
+    const theme=safeArt.has(scene.theme)?scene.theme:'signal';
+    const points=scene.world?.points;
+    const selection=Array.isArray(points)?points.find(point=>point.id===String(this.object)):null;
+    const cue=this.state.music??selection?.cue??scene.cue;
+    const silent=theme==='blackout'||scene.kind==='end'||scene.pace?.quiet===true||cue==='quiet';
+    this.sound.mood(theme,silent,cue,scene.world?.ambience);
+  }
+  locationMarkers(bridge) {
+    const objects=this.scene.objects ?? [];
+    const useObjects=objects.length>0 && !bridge;
+    const action=bridge?'light':useObjects?'object':'node';
+    const options=useObjects?objects:this.options;
+    const allowed=new Set((bridge?this.scene.world.relays:this.scene.world.points).map(point=>point.id));
+    return `<div class="ev-location-markers" role="group" aria-label="${bridge?'Bridge relays':'Explore the location'}" ${this.isPaused?'inert':''}>
+      ${options.map((option,index)=>{
+        const id=useObjects?String(index):option.id;
+        if (!allowed.has(id)) return '';
+        const pressed=useObjects?this.object===index:this.selected.includes(id);
+        return `<button type="button" data-run="${action}" data-world-point="${html(id)}" ${bridge?'data-world-relay':''}
+          ${useObjects?'data-object':'data-node'}="${html(id)}" aria-pressed="${pressed}" hidden>${html(option.label)}</button>`;
+      }).join('')}
+    </div>`;
+  }
+  refreshCounter() {
+    const counter = this.host.querySelector('[data-relationship-clock]');
+    if (!counter || !this.scene?.counter_since) return;
+    const now = Number.isFinite(this.serverClock) ? this.serverClock + performance.now() : Date.now();
+    const clock = calendar(this.scene.counter_since, now);
+    if (clock) counter.textContent = clock.elapsed;
+  }
+  playVoice() {
+    this.sound.speak(this.scene, this.asset, () => this.say('The recording is unavailable. Its transcript is still here.'));
   }
   fieldKey() {
     return `<p class="ev-controls-hint">Tap a station or use <kbd>W A S D</kbd> or arrows to move, then <kbd>E</kbd> to interact.</p>
@@ -224,19 +306,23 @@ class EventRun {
     if (this.gesture) panel = lights(scene,this.selected);
     if (['cipher','evidence'].includes(scene.mechanic) || scene.kind === 'response') {
       panel += `<form class="ev-answer" data-ev-answer>
-        ${this.dial ? dateDials() : `<label for="ev-answer-field">${scene.kind === 'response' ? 'A thought, if you’d like to share it' : 'Enter the recovered key'}</label>
+        ${this.dial ? dateDials() : `<label for="ev-answer-field">${scene.kind === 'response' ? 'An optional reflection for yourself' : 'Enter the recovered key'}</label>
         ${scene.kind === 'response'
-          ? '<textarea id="ev-answer-field" rows="3" maxlength="1500" required></textarea>'
+          ? '<textarea id="ev-answer-field" rows="3" maxlength="1500" autocomplete="off" aria-describedby="ev-reflection-note"></textarea><small id="ev-reflection-note">This field clears when you continue. Only your checkpoint is saved.</small>'
           : '<input id="ev-answer-field" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="Recovered key">'}`}
-        <div class="ev-actions"><button type="submit" class="ev-button ev-primary">${scene.kind === 'response' ? 'Share my thought' : this.dial ? 'Set the clock' : 'Verify key'} <span aria-hidden="true">↗</span></button>
-        ${scene.kind === 'response' ? buttons('reflect','Keep it to myself') : ''}</div>
+        <div class="ev-actions"><button type="submit" class="ev-button ev-primary">${scene.kind === 'response' ? 'Continue' : this.dial ? 'Set the clock' : 'Verify key'} <span aria-hidden="true">↗</span></button></div>
       </form>`;
     }
     const evidence = scene.evidence?.length ? `<div class="ev-evidence">${scene.evidence.map(item => `<span>DAY ${pad(item.day)} <b>${html(item.stamp ?? '—')}</b></span>`).join('')}</div>` : '';
     if (scene.kind === 'archive') {
       panel = `<div class="ev-letter">${paragraph(scene.letter)}${paragraph(scene.envelope)}
-        ${(scene.photos ?? []).map(photo => `<figure><img loading="lazy" alt="${html(photo.alt)}" data-asset="${html(photo.path)}"><figcaption>${html(photo.alt)}</figcaption></figure>`).join('')}
         ${scene.unlock ? buttons('certificate', 'Download certificate ↗') : ''}</div>`;
+    }
+    if (scene.photos?.length) panel += '<div class="ev-archive-photos">' + scene.photos.map(photo =>
+      `<figure><img loading="lazy" alt="${html(photo.alt)}" data-asset="${html(photo.path)}"><figcaption>${html(photo.alt)}</figcaption></figure>`).join('') + '</div>';
+    panel += sceneObjects(scene.objects, this.object);
+    if (scene.choice) {
+      panel += `<div class="ev-choice-extra" data-choice-extra hidden></div>`;
     }
     if (scene.timeline?.length) panel += `<ol class="ev-timeline">${scene.timeline.map(entry => `<li><b>${html(entry.date)}</b> ${html(entry.label)}</li>`).join('')}</ol>`;
     if (scene.kind === 'credits') panel = `<div class="ev-credits">${(scene.credits ?? []).map(paragraph).join('')}</div>`;
@@ -247,7 +333,8 @@ class EventRun {
         ${buttons('light-complete', html(scene.next_label ?? 'Carry it forward') + ' ↗',true,this.selected.length === this.options.length ? '' : 'disabled')}
         ${buttons('light-alternative','Continue with captions')}</div>`
       : interactive
-      ? `<div class="ev-selected" data-selected></div><div class="ev-actions">
+      ? `${scene.window ? `<p class="ev-controls-hint" data-relay-clock>Relay window opens at your first selection · ${scene.window} seconds.</p>` : ''}
+        <div class="ev-selected" data-selected></div><div class="ev-actions">
         ${buttons('verify', 'Verify sequence ↗', true, lock)}
         ${buttons('clear', 'Clear')}${this.isReplay ? '' : buttons('hint','Hint')}</div>`
       : ['cipher','evidence'].includes(scene.mechanic)
@@ -276,8 +363,15 @@ class EventRun {
   scheduleCaption() {
     clearTimeout(this.captionTimer);
     if (!this.scene || !isFilmScene(this.scene) || !this.entered || this.isPaused || this.pending
-      || document.hidden || !this.settings.autoCaptions || this.beat >= linesFor(this.scene).length-1) return;
-    this.captionTimer = setTimeout(() => this.showCaption(this.beat+1),captionDuration(this.scene,this.beat));
+      || document.hidden || !this.settings.autoCaptions) return;
+    if (this.beat < linesFor(this.scene).length-1) {
+      this.captionTimer = setTimeout(() => this.showCaption(this.beat+1),captionDuration(this.scene,this.beat));
+    } else {
+      const delay = this.scene.pace?.advance_ms;
+      if (this.scene.kind === 'story' && !this.scene.objects?.length && Number.isFinite(delay)) {
+        this.captionTimer = setTimeout(() => this.act(null), Math.min(35000,Math.max(1800,delay)));
+      }
+    }
   }
   showCaption(index, focus = false) {
     if (this.closed || this.isPaused || !this.scene) return;
@@ -305,10 +399,57 @@ class EventRun {
     if (this.entered) return;
     this.entered = true;
     this.sound.enable();
+    this.host.querySelector('[data-run="world-play"]')?.remove();
+    this.cinema?.pause(this.isPaused || document.hidden);
+  }
+  async loadCinema(spec) {
+    const stage=this.host.querySelector('.ev-stage');
+    const surface=stage.querySelector('[data-world-surface]');
+    const controls=stage.querySelector('[data-world-controls]');
+    const canvas=surface.querySelector('canvas');
+    const fallback=()=>{
+      if (!stage.isConnected) return;
+      this.cinema?.destroy();
+      this.cinema=undefined;
+      stage.classList.remove('ev-has-3d');
+      controls.hidden=true;
+      this.world.pause(this.isPaused || document.hidden);
+    };
+    try {
+      const {CinemaWorld}=await import('./cinema-world.js?v=locations');
+      if (this.closed || !stage.isConnected) return;
+      stage.classList.add('ev-has-3d');
+      controls.hidden=false;
+      this.cinema=new CinemaWorld(canvas,spec,{
+        quality:this.quality,reduced:this.settings.reduced,pose:this.cinemaPose,
+        markers:new Map([...stage.querySelectorAll('[data-world-point]')].map(button=>[button.dataset.worldPoint,button])),
+        selected:this.gesture?this.selected:undefined,
+        activeSpot:Number.isInteger(this.object)?String(this.object):this.selected.at(-1),
+        lightStatus:state=>this.say(state==='arrived' ? 'The constellation is glowing.' : 'Follow the light to the sky.'),
+        cue:name=>this.sound.cue(name),fallback
+      });
+      this.cinemaPosition=this.state.position;
+      this.world.pause(true);
+      this.cinema.pause(this.isPaused || document.hidden || !this.entered);
+    } catch { fallback(); }
+    let last;
+    surface.addEventListener('pointerdown',event=>{
+      if (!this.cinema || this.isPaused || !event.isPrimary) return;
+      last=event.clientX;
+      surface.setPointerCapture(event.pointerId);
+    });
+    surface.addEventListener('pointermove',event=>{
+      if (last===undefined || this.isPaused) return;
+      this.cinema?.pan((last-event.clientX)/230);
+      last=event.clientX;
+    });
+    surface.addEventListener('lostpointercapture',()=>{ last=undefined; });
   }
   touchLight(id) {
-    if (this.selected.includes(id) || !this.options.some(item => item.id === id)) return;
+    const option=this.options.find(item=>item.id===id);
+    if (this.selected.includes(id) || !option) return;
     this.selected.push(id);
+    this.cinema?.repairRelay(id);
     const done = this.selected.length === this.options.length;
     const stage = this.host.querySelector('.ev-stage');
     stage?.style.setProperty('--settled',this.selected.length/this.options.length);
@@ -318,21 +459,31 @@ class EventRun {
     const next = this.host.querySelector('[data-run="light-complete"]');
     if (next) next.disabled = !done;
     const status = this.host.querySelector('[data-gesture-status]');
-    if (status) status.textContent = done ? this.scene.pace?.after ?? 'Ready to carry forward.' : '';
+    if (status) status.textContent = done ? this.scene.pace?.after ?? 'Ready to carry forward.' : option.note ?? '';
     this.sound.cue(done ? 'resolve' : 'soft');
   }
   async loadMedia() {
     const wrapper = this.host.querySelector('.ev-stage');
+    if (this.scene.audio) this.asset(this.scene.audio).catch(() => {});
     const assets = [...this.host.querySelectorAll('[data-asset]')].map(img => [img.dataset.asset,img]);
     if (this.scene.art) assets.push([this.scene.art, null]);
     await Promise.all(assets.map(async ([path, image]) => {
       try {
         const url = await this.asset(path);
         if (this.closed || !wrapper?.isConnected) return;
-        if (image) image.src = url;
-        else {
+        if (image) {
+          image.addEventListener('error', () => image.replaceWith(document.createTextNode(image.alt)), { once:true });
+          image.src = url;
+        } else {
+          const still = new Image();
+          await new Promise((resolve,reject) => {
+            still.onload = resolve;
+            still.onerror = reject;
+            still.src = url;
+          });
+          if (this.closed || !wrapper.isConnected) return;
           wrapper.classList.add('ev-stage-art');
-          wrapper.querySelector('.ev-stage-back').style.backgroundImage = `linear-gradient(90deg,#0b0913d9,transparent),url("${encodeURI(url)}")`;
+          wrapper.querySelector('.ev-stage-back').style.setProperty('--ev-art-image', `url("${encodeURI(url)}")`);
         }
       } catch {
         if (image?.isConnected) image.replaceWith(document.createTextNode(image.alt));
@@ -351,9 +502,15 @@ class EventRun {
     const verify = this.host.querySelector('[data-run="verify"]');
     if (verify) verify.disabled = this.selected.length !== (this.scene.size ?? 1);
   }
+  clearRelay() {
+    clearTimeout(this.round);
+    this.round = null;
+    this.host.querySelector('[data-relay-clock]')?.classList.remove('ev-relay-running');
+  }
   node(id) {
     const option = this.options.find(item => item.id === id);
     if (!option || this.isPaused) return;
+    this.cinema?.focusSpot(id);
     if (this.field) this.move(Number(option.x), Number(option.y));
     if (this.scene.size === 1) this.selected = [id];
     else if (this.selected.length < this.scene.size) this.selected.push(id);
@@ -361,8 +518,11 @@ class EventRun {
     this.updateSelection();
     this.say(option.note ?? '');
     if (this.scene.window && !this.round && this.selected.length === 1) {
+      const clock = this.host.querySelector('[data-relay-clock]');
+      clock?.style.setProperty('--ev-relay-duration', this.scene.window + 's');
+      clock?.classList.add('ev-relay-running');
       this.round = setTimeout(() => {
-        this.round = null;
+        this.clearRelay();
         if (this.isPaused || this.closed || this.pending) return;
         this.selected = [];
         this.updateSelection();
@@ -377,13 +537,25 @@ class EventRun {
     avatar?.style.setProperty('--y', this.point.y + '%');
   }
   key(event) {
+    const key = event.key.toLowerCase();
+    if (this.cinema?.explorable && !this.isPaused && !this.busy && !this.pending
+      && !event.target?.closest?.('input,textarea,select')) {
+      const step={w:3,arrowup:3,s:-3,arrowdown:-3}[key];
+      const turn={a:-.14,arrowleft:-.14,d:.14,arrowright:.14}[key];
+      if (step || turn) {
+        event.preventDefault();
+        this.begin();
+        if (step) this.cinema.step(step);
+        if (turn) this.cinema.pan(turn);
+        return;
+      }
+    }
     if (event.target?.closest?.('input,textarea,select,button,a')) return;
     if (event.key === 'Escape' && this.scene?.kind === 'end') {
       location.hash = this.mode === 'preview' ? '#/everlasting/command' : '#/everlasting/archive';
       return;
     }
     if (!this.field || this.isPaused) return;
-    const key = event.key.toLowerCase();
     const vectors = { arrowup:[0,-3], w:[0,-3], arrowdown:[0,3], s:[0,3], arrowleft:[-3,0], a:[-3,0], arrowright:[3,0], d:[3,0] };
     const vector = vectors[key];
     if (vector) {
@@ -414,19 +586,62 @@ class EventRun {
     }
     if (action === 'pause') {
       this.paused = !this.paused;
-      clearTimeout(this.round);
-      this.round = null;
+      if (this.round) this.selected = [];
+      this.clearRelay();
       this.render();
       return;
     }
+    if (action === 'solo') {
+      await this.participation({ standalone:true });
+      return;
+    }
     if (this.isPaused || this.pending || this.busy) return;
-    if (['begin','voice','node','light','light-complete','light-alternative','reflect','next','verify'].includes(action)) this.begin();
-    if (action === 'begin') {
-      this.sound.speak(this.scene, this.asset);
+    if (action === 'walk-back' || action === 'walk-forward') {
+      this.begin();
+      this.cinema?.step(action==='walk-forward'?3:-3);
+    }
+    if (action === 'pan-left') this.cinema?.pan(-.22);
+    if (action === 'pan-right') this.cinema?.pan(.22);
+    if (action === 'pan-reset') this.cinema?.center();
+    if (action === 'cast-light') {
+      this.begin();
+      this.cinema?.release();
+      if (this.scene.world.detail!=='cinematic') {
+        this.sound.cue('starlight');
+        this.say('A light joined the sky.');
+      }
+      if (isFilmScene(this.scene)) this.showCaption(this.beat);
+    }
+    if (action === 'object') {
+      this.object = Number(target.dataset.object);
+      const detail = this.host.querySelector('.ev-object-detail');
+      if (detail) detail.textContent = this.scene.objects?.[this.object]?.body ?? '';
+      this.host.querySelectorAll('[data-run="object"]').forEach(button =>
+        button.setAttribute('aria-pressed', String(Number(button.dataset.object) === this.object)));
+      if (this.scene.world?.points?.length) {
+        this.updateSceneSound();
+        this.begin();
+        this.cinema?.focusSpot(String(this.object));
+      }
+      this.sound.cue();
+      if (this.scene.choice) await this.extraChoice(this.object);
+      return;
+    }
+    if (action === 'egg') {
+      await this.collect(target);
+      return;
+    }
+    if (['begin','world-play','voice','node','light','light-complete','light-alternative','next','verify'].includes(action)) this.begin();
+    if (action === 'begin' || action === 'world-play') {
+      this.playVoice();
       this.showCaption(this.beat,true);
       return;
     }
-    if (action === 'voice') this.sound.speak(this.scene, this.asset);
+    if (action === 'voice') this.playVoice();
+    if (action === 'keepsake-audio' && this.keepsake) {
+      this.begin();
+      this.sound.speak(this.keepsake,this.asset,() => this.say('The recording is unavailable. The letter is still here.'));
+    }
     if (action === 'node') this.node(target.dataset.node);
     if (action === 'light') this.touchLight(target.dataset.node);
     if (action === 'light-complete' || action === 'light-alternative') {
@@ -435,14 +650,10 @@ class EventRun {
       }
       return;
     }
-    if (action === 'reflect') {
-      await this.act('I will carry this thought with me.');
-      return;
-    }
     if (action === 'clear') {
       this.selected = [];
-      clearTimeout(this.round);
-      this.round = null;
+      this.cinema?.focusSpot();
+      this.clearRelay();
       this.updateSelection();
       this.say('');
     }
@@ -478,11 +689,56 @@ class EventRun {
     }
     if (action === 'certificate') this.download();
   }
+  async extraChoice(index) {
+    const panel = this.host.querySelector('[data-choice-extra]');
+    if (!panel) return;
+    panel.hidden = index === 0;
+    panel.replaceChildren();
+    if (index === 1) {
+      try {
+        const result = await this.api('keepsake', this.isReplay ? { position:this.replay } : {});
+        if (this.closed || this.object !== index || !panel.isConnected) return;
+        const keepsake = result.keepsake;
+        if (!keepsake) return;
+        panel.innerHTML = `<div class="ev-letter">${paragraph(keepsake.letter ?? keepsake.caption)}
+          ${keepsake.audio ? buttons('keepsake-audio','Play the private recording') : ''}</div>`;
+        this.keepsake = keepsake;
+      } catch {
+        if (panel.isConnected && this.object === index) panel.textContent = 'The letter is unavailable. Try again after reconnecting.';
+      }
+    }
+    if (index === 2) panel.innerHTML = `<form class="ev-form" data-capsule>
+      <label for="ev-capsule-title">Title</label><input id="ev-capsule-title" name="title" maxlength="120" required>
+      <label for="ev-capsule-note">A letter, date idea, or hope</label><textarea id="ev-capsule-note" name="body" maxlength="3000" required></textarea>
+      <label for="ev-capsule-date">Open on</label><input id="ev-capsule-date" name="opens_at" type="date" required>
+      <label class="ev-check"><input type="checkbox" name="shared"> Share with the Director</label>
+      <button class="ev-button ev-secondary">Save time capsule</button>
+    </form>`;
+  }
   async form(event) {
+    if (event.target.matches('[data-capsule]')) {
+      event.preventDefault();
+      const button = event.target.querySelector('button');
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const fields = Object.fromEntries(new FormData(event.target));
+        const result = await this.api('capsule', { ...fields, kind:'time capsule', shared:fields.shared === 'on',
+          ...(this.isReplay ? { position:this.replay } : {}) });
+        if (result.ok) event.target.reset();
+        this.say(result.preview ? 'This capsule is a rehearsal.' : result.ok ? 'Time capsule sealed.' : 'The capsule was unavailable.');
+      } catch (error) { this.say(error.message); }
+      finally { button.disabled = false; }
+      return;
+    }
     if (!event.target.matches('[data-ev-answer]')) return;
     event.preventDefault();
     if (!this.isPaused && !this.busy && !this.pending) {
       this.begin();
+      if (this.scene.kind === 'response') {
+        await this.act('Reflection checkpoint reached.');
+        return;
+      }
       const values = new FormData(event.target);
       const value = this.dial ? pad(values.get('month')) + pad(values.get('day'))
         : event.target.querySelector('#ev-answer-field').value.trim();
@@ -491,7 +747,38 @@ class EventRun {
       await this.act(answer);
     }
   }
+  async collect(button) {
+    const egg = this.scene.egg;
+    if (!egg) return;
+    if (!this.state.eggs?.includes(egg.id)) {
+      try {
+        const result = await this.api('collect', { egg:egg.id, ...(this.isReplay ? { position:this.replay } : {}) });
+        if (this.closed || !button.isConnected) return;
+        if (!result.eggs?.includes(egg.id)) return;
+        this.state.eggs = result.eggs;
+      } catch {
+        this.say('The collectible will be available when the connection returns.');
+        return;
+      }
+    }
+    button.textContent = '✦';
+    this.say([egg.title, egg.body].filter(Boolean).join(' · '));
+    this.sound.cue('resolve');
+  }
+  async participation(settings) {
+    try {
+      const state = await this.api('participation', settings);
+      if (state.scene) this.take(state, false);
+    } catch {
+      this.say('Participation settings could not be saved. Try again after reconnecting.');
+    }
+  }
   change(event) {
+    const key = event.target.dataset.participation;
+    if (key) {
+      this.participation({ [key]:event.target.checked });
+      return;
+    }
     const { pref } = event.target.dataset;
     if (!pref) return;
     const value = event.target.type === 'checkbox' ? event.target.checked
@@ -500,7 +787,7 @@ class EventRun {
     savePreferences(this.settings);
     this.sound.apply();
     if (pref === 'autoCaptions') this.scheduleCaption();
-    if (pref === 'quality' || pref === 'reduced') {
+    if (pref === 'quality' || pref === 'reduced' || pref === 'cinema3d') {
       this.render();
       this.host.querySelector('[data-pref="' + pref + '"]')?.focus();
       if (!this.isReplay) this.api('telemetry',{ quality:this.quality }).catch(() => {});
@@ -518,6 +805,7 @@ class EventRun {
       finally { this.busy = false; }
       return;
     }
+    clearTimeout(this.captionTimer);
     const request = crypto.randomUUID();
     this.pending = { revision:this.state.revision, difficulty:this.state.difficulty, request, answer, quality:this.quality };
     this.host.querySelectorAll('[data-run="next"],[data-run="verify"],[data-ev-answer] button').forEach(el => { el.disabled = true; });
@@ -545,7 +833,7 @@ class EventRun {
       }
     } catch (error) {
       if (this.closed) return;
-      if (error.code && error.code !== 'NETWORK') {
+      if (error.code && !['NETWORK','PGRST000','PGRST001','PGRST002','PGRST003','57014','57P01','57P02','57P03'].includes(error.code)) {
         this.pending = null;
         this.say(error.message);
         this.host.querySelectorAll('[data-run="next"],[data-run="verify"],[data-ev-answer] button').forEach(el => { el.disabled = false; });
@@ -558,15 +846,17 @@ class EventRun {
     }
   }
   download() {
-    downloadReport('ohana-626-certificate.txt', this.scene.unlock + '\n');
+    downloadCertificate(this.scene.unlock);
   }
   destroy() {
     this.abort.abort();
     clearInterval(this.poll);
+    clearInterval(this.clock);
     clearTimeout(this.round);
     clearTimeout(this.captionTimer);
     this.sound.destroy();
     this.world?.destroy();
+    this.cinema?.destroy();
     if (document.fullscreenElement === this.host) document.exitFullscreen?.().catch(() => {});
   }
 }

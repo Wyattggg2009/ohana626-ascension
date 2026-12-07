@@ -1,5 +1,5 @@
 import { difficulties, easternTime, html, stationHeader } from './ui.js';
-import { downloadReport, noticePage } from './event.js';
+import { downloadReport, noticePage } from './event.js?v=locations';
 
 function action(command, name, extra = '') {
   return `<button type="button" class="ev-button ev-secondary" data-command="${command}" ${extra}>${name}</button>`;
@@ -17,18 +17,31 @@ export function mountDirector(host, { request, upload }) {
   let editing = false;
   let busy = false;
   let result = '';
+  let draftIndex = 0;
+  let draftText;
+  let draftRevision;
+  let renderedRevision;
+  let refreshSequence = 0;
+  let sharedEntries = [];
+  const cueNames = [['default','Scene score'],['quiet','Silence'],['01','First signal'],['02','Pursuit'],
+    ['03','Light fragments'],['04','Warm horizon'],['comic','Classified artifact'],['piano','Memory keys'],
+    ['portal','Threshold'],['dawn','Afterglow'],['room','Archive room']];
   const commandGroups = [
-    ['start','Arm premiere'],['pause','Pause'],['resume','Resume'],['end','Close live access'],
+    ['pause','Pause'],['resume','Resume'],['end','Close live access'],
     ['safe','Lightweight mode'],['letter','Release letter']
   ];
   const playerCommands = [
-    ['restart','Restart chapter'],['jump','Jump'],['cinematic','Cue cinematic'],['dialogue','Cue dialogue'],
+    ['restart_scene','Restart current scene'],['restart','Restart chapter'],['advance','Advance chapter'],
+    ['jump','Jump'],['cinematic','Cue cinematic'],['narration','Play current narration'],
     ['effect','Cue effect'],['boss','Jump to encounter'],['credits','Jump to credits'],['post','Jump to post-credits'],
     ['skip','Skip objective'],['restore','Restore checkpoint']
   ];
   function render() {
     if (signal.aborted) return;
     const { settings, sessions, scenes, history } = data;
+    renderedRevision = settings.revision;
+    const commands = data.modern ? playerCommands : playerCommands.filter(([key]) =>
+      !['restart_scene','advance','narration'].includes(key));
     selected = sessions.some(row => row.owner === selected) ? selected : sessions[0]?.owner;
     host.innerHTML = `<main class="ev ev-command">
       ${stationHeader('#/admin','Director deck',false)}
@@ -58,6 +71,11 @@ export function mountDirector(host, { request, upload }) {
             <button type="submit" class="ev-button ev-primary">Save premiere settings</button>
           </form>
           <div class="ev-actions">${commandGroups.map(([cmd,name]) => action(cmd,name)).join('')}</div>
+          ${data.modern ? `<form class="ev-form ev-approval" data-desk="approval">
+            <label for="ev-approval">Type ARM PREMIERE after approving the live release.</label>
+            <input id="ev-approval" name="approval" required autocomplete="off" pattern="ARM PREMIERE">
+            <button type="submit" class="ev-button ev-secondary" ${settings.armed ? 'disabled' : ''}>Arm premiere</button>
+          </form>` : '<p>Director approval requires the finale database migration.</p>'}
         </section>
         <section class="ev-desk-card" data-session-list><h2>Player session</h2>
           ${sessions.length ? `<label for="ev-session">Authorized session</label>
@@ -65,14 +83,28 @@ export function mountDirector(host, { request, upload }) {
             <div data-session-metrics></div>
             <label for="ev-target">Target scene</label>
             <select id="ev-target"></select>
-            <div class="ev-actions">${playerCommands.map(([cmd,name]) => action(cmd,name)).join('')}</div>` : '<p>No authorized live session has checked in.</p>'}
+            <div class="ev-actions">${commands.map(([cmd,name]) => action(cmd,name)).join('')}</div>
+            <form class="ev-form" data-desk="message">
+              <label for="ev-live-message">Message or hint</label><input id="ev-live-message" name="message" maxlength="400" required>
+              <div class="ev-actions"><button name="command" value="message" class="ev-button ev-secondary">Send message</button>
+              <button name="command" value="player_hint" class="ev-button ev-secondary">Send hint</button></div>
+            </form>
+            <form class="ev-form" data-desk="music">
+              <label for="ev-live-music">Live music cue</label><select id="ev-live-music" name="cue">
+                ${cueNames.map(([value,label]) => `<option value="${value}">${label}</option>`).join('')}
+              </select><button class="ev-button ev-secondary">Change music</button>
+            </form>` : '<p>No player has opted into progress sharing.</p>'}
         </section>
         <section class="ev-desk-card"><h2>Private scene draft</h2>
           <p>Import the Director scene package or edit dialogue, scenes, clues, timing, and credits here. Publish a release to rehearse it. Existing sessions keep their scene version.</p>
+          <div class="ev-form" data-scene-fields>
+            <label for="ev-edit-scene">Edit a scene</label><select id="ev-edit-scene"></select>
+            <div data-scene-editor></div>
+          </div>
           <form class="ev-form" data-desk="draft">
             <label for="ev-package">Import a JSON scene package</label><input id="ev-package" type="file" accept=".json,application/json">
             <label for="ev-content">Scenes and validation</label>
-            <textarea id="ev-content" data-content spellcheck="false" rows="12">${html(JSON.stringify(settings.draft,null,2))}</textarea>
+            <textarea id="ev-content" data-content spellcheck="false" rows="12">${html(draftText ?? JSON.stringify(settings.draft,null,2))}</textarea>
             <button type="submit" class="ev-button ev-primary">Save private draft</button>
           </form>
           <div class="ev-actions">${action('publish','Publish to rehearsal')}${action('download','Export draft')}</div>
@@ -92,8 +124,54 @@ export function mountDirector(host, { request, upload }) {
           </div>
           <div class="ev-actions">${action('preview_reset','Reset my rehearsal')}${action('cleanup','Clean expired rehearsal data')}</div>
         </section>
+        ${data.archive_ready ? `<section class="ev-desk-card"><h2>Shared collection</h2>
+          <form class="ev-form" data-desk="shared">
+            <label for="ev-share-kind">Entry type</label>
+            <select id="ev-share-kind" name="kind"><option value="memory">Memory or letter</option>
+              <option value="favorite">Virtual gift or date idea</option><option value="time capsule">Time capsule</option></select>
+            <label for="ev-share-title">Title</label><input id="ev-share-title" name="title" maxlength="120" required>
+            <label for="ev-share-body">Message</label><textarea id="ev-share-body" name="body" maxlength="3000" required></textarea>
+            <label for="ev-share-date">Open on (time capsules)</label><input id="ev-share-date" name="opens_at" type="date">
+            <label for="ev-share-photo">Optional private photo path</label><input id="ev-share-photo" name="asset_path" maxlength="240"
+              placeholder="collection/photo.webp" aria-describedby="ev-share-photo-help">
+            <small id="ev-share-photo-help">Upload the photo under collection/ in Media and recovery, then enter its path here.</small>
+            <button class="ev-button ev-primary">Add shared entry</button>
+          </form><div data-shared-entries></div>
+        </section>` : ''}
       </div></div></main>`;
+    showDraftFields();
+    renderShared();
     updateSession(scenes);
+  }
+  function parseDraft() {
+    try {
+      const scenes = JSON.parse(host.querySelector('#ev-content').value);
+      return Array.isArray(scenes) && scenes.every(scene => scene && typeof scene === 'object' && !Array.isArray(scene)) ? scenes : [];
+    } catch { return []; }
+  }
+  function showDraftFields() {
+    const scenes = parseDraft();
+    const select = host.querySelector('#ev-edit-scene');
+    const fields = host.querySelector('[data-scene-editor]');
+    draftIndex = Math.min(draftIndex, Math.max(0, scenes.length - 1));
+    select.innerHTML = scenes.map((scene, index) => `<option value="${index}">${index + 1} · ${html(scene.title)}</option>`).join('');
+    select.value = String(draftIndex);
+    const scene = scenes[draftIndex];
+    const editFields = [['title','Title'],['caption','Scene caption'],['beats','Transcript, one line per beat'],
+      ['audio','Private narration path'],['art','Private artwork path'],['photos','Photos, as path | caption, one per line'],['letter','Letter'],
+      ...(scene?.counter_since ? [['counter_since','Relationship start date']] : [])];
+    fields.innerHTML = scene ? editFields.map(([key,label]) => {
+      let value = scene[key];
+      if (key === 'beats' && Array.isArray(value)) value = value.join('\n');
+      if (key === 'photos' && Array.isArray(value)) value = value.map(photo => (photo?.path ?? '') + ' | ' + (photo?.alt ?? '')).join('\n');
+      if (key === 'counter_since') return `<label for="ev-scene-${key}">${label}</label><input id="ev-scene-${key}" data-field="${key}" type="date" value="${html(value)}">`;
+      return `<label for="ev-scene-${key}">${label}</label><textarea id="ev-scene-${key}" data-field="${key}" rows="${['letter','beats','photos'].includes(key) ? 3 : 1}">${html(value)}</textarea>`;
+    }).join('') : '<p>Import a scene package to edit individual scenes.</p>';
+  }
+  function renderShared() {
+    const outlet = host.querySelector('[data-shared-entries]');
+    if (outlet) outlet.innerHTML = sharedEntries.map(entry => `<article class="ev-entry">
+      <h3>${html(entry.title)}</h3><p>${html(entry.body ?? 'Sealed until ' + entry.opens_at)}</p></article>`).join('');
   }
   function updateSession(scenes = data.scenes) {
     const target = host.querySelector('#ev-target');
@@ -118,11 +196,26 @@ export function mountDirector(host, { request, upload }) {
       <dt>Active time</dt><dd>${elapsed} min</dd><dt>Solved objectives</dt><dd>${row.solved_steps.length}</dd><dt>Last objective error</dt><dd>${html(row.last_error ?? '—')}</dd><dt>Connection</dt><dd>${age < 25000 ? 'Recently connected' : 'No recent check-in'}</dd></dl>`;
   }
   async function refresh(quiet = false) {
+    const sequence = ++refreshSequence;
     try {
-      data = await request('desk');
-      if (signal.aborted) return;
-      if (quiet && host.querySelector('[data-session-metrics]')) updateSession();
-      else if (!quiet || !editing) render();
+      const oldSessions = data?.sessions.map(row => row.owner).join();
+      const next = await request('desk');
+      if (signal.aborted || sequence !== refreshSequence) return;
+      data = next;
+      if (quiet && host.querySelector('[data-session-metrics]') && oldSessions === data.sessions.map(row => row.owner).join()) updateSession();
+      else if (quiet && editing && oldSessions !== data.sessions.map(row => row.owner).join()) {
+        const status = host.querySelector('.ev-command-result');
+        if (status) status.textContent = 'Player participation changed. Refresh status to update the session list.';
+      }
+      else if (!quiet || !editing) {
+        render();
+        if (data.archive_ready && !quiet) {
+          try {
+            const response = await request('shared_archive');
+            if (!signal.aborted) { sharedEntries = response.entries; renderShared(); }
+          } catch {}
+        }
+      }
     } catch (error) {
       if (!signal.aborted && !quiet) noticePage(host,'Director Command on standby',
         error.code === 'PGRST202' ? 'Apply the additive Project Everlasting migration to an isolated staging project, then return here.'
@@ -135,6 +228,10 @@ export function mountDirector(host, { request, upload }) {
     try {
       const feedback = await request(name,payload);
       if (feedback.rate_limited) throw Error('Too many updates. Try again shortly.');
+      if (name === 'draft') {
+        draftText = undefined;
+        draftRevision = undefined;
+      }
       result = success;
       editing = false;
       await refresh();
@@ -144,9 +241,38 @@ export function mountDirector(host, { request, upload }) {
       if (status) status.textContent = result;
     } finally { busy = false; }
   }
-  host.addEventListener('input', () => { editing = true; }, { signal });
+  host.addEventListener('input', event => {
+    editing = true;
+    const key = event.target.dataset.field;
+    if (key) {
+      const scenes = parseDraft();
+      const scene = scenes[draftIndex];
+      if (!scene) return;
+      const value = event.target.value;
+      if (key === 'beats') scene.beats = value.split('\n').filter(Boolean);
+      else if (key === 'photos') scene.photos = value.split('\n').filter(line => line.trim()).map(line => {
+        const [path,...caption] = line.split('|');
+        return { path:path.trim(), alt:caption.join('|').trim() };
+      });
+      else if (value.trim()) scene[key] = value;
+      else delete scene[key];
+      const json = host.querySelector('#ev-content');
+      json.value = JSON.stringify(scenes,null,2);
+      draftText = json.value;
+      draftRevision ??= renderedRevision;
+    }
+    if (event.target.id === 'ev-content') {
+      draftText = event.target.value;
+      draftRevision ??= renderedRevision;
+    }
+  }, { signal });
   host.addEventListener('change', async event => {
     const source = event.target;
+    if (source.id === 'ev-edit-scene') {
+      draftIndex = Number(source.value);
+      showDraftFields();
+    }
+    if (source.id === 'ev-content') showDraftFields();
     if (source.id === 'ev-session') {
       selected = source.value;
       updateSession();
@@ -155,6 +281,11 @@ export function mountDirector(host, { request, upload }) {
       const content = await source.files[0].text();
       if (!signal.aborted) {
         host.querySelector('#ev-content').value = content;
+        draftText = content;
+        draftRevision ??= renderedRevision;
+        draftIndex = 0;
+        editing = true;
+        showDraftFields();
         host.querySelector('.ev-command-result').textContent = 'Package loaded in the editor. Save the draft to validate it.';
       }
     }
@@ -164,7 +295,18 @@ export function mountDirector(host, { request, upload }) {
     if (!form.matches('[data-desk]')) return;
     event.preventDefault();
     const fields = new FormData(form);
-    const revision = data.settings.revision;
+    const revision = renderedRevision;
+    if (form.dataset.desk === 'approval') {
+      await mutate('command',{ command:'start',approval:fields.get('approval') },'Premiere armed for the scheduled Eastern time.');
+    }
+    if (form.dataset.desk === 'message' || form.dataset.desk === 'music') {
+      const music = form.dataset.desk === 'music';
+      await mutate('command',{ owner:selected,command:music ? 'music' : event.submitter?.value ?? 'message',
+        message:fields.get(music ? 'cue' : 'message') }, 'Live cue accepted.');
+    }
+    if (form.dataset.desk === 'shared') {
+      await mutate('shared_entry',Object.fromEntries(fields),'Shared entry saved.');
+    }
     if (form.dataset.desk === 'settings') {
       await mutate('configure', { revision, settings:{
         premiere_at:fields.get('premiere'),difficulty:Number(fields.get('difficulty')),sync:fields.has('sync'),
@@ -175,14 +317,14 @@ export function mountDirector(host, { request, upload }) {
       let scenes;
       try { scenes = JSON.parse(form.querySelector('[data-content]').value); }
       catch { host.querySelector('.ev-command-result').textContent = 'The draft has invalid JSON.'; return; }
-      await mutate('draft', { revision, scenes }, 'Private scene draft saved.');
+      await mutate('draft', { revision:draftRevision ?? revision, scenes }, 'Private scene draft saved.');
     }
     if (form.dataset.desk === 'media' && !busy) {
       busy = true;
       const target = host.querySelector('.ev-command-result');
       try {
         await upload(fields.get('path'),fields.get('file'));
-        if (!signal.aborted) target.textContent = 'Media uploaded. Reference it as ' + fields.get('path') + ' in the scene draft.';
+        if (!signal.aborted) target.textContent = 'Media uploaded. Reference it as ' + fields.get('path') + '.';
       } catch (error) {
         if (!signal.aborted) target.textContent = error.message;
       } finally { busy = false; }
@@ -195,6 +337,11 @@ export function mountDirector(host, { request, upload }) {
     if (command === 'preview_jump') { location.hash = '#/everlasting/rehearse/' + host.querySelector('#ev-preview-target').value; return; }
     if (command === 'download') return downloadReport('everlasting-draft.json',host.querySelector('#ev-content').value);
     if (command === 'publish') {
+      const draft = host.querySelector('[data-content]').value;
+      if (draft.trim() !== JSON.stringify(data.settings.draft,null,2)) {
+        host.querySelector('.ev-command-result').textContent = 'Save the private draft before publishing it to rehearsal.';
+        return;
+      }
       if (data.settings.armed) {
         host.querySelector('.ev-command-result').textContent = 'Close live access before publishing a new release.';
         return;

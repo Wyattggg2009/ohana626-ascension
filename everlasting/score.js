@@ -3,16 +3,21 @@ const cues = {
   collapse:'03', void:'02', frost:'03', aurora:'04'
 };
 
+const approved = new Set(['01','02','03','04','comic','piano','portal','dawn','room']);
+
 export class FilmScore {
-  constructor() {
+  constructor({folder='score',catalog=approved,fallback=cues}={}) {
     this.tracks = new Map();
     this.enabled = false;
+    this.folder = folder;
+    this.catalog = catalog;
+    this.fallback = fallback;
   }
-  mix(theme, gain) {
+  mix(theme, gain, override) {
     if (!this.enabled) return;
-    const cue = cues[theme];
+    const cue = this.catalog.has(override) ? override : this.fallback[theme];
     if (gain > 0 && cue && !this.tracks.has(cue)) {
-      const audio = new Audio(new URL('./score/' + cue + '.mp3', import.meta.url).href);
+      const audio = new Audio(new URL('./' + this.folder + '/' + cue + '.mp3', import.meta.url).href);
       audio.preload = 'none';
       audio.loop = true;
       audio.volume = 0;
