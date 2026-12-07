@@ -1,5 +1,5 @@
 import { eventFilms, sceneFilm } from './event-films.js';
-import { clipPoster, playableFilmUrl, originalFilmUrl } from './film-story.js';
+import { adventureScenes, clipPoster, playableFilmUrl, originalFilmUrl } from './film-story.js';
 import { html } from './ui.js';
 
 const themeFilms = {
@@ -9,12 +9,12 @@ const themeFilms = {
 };
 
 export function cutFor(scene,branch,preferred=false) {
-  if (scene.kind==='end') return branch?.ending ? branch : {film:'lookout'};
-  const route = branch?.film ? (branch.ending ? {film:branch.film} : branch) : null;
+  if (scene.kind==='end') return branch?.ending ? branch : adventureScenes.lookout;
+  const route = branch?.film ? (branch.ending ? adventureScenes[branch.film] : branch) : null;
   if (preferred && route) return route;
   const authored=sceneFilm(scene.world);
-  if (authored) return {film:authored};
-  return {film:themeFilms[scene.theme] ?? route?.film ?? 'bridge'};
+  if (authored) return adventureScenes[authored];
+  return adventureScenes[themeFilms[scene.theme] ?? route?.film ?? 'bridge'];
 }
 
 export function cutMarkup(cut,paused=false) {
