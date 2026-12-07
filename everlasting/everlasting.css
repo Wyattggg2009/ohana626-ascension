@@ -81,7 +81,10 @@ body:has(.ev) #app { min-height:100vh; }
 .ev-footer b { color:#b397f3; }
 @media (max-width:850px) { .ev-header-center { display:none; } .ev-hero { min-height:0; } .ev-transmission { bottom:55px; } }
 @media (max-width:680px) {
-  .ev-header { height:66px; gap:8px; } .ev-top-link { display:none; } .ev-brand small { font-size:8px; } .ev-brand strong { font-size:14px; } .ev-brand { gap:7px; }
+  .ev-header { height:auto; min-height:66px; flex-wrap:wrap; gap:8px; padding:8px 12px; }
+  .ev-header .ev-top-actions { flex-wrap:wrap; justify-content:flex-end; gap:6px; margin-inline-start:auto; max-width:100%; }
+  .ev-header .ev-button { white-space:normal; text-align:center; }
+  .ev-top-link { display:none; } .ev-brand small { font-size:8px; } .ev-brand strong { font-size:14px; } .ev-brand { gap:7px; }
   .ev-hero { padding-top:54px; padding-bottom:30px; } .ev-hero h1 { font-size:clamp(54px,12vw,86px); }
   .ev-hero-image { background-position:63% center; } .ev-hero-image::after { background:linear-gradient(90deg,#0a0811ef,#0a0811aa 54%,#0a081149),linear-gradient(0deg,#0c0916 0%,transparent 47%); }
   .ev-pretitle { margin-top:25px !important; letter-spacing:.13em; font-size:10px; } .ev-eyebrow { letter-spacing:.12em; gap:8px; } .ev-eyebrow-rule { width:12px; }

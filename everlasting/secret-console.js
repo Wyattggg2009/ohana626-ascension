@@ -1,5 +1,5 @@
 import {html} from './ui.js';
-import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=compact-1';
+import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=responsive-ui';
 
 import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=release-2';
 
@@ -63,7 +63,7 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
   const priorDeck=host.querySelector('.oc-main-panel');const previousScroll=priorDeck?.dataset.panel===tab?priorDeck.scrollTop:0;const focused=document.activeElement;const stageHadFocus=stageRoot?.contains(focused);const focusAttrs=focused&&host.contains(focused)?['data-oc','data-value','data-oc-panel','data-oc-index','data-oc-filter','data-oc-hint'].filter(k=>focused.hasAttribute(k)).map(k=>[k,focused.getAttribute(k)]):[];
   const e=state.ending;
   const front=config.controls.filter(c=>!c.requires||c.requires==='tool');const service=config.controls.filter(c=>c.requires==='open'&&c.kind!=='selector');const labs=config.controls.filter(c=>c.kind==='selector');
-  const tabs=[['front','Main'],['service','Service'],['labs','Experiments'],['archive','Archive'],['memories','Memories']];
+  const tabs=[['front','Main'],['service','Service'],['labs','Labs'],['archive','Archive'],['memories','Memories']];
   const tabNav='<nav class="oc-tabs" aria-label="Control room sections">'+tabs.map(([id,label])=>button(label,'tab-'+id,'aria-current="'+(tab===id?'page':'false')+'"',tab===id?'oc-tab-active':'')).join('')+'</nav>';
   const sectionTitle=tab==='front'?'Primary equipment':tab==='service'?'Maintenance equipment':'Advanced experiment modules';
   const selectedControls=tab==='front'?front:tab==='service'?service:labs;

@@ -369,7 +369,7 @@ test('workbench defines phone, Chromebook and reduced-motion layout rules', asyn
  assert.match(css,/max-width:899px/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/env\(safe-area-inset-bottom/);
- assert.match(code,/oc-mobile-tools/);
+ assert.match(code,/oc-unified/);
  assert.match(code,/oc-tabs/);
  assert.match(code,/preventScroll:true/);
 });
@@ -387,6 +387,10 @@ test('interactive 3D monitor chooses a distinct animation family for every puzzl
 test('3D machine uses bundled WebGL renderer, live canvas texture and native fallback',async()=>{
  const code=await readFile(new URL('../everlasting/console-stage.js',import.meta.url),'utf8');
  const game=await readFile(new URL('../everlasting/secret-console.js',import.meta.url),'utf8');
+  const renderer=await import('../everlasting/vendor/three-0.187.js');
+  for(const [,name] of code.matchAll(/\bT\.([A-Za-z]\w*)/g)){
+   assert.ok(name in renderer, `Three.js must export ${name}`);
+  }
  assert.match(code,/new T\.WebGLRenderer/);
  assert.match(code,/new T\.CanvasTexture/);
  assert.match(code,/new T\.Raycaster/);

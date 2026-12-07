@@ -18,6 +18,8 @@ try{
   await page.evaluate(async()=>{const {mountAnniversary}=await import('/everlasting/anniversary.js');const story={title:'Synthetic test',subtitle:'Test only',start:'intro',scenes:{intro:{title:'Test scene',chapter:'Test chapter',narration:'This is a test narration.',choices:[['Next','next']]},next:{title:'Next scene',chapter:'Test chapter',narration:'Another test line.',choices:[]}},console:{title:'Test console',intro:'Test console intro',controls:[{id:'red',kind:'red',label:'Red switch'}],messages:{red:'Pressed'},endings:[{id:'red-one',title:'Test outcome',text:'Test outcome narration.',condition:{type:'count',id:'red',value:1}},{id:'true',title:'Final',text:'Sealed',condition:{type:'key'},final:true}]}};
    const client={storage:{from(){return {createSignedUrl:async()=>({data:{signedUrl:new URL('/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3',location.href).href}})}}},auth:{getSession:async()=>({data:{session:{user:{id:'test'}}}})},from(table){return {select(){return this},eq(){return Promise.resolve({data:[]})},maybeSingle:async()=>({data:{story}}),upsert:async()=>({error:null})}}};window.unmountTest=mountAnniversary(document.getElementById('app'),{client,role:'admin'});});
   await page.locator('.ohana-story-body h1').waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2),
+   'Director preview and sign-out controls must fit the viewport');
   await page.locator('.ohana-director-audio details summary').click();await page.locator('[data-secret="director-check"]').click();await page.locator('[data-director-check-results]').filter({hasText:'10 / 10 clips available'}).waitFor();
   await page.locator('[data-secret="director-welcome"]').click();await page.locator('[data-narrator-status]').filter({hasText:/Playing|Resume audio|Personal message completed/}).waitFor();await page.locator('[data-secret="voice-stop"]').click();
   await page.locator('[data-secret="listen"]').click();await page.locator('[data-narrator-status]').filter({hasText:'Speaking'}).waitFor();
@@ -26,6 +28,7 @@ try{
   await page.locator('[data-secret="choice"]').click();assert.match(await page.locator('.ohana-story-body h1').innerText(),/Next scene/);
   await page.locator('[data-secret="console"]').click();await page.locator('.oc-physical-stage').waitFor();
   await page.locator('[data-stage-save]').filter({hasText:'Discoveries synced'}).waitFor();
+  await page.locator('.oc-physical-stage:not(.oc-stage-lite) .oc-stage-webgl canvas').waitFor();
 
   const gear=page.locator('.oc-settings>summary');
   await gear.click();await page.locator('.oc-settings-panel').waitFor();
