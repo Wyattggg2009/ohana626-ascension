@@ -1,7 +1,7 @@
 import {html} from './ui.js';
 import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=compact-1';
 
-import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=release-2';
+import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=george-all-1';
 
 import {playDirectorAudio,directorMemorySlot} from './director-audio.js?v=release-1';
 export function freshPanel(){return {counts:{},panels:{},tool:false,open:false,code:'',dial:0,sequence:[],message:'',ending:null};}
@@ -84,7 +84,7 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
  function resolve(action){const e=config.endings.find(e=>endingMatch(e,state,action,found,config));if(!e)return false;if(e.final){unlockFinal(e);return true;}state.ending=e;found.add(e.id);saveLocal();clearTimeout(timer);render();showMonitor();narrate(e.text);syncDiscoveries().then(()=>{if(active)render()}).catch(()=>{if(active)render()});return true;}
  function arm(){clearTimeout(timer);if(state.ending||tab==='archive'||tab==='memories')return;const wait=config.endings.find(e=>e.condition.type==='idle')?.condition.value;if(!wait)return;timer=setTimeout(()=>{if(active&&!state.ending){state.idle=wait;resolve('idle')}},wait*1000);}
  function showMonitor(){const monitor=stageRoot?.querySelector('[data-stage-transcript]');if(monitor&&!monitor.hidden)monitor.focus({preventScroll:true});}
- function reset(){stopSpeech();state=freshPanel();tab='front';inspectOpen=true;render();arm();}
+ function reset(){stopSpeech();state=freshPanel();tab='front';inspectOpen=true;render();arm();narrate(config.intro);}
  function click(ev){const b=ev.target.closest('[data-oc]');if(b)act(b.dataset.oc,b.dataset.value);}
  function act(a,v){
   if(finalBusy&&a!=='exit')return;
@@ -115,10 +115,11 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
   if(a==='dial')state.dial=(state.dial+Number(v)+1000)%1000;
   if(a==='wire')state.sequence=[...state.sequence,v].slice(-3);
   if(resolve(a))return;
+  const previousMessage=state.message;
   state.message=config.messages[a]||config.messages[a==='submit'?'keypad':a==='tune'?'dial':'']||state.message;
   if(a==='key'&&!finalReady(found,config))state.message='Ending #626 is locked: '+(625-completionCount(found,config))+' other endings remain.';
   if(a==='submit')state.code='';
-  render();arm();
+  render();arm();if(state.message&&state.message!==previousMessage)narrate(state.message);
  }
  function change(ev){if(ev.target.matches('[data-narrator-setting]')){narratorSetting(narrator,ev.target);return;}if(ev.target.matches('[data-oc-panel]')){if(state.ending)return;const panel=config.controls.find(p=>p.id===ev.target.dataset.ocPanel&&p.kind==='selector');const i=Number(ev.target.dataset.ocIndex);if(!panel?.groups[i]?.options.includes(ev.target.value))return;const values=state.panels[panel.id]??panel.groups.map(g=>g.options[0]);values[i]=ev.target.value;state.panels[panel.id]=values;arm();return;}if(ev.target.matches('[data-oc-filter]')){archiveFilter=ev.target.value;archivePage=0;render();if(!state.ending)arm();}else if(ev.target.matches('[data-oc-hint]')){hintId=ev.target.value;hintShown=false;render();if(!state.ending)arm();}}
  function destroy(){active=false;stage?.destroy();stage=null;stageRoot=null;clearTimeout(timer);if(sharedNarrator)stopSpeech();else narrator.destroy();audio?.close().catch(()=>{});host.removeEventListener('click',click);host.removeEventListener('change',change)}

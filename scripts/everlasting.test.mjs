@@ -457,7 +457,7 @@ test('recorded George AI voice test is a real saved clip and reports success or 
 });
 test('private narrator controls are attached to story and game and expose accessible diagnostics',async()=>{
  const {narratorMarkup}=await import('../everlasting/private-narrator.js');
- const markup=narratorMarkup('data-oc');assert.match(markup,/data-oc="voice-test"/);assert.match(markup,/data-oc="voice-stop"/);assert.match(markup,/data-narrator-setting="network"/);assert.match(markup,/role="status"/);
+ const markup=narratorMarkup('data-oc');assert.match(markup,/data-oc="voice-test"/);assert.match(markup,/data-oc="voice-stop"/);assert.match(markup,/George is the only narrator/);assert.match(markup,/role="status"/);
  const story=await readFile(new URL('../everlasting/anniversary.js',import.meta.url),'utf8');const game=await readFile(new URL('../everlasting/secret-console.js',import.meta.url),'utf8');
  assert.match(story,/narratorMarkup\(\)/);assert.match(game,/narratorMarkup\('data-oc'\)/);assert.match(story,/narrator\.destroy\(\)/);assert.match(game,/narrator\.recordedTest\(\)/);
 });
