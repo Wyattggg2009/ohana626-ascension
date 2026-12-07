@@ -1,14 +1,16 @@
-import { anniversaryNote } from './comedy.js?v=narrator-1';
-import { choiceReaction,restartReaction,buttonReaction,idleLine,skipLine,backLine } from './narrator.js?v=narrator-1';
+import { anniversaryNote } from './comedy.js?v=narrator-2';
+import { choiceReaction,restartReaction,buttonReaction,idleLine,skipLine,backLine } from './narrator.js?v=narrator-2';
 import { html, stationHeader } from './ui.js';
 
-import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js?v=narrator-1';
+import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js?v=narrator-2';
 
 export function mountAdventure(host) {
   const stop = new AbortController();
   const { signal } = stop;
   const trail=['bridge'];
   const found=new Set();
+  const discoveryKey='ohana-narrator-endings-v2';
+  try { for(const id of JSON.parse(localStorage.getItem(discoveryKey)||'[]')) if(adventureScenes[id]?.ending)found.add(id); } catch {}
   let muted=false;
   let sceneAbort;
   let idleTimer, restartCount=0, forbiddenCount=0, reaction='The narrator has prepared a perfectly normal story. Allegedly.';
@@ -46,7 +48,7 @@ export function mountAdventure(host) {
       ${stationHeader('#/everlasting','Premiere station',false)}
       <section class="ev-workspace">
         <header class="ev-adventure-head">
-          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">The Narrator Has a Problem</h1></div>
+          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">The Narrator Has a Bigger Problem</h1><p class="ev-small">${scene.id==='secret'||scene.bonus||['office','audition','kitchen','court'].includes(scene.id)?'ACT II · THE UNAUTHORIZED SEQUEL':'ACT I · THE PLAN THAT FAILED'} · Scene ${trail.length}</p></div>
           <div class="ev-actions">
             ${trail.length>1?'<button type="button" class="ev-button ev-secondary" data-adventure="back">Back one choice</button>':''}
             <button type="button" class="ev-button ev-secondary" data-adventure="restart">Restart adventure</button>
@@ -79,9 +81,10 @@ export function mountAdventure(host) {
       host.querySelector('[data-adventure-prompt]').hidden=true;
       choice.hidden=false;
       if (scene.ending) {
-        found.add(scene.ending);
+        found.add(scene.id);
+        try{localStorage.setItem(discoveryKey,JSON.stringify([...found]));}catch{}
         host.querySelector('[data-adventure-total]').textContent=found.size+' / '+endingCount;
-        choice.innerHTML=`<p class="ev-adventure-ending">${html(scene.ending)}</p><p>${html(anniversaryNote)}</p><button type="button" class="ev-button ev-primary" data-adventure="restart">Watch another ridiculous ending</button>`;
+        choice.innerHTML=`<p class="ev-adventure-ending">${html(scene.ending)}</p><p>${html(anniversaryNote)}</p><button type="button" class="ev-button ev-primary" data-adventure="restart">Watch another ridiculous ending</button><button type="button" class="ev-button ev-secondary" data-adventure="bonus">Continue to the unauthorized sequel</button><details class="ev-ending-gallery"><summary>Ending collection (${found.size} / ${endingCount})</summary><ul>${Object.values(adventureScenes).filter(s=>s.ending).map(s=>`<li>${found.has(s.id)?html(s.title):'??? — undiscovered'}</li>`).join('')}</ul></details>`;
       } else {
         choice.innerHTML=`<h3>Disobey the narrator?</h3>${scene.choices.map(option=>
           `<button type="button" class="ev-button ev-primary" data-adventure="choose" data-next="${option.next}">${html(option.label)}</button>`).join('')}`;
@@ -145,7 +148,12 @@ export function mountAdventure(host) {
       voiceEnabled=!voiceEnabled; button.setAttribute('aria-pressed',String(voiceEnabled)); button.textContent='Live narrator voice: '+(voiceEnabled?'on':'off');
       if(voiceEnabled)say('The narrator has been given a microphone. This was a mistake.');else silence(); return;
     }
-    if(button.dataset.adventure==='forbidden') {say(buttonReaction(++forbiddenCount));return;}
+    if(button.dataset.adventure==='forbidden') {
+      say(buttonReaction(++forbiddenCount));
+      if(forbiddenCount===6){trail.splice(1,trail.length-1,'secret');render({focus:true,play:!voiceEnabled});if(voiceEnabled)say(reaction);}
+      return;
+    }
+    if(button.dataset.adventure==='bonus') {trail.splice(1,trail.length-1,'secret');reaction='A sequel? I had just started the credits.';render({focus:true,play:!voiceEnabled});if(voiceEnabled)say(reaction);return;}
     if (button.dataset.adventure==='back') {
       trail.pop(); reaction=backLine;
       render({focus:true}); say(reaction);

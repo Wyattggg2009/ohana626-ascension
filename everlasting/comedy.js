@@ -6,7 +6,8 @@ export const comedy = {
     [
       "Follow the narrator's magnificent plan",
       "Investigate the noise he specifically ignored",
-      "Go find snacks instead"
+      "Go find snacks instead",
+      "Enter the suspicious extra chapter"
     ]
   ],
   "portal": [
@@ -46,7 +47,8 @@ export const comedy = {
     [
       "Release the light into the stars",
       "Wait for morning because why not",
-      "Call the fish again"
+      "Call the fish again",
+      "Ignore the stars and take the narrator to court"
     ]
   ],
   "observatory": [
@@ -56,7 +58,8 @@ export const comedy = {
     [
       "Say hello to the alien station",
       "Become space traffic control",
-      "Send a message into the unknown"
+      "Send a message into the unknown",
+      "Send the narrator to the complaints office"
     ]
   ],
   "sanctuary": [
@@ -66,7 +69,8 @@ export const comedy = {
     [
       "Light the lantern. Please.",
       "Plant it and become a gardener",
-      "Turn on the bridge lights for a friend"
+      "Turn on the bridge lights for a friend",
+      "Hold auditions for a new narrator"
     ]
   ],
   "relay": [
@@ -76,7 +80,8 @@ export const comedy = {
     [
       "Hold the gate like a very important doorman",
       "Rescue the ship before it gets a ticket",
-      "Follow the chime and escape this job"
+      "Follow the chime and escape this job",
+      "Quit maintenance and open a cooking show"
     ]
   ],
   "constellation": [
@@ -138,6 +143,116 @@ export const comedy = {
     "Ending: the best shortcut",
     "Our heroine returned home. The director claimed that this was the intended route all along. I would like to point out that we went through a cave, a portal, and possibly a fish's music career. But we made it.",
     "The best adventures are the ones you take together. Even when the narrator gets lost."
+  ],
+  "office": [
+    "Act II: The Complaints Department",
+    "The director has opened an official complaints office. I thought it was for complaints about the film. Unfortunately, the first eighty-seven are about me. There is a form for absolutely everything, including requesting permission to stop filling in forms.",
+    "Please do not become my manager. I have a fragile ego and an excellent filing cabinet.",
+    [
+      "Promote the narrator to customer service",
+      "Demand a refund for the free game",
+      "Fire the narrator and take over"
+    ]
+  ],
+  "audition": [
+    "Act II: Auditions for a New Narrator",
+    "Apparently the narrator position is being advertised. The candidates are a fish, an alarm clock, and a very confident silence. I have reviewed their qualifications. The fish has more experience in the entertainment industry than I do.",
+    "This is a hostile takeover by the local aquarium.",
+    [
+      "Hire the fish",
+      "Hire an alarm clock instead",
+      "Keep the narrator, but give him a performance review"
+    ]
+  ],
+  "kitchen": [
+    "Act II: The Intergalactic Kitchen",
+    "The universe has collapsed into a cooking show. The ingredients are a spark, a suspiciously glowing mushroom, and absolutely no recipe. I have never narrated a cake before. Please remember that the oven is fictional and the chef is unqualified.",
+    "This program was sponsored by the fire extinguisher department.",
+    [
+      "Attempt to make an anniversary cake",
+      "Order imaginary pizza",
+      "Make the narrator wash the dishes"
+    ]
+  ],
+  "court": [
+    "Act II: The Trial of the Narrator",
+    "The narrator stands accused of excessive dramatics, unauthorized wind machines, and making a perfectly normal gift last approximately forever. The judge is a planet. The jury is a collection of moths. I am not confident in my legal representation.",
+    "Objection! I have no idea what I am objecting to, but it sounds official.",
+    [
+      "Find him guilty of being dramatic",
+      "Find him innocent, somehow",
+      "Make him apologize to the fish"
+    ]
+  ],
+  "secret": [
+    "Act II: The Entirely Unnecessary Extra Chapter",
+    "You discovered the department that was supposed to be deleted from the film. Unfortunately, somebody left the lights on. I have no script for this. Please do not tell the director that I am improvising. Actually, he probably knows.",
+    "You have found more content. I have found more work.",
+    [
+      "Visit the complaints office",
+      "Audition a replacement narrator",
+      "Walk into the forbidden kitchen"
+    ]
+  ],
+  "bureaucracy": [
+    "Ending: The Paperwork Apocalypse",
+    "The narrator becomes a customer service employee. He is asked to explain why a space portal does not accept expired coupons. He has aged approximately forty years in the last twelve seconds. The universe is saved, but the paperwork will never end.",
+    "Achievement unlocked: you defeated an entire government department with a single smile."
+  ],
+  "refund": [
+    "Ending: Refund Denied",
+    "The customer requested a refund for a gift that cost absolutely nothing to play. Finance became confused and issued a certificate worth zero dollars and an imaginary biscuit. The narrator declared bankruptcy in emotional currency.",
+    "Please retain your receipt for the anniversary. It is written on an invisible napkin."
+  ],
+  "director": [
+    "Ending: Bella Takes Over",
+    "The narrator was replaced by our heroine. Her first instruction was that the narrator must narrate himself narrating the narrator. He attempted the sentence and immediately regretted every career decision that led to this moment.",
+    "The director is dead. Long live the director. I mean metaphorically, obviously."
+  ],
+  "fishstar": [
+    "Ending: Fish Takes the Mic",
+    "The fish won the audition. Its first speech was a single bubble. The audience gave it a standing ovation. I have delivered hundreds of perfectly good sentences and never received a standing ovation. Perhaps I should learn to breathe underwater.",
+    "Starring: a fish. Featuring: the narrator, reluctantly."
+  ],
+  "alarm": [
+    "Ending: Beep Beep Beep",
+    "The alarm clock delivered its entire performance in a series of increasingly aggressive beeps. The critics called it experimental. The narrator called it an appliance and unplugged it, ending the most successful audition of the evening.",
+    "The alarm clock has asked to be credited as executive producer."
+  ],
+  "review": [
+    "Ending: Narrator Performance Review",
+    "The narrator received three stars out of five, two stickers, and an instruction to be less dramatic. He immediately arranged a magnificent sunset and a forty-piece imaginary orchestra to demonstrate that he understood the feedback.",
+    "Improvement plan: one less dramatic pause. Beginning... tomorrow."
+  ],
+  "cake": [
+    "Ending: Cake of Questionable Origin",
+    "The cake emerged from the oven glowing like a small star. The recipe said one teaspoon of sparkle. Somebody interpreted that as one entire galaxy. The narrator suggests serving very small slices.",
+    "Happy anniversary! The cake is imaginary, but the affection is not."
+  ],
+  "pizza": [
+    "Ending: The Pizza Dimension",
+    "The pizza arrived through a portal, two centuries late. It had pineapple, moon dust, and a receipt longer than the plot. The narrator asked for a refund. Unfortunately, the complaints office was already closed.",
+    "The delivery driver has achieved faster than light travel, just not punctuality."
+  ],
+  "dishes": [
+    "Ending: The Narrator Washes Up",
+    "The narrator finished the dishes. There were exactly two plates, but he described the task as an epic battle against the forces of grease. The director gave him a sponge and told him to calm down.",
+    "No dishes were harmed. One narrator's dignity was slightly damaged."
+  ],
+  "guilty": [
+    "Ending: Guilty of Dramatic Pauses",
+    "The court found the narrator guilty. His punishment was to deliver the next line without pausing for dramatic effect. He failed. The judge sighed, which the narrator interpreted as applause.",
+    "Sentence: one anniversary party, with no unnecessary speeches. Allegedly."
+  ],
+  "innocent": [
+    "Ending: Definitely Innocent",
+    "The jury voted to acquit the narrator because the evidence consisted mostly of a fish and a wind machine. He celebrated with a speech that lasted longer than the trial. The judge immediately reopened the case.",
+    "The narrator is innocent of everything except talking too much."
+  ],
+  "apology": [
+    "Ending: The Great Fish Apology",
+    "The narrator apologized to the fish for every rude comment he had made. The fish accepted by blowing a bubble. The narrator interpreted this as a touching speech about forgiveness. It was probably just breathing.",
+    "A friendship was restored. An anniversary was celebrated. The fish remains unimpressed."
   ]
 };
 export const anniversaryNote = 'There was never a wrong ending. The whole ridiculous adventure was made for someone worth celebrating. Happy anniversary! Now please let the narrator have a snack.';

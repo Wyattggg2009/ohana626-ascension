@@ -195,7 +195,7 @@ test('premiere status distinguishes the schedule, standby, and Storybook access'
   assert.equal(premiereAccess({on_air:true}).title,'Transmission sealed');
 });
 
-test('the interactive video has 27 routes and 12 filmed endings', async () => {
+test('the interactive video has 63 routes and 24 endings', async () => {
   const { adventureScenes, endingCount, storyFilmUrl } = await import('../everlasting/film-story.js');
   const visited = new Set();
   const endings = new Set();
@@ -211,14 +211,14 @@ test('the interactive video has 27 routes and 12 filmed endings', async () => {
       paths++;
       return;
     }
-    assert.equal(scene.choices.length,3);
+    assert([3,4].includes(scene.choices.length));
     for (const choice of scene.choices) visit(choice.next,[...trail,id]);
   }
   visit('bridge',[]);
   assert.equal(visited.size,Object.keys(adventureScenes).length);
   assert.equal(endings.size,endingCount);
-  assert.equal(endingCount,12);
-  assert.equal(paths,27);
+  assert.equal(endingCount,24);
+  assert.equal(paths,63);
   const clips=new Set(Object.values(adventureScenes).map(scene=>scene.film));
   assert.deepEqual([...clips].sort(),Object.keys(eventFilms).sort());
   for (const id of clips) {
@@ -264,14 +264,26 @@ test('comedy covers every node without changing the branching graph or media fal
   }
 });
 
-test('narrator reacts uniquely to all 24 choices, resets and the forbidden button', async()=>{
+test('narrator reacts uniquely to all choices, resets and the forbidden button', async()=>{
   const {adventureScenes}=await import('../everlasting/film-story.js');
   const {choiceReaction,reactions,buttonReaction,restartReaction}=await import('../everlasting/narrator.js');
   for(const scene of Object.values(adventureScenes).filter(s=>s.choices)){
-    assert.equal(reactions[scene.id].length,3);
-    assert.equal(new Set(scene.choices.map((_,i)=>choiceReaction(scene.id,i))).size,3);
+    assert.equal(reactions[scene.id].length,scene.choices.length);
+    assert.equal(new Set(scene.choices.map((_,i)=>choiceReaction(scene.id,i))).size,scene.choices.length);
   }
   assert.notEqual(buttonReaction(1),buttonReaction(2));
-  assert.equal(buttonReaction(100),buttonReaction(4));
+  assert.equal(buttonReaction(100),buttonReaction(6));
   assert.notEqual(restartReaction(1),restartReaction(2));
+});
+
+test('all original trails stay valid and the longer second act resolves before or at finale', async()=>{
+  const {adventureScenes,validTrail,nextFilmChoice}=await import('../everlasting/film-story.js');
+  const old=['bridge','portal','relay','rescue'];
+  assert.deepEqual(validTrail(old),old);
+  const sequel=['bridge','portal','relay','kitchen'];
+  assert.deepEqual(validTrail(sequel),sequel);
+  assert.equal(nextFilmChoice(sequel,29,38),undefined);
+  assert.equal(nextFilmChoice(sequel,30,38),adventureScenes.kitchen);
+  assert.equal(nextFilmChoice(sequel,37,38,true),adventureScenes.kitchen);
+  assert.deepEqual(validTrail(['bridge','secret','office','refund']),['bridge','secret','office','refund']);
 });

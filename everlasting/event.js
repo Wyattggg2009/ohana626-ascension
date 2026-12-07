@@ -1,7 +1,7 @@
-import { cutFor, cutMarkup, pathMarkup } from './event-cut.js?v=narrator-1';
-import { comedy, anniversaryNote } from './comedy.js?v=narrator-1';
-import { choiceReaction,restartReaction } from './narrator.js?v=narrator-1';
-import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js?v=narrator-1';
+import { cutFor, cutMarkup, pathMarkup } from './event-cut.js?v=narrator-2';
+import { comedy, anniversaryNote } from './comedy.js?v=narrator-2';
+import { choiceReaction,restartReaction } from './narrator.js?v=narrator-2';
+import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js?v=narrator-2';
 import { premiereAccess } from './entry.js';
 import { eventFilms, sceneFilm, showFilm } from './event-films.js';
 import { expeditionArt, expeditionImage } from './expedition-media.js';

@@ -1,6 +1,6 @@
 import { filmUrl } from './event-films.js';
-import { comedy } from './comedy.js?v=narrator-1';
-import { narratorMovies } from './narrator-ready.js?v=narrator-1';
+import { comedy } from './comedy.js?v=narrator-2';
+import { narratorMovies } from './narrator-ready.js?v=narrator-2';
 
 const choice = (label, next) => ({ label,next });
 const endings = {
@@ -95,6 +95,163 @@ export const adventureScenes = {
     [id,{ id,film,title,story,ending:title }]))
 };
 
+// Expanded second act, while keeping every previous route and ID.
+const bonusScenes = {
+  "office": {
+    "film": "bridge",
+    "choices": [
+      {
+        "next": "bureaucracy"
+      },
+      {
+        "next": "refund"
+      },
+      {
+        "next": "director"
+      }
+    ]
+  },
+  "audition": {
+    "film": "courtyard",
+    "choices": [
+      {
+        "next": "fishstar"
+      },
+      {
+        "next": "alarm"
+      },
+      {
+        "next": "review"
+      }
+    ]
+  },
+  "kitchen": {
+    "film": "grotto",
+    "choices": [
+      {
+        "next": "cake"
+      },
+      {
+        "next": "pizza"
+      },
+      {
+        "next": "dishes"
+      }
+    ]
+  },
+  "court": {
+    "film": "observatory",
+    "choices": [
+      {
+        "next": "guilty"
+      },
+      {
+        "next": "innocent"
+      },
+      {
+        "next": "apology"
+      }
+    ]
+  },
+  "secret": {
+    "film": "portal",
+    "choices": [
+      {
+        "next": "office"
+      },
+      {
+        "next": "audition"
+      },
+      {
+        "next": "kitchen"
+      }
+    ]
+  },
+  "bureaucracy": {
+    "film": "bridge",
+    "ending": "Ending: The Paperwork Apocalypse",
+    "bonus": true
+  },
+  "refund": {
+    "film": "bridge",
+    "ending": "Ending: Refund Denied",
+    "bonus": true
+  },
+  "director": {
+    "film": "portal",
+    "ending": "Ending: Bella Takes Over",
+    "bonus": true
+  },
+  "fishstar": {
+    "film": "grotto",
+    "ending": "Ending: Fish Takes the Mic",
+    "bonus": true
+  },
+  "alarm": {
+    "film": "observatory",
+    "ending": "Ending: Beep Beep Beep",
+    "bonus": true
+  },
+  "review": {
+    "film": "courtyard",
+    "ending": "Ending: Narrator Performance Review",
+    "bonus": true
+  },
+  "cake": {
+    "film": "courtyard",
+    "ending": "Ending: Cake of Questionable Origin",
+    "bonus": true
+  },
+  "pizza": {
+    "film": "grotto",
+    "ending": "Ending: The Pizza Dimension",
+    "bonus": true
+  },
+  "dishes": {
+    "film": "bridge",
+    "ending": "Ending: The Narrator Washes Up",
+    "bonus": true
+  },
+  "guilty": {
+    "film": "observatory",
+    "ending": "Ending: Guilty of Dramatic Pauses",
+    "bonus": true
+  },
+  "innocent": {
+    "film": "observatory",
+    "ending": "Ending: Definitely Innocent",
+    "bonus": true
+  },
+  "apology": {
+    "film": "grotto",
+    "ending": "Ending: The Great Fish Apology",
+    "bonus": true
+  }
+};
+Object.assign(adventureScenes,bonusScenes);
+const extraChoices = {
+  "bridge": [
+    "Enter the suspicious extra chapter",
+    "secret"
+  ],
+  "lookout": [
+    "Ignore the stars and take the narrator to court",
+    "court"
+  ],
+  "observatory": [
+    "Send the narrator to the complaints office",
+    "office"
+  ],
+  "sanctuary": [
+    "Hold auditions for a new narrator",
+    "audition"
+  ],
+  "relay": [
+    "Quit maintenance and open a cooking show",
+    "kitchen"
+  ]
+};
+for (const [id,[label,next]] of Object.entries(extraChoices)) adventureScenes[id].choices.push({label,next});
 // Preserve route IDs and checkpoints; change only the story presentation.
 for (const [id,node] of Object.entries(adventureScenes)) {
   const [title,story,quip,labels] = comedy[id];
@@ -103,7 +260,7 @@ for (const [id,node] of Object.entries(adventureScenes)) {
   if (labels) node.choices=node.choices.map((option,index)=>({...option,label:labels[index]}));
 }
 
-export const endingCount = Object.keys(endings).length;
+export const endingCount = Object.values(adventureScenes).filter(scene=>scene.ending).length;
 
 export function validTrail(value) {
   const trail=['bridge'];
@@ -118,12 +275,12 @@ export function validTrail(value) {
 export function nextFilmChoice(trail,position,total,finished=false) {
   const node=adventureScenes[trail.at(-1)];
   if (!node?.choices) return undefined;
-  const threshold=[0,Math.floor((total-1)/3),Math.floor((total-1)*2/3)][trail.length-1];
+  const threshold=[0,Math.floor((total-1)/3),Math.floor((total-1)*2/3),Math.floor((total-1)*5/6)][Math.min(trail.length-1,3)];
   return finished || position>=threshold ? node : undefined;
 }
 
 export function storyFilmUrl(node) {
-  if (node.ending) return new URL('./world-assets/films/endings/'+node.id+'.mp4',import.meta.url).href;
+  if (node.ending && !node.bonus) return new URL('./world-assets/films/endings/'+node.id+'.mp4',import.meta.url).href;
   return filmUrl(node.film,'720p');
 }
 
