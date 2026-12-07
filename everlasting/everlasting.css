@@ -565,3 +565,33 @@ body:has(.ev) #app { min-height:100vh; }
 .ev-narrator-panel{border:1px solid rgba(231,185,108,.42);background:rgba(22,27,42,.88);padding:1rem;border-radius:12px;margin:0 0 1rem;color:#f9e9cf}.ev-narrator-panel p{margin:.25rem 0 .7rem}.ev-narrator-panel .ev-actions{flex-wrap:wrap}
 
 .ev-ending-gallery{margin-top:1rem;text-align:left}.ev-ending-gallery ul{max-height:16rem;overflow:auto;padding-left:1.25rem;line-height:1.6}.ev-ending-gallery summary{cursor:pointer;font-weight:600}
+
+/* Illustrated interactive finale — no video players. */
+.ev-storybook{background:radial-gradient(ellipse at 15% 5%,#31234e 0,transparent 44%),radial-gradient(ellipse at 90% 45%,#123b45 0,transparent 45%),#0b101d;color:#f7f3ff;min-height:100svh}
+.ev-storybook .ev-adventure-head h1{font-size:clamp(32px,5vw,64px);line-height:1.03;letter-spacing:-.045em;max-width:19ch}
+.ev-storybook .ev-adventure-layout{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
+.ev-storybook .ev-adventure-story{border:1px solid #a9a1e63a;border-radius:22px;background:linear-gradient(145deg,#24243b,#151b2a);padding:clamp(18px,3vw,34px)}
+.ev-storybook .ev-adventure-story h2{font-size:clamp(27px,3.7vw,42px);line-height:1.12}
+.ev-storybook [data-adventure-story]{font-size:clamp(17px,1.8vw,22px);line-height:1.65;color:#e4ddf1}
+.ev-storybook .ev-adventure-choice .ev-button{min-height:58px;text-align:left;justify-content:flex-start;border-radius:12px;padding:14px 18px;background:#242f47;border:1px solid #7589b36b;color:#f7f4ff;transition:transform .18s,background .18s}
+.ev-storybook .ev-adventure-choice .ev-button:hover{background:#37476b;transform:translateX(3px)}
+.ev-story-art{position:relative;isolation:isolate;overflow:hidden;min-height:240px;aspect-ratio:16/10;margin:0;border-radius:22px;border:1px solid #b6a7ed45;background:#15182e;box-shadow:0 22px 52px #02040b70}
+.ev-story-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:ev-story-drift 24s ease-in-out infinite alternate;z-index:-2}
+.ev-story-art:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#080c1cec,transparent 70%),radial-gradient(ellipse at top right,#ab83e12b,transparent 75%)}
+.ev-story-art[data-mood=amber]:after{background:linear-gradient(0deg,#140d13eb,transparent 70%),radial-gradient(ellipse at top right,#e5a54b35,transparent 70%)}
+.ev-story-art[data-mood=cyan]:after{background:linear-gradient(0deg,#071a20ed,transparent 70%),radial-gradient(ellipse at top right,#44c9d52d,transparent 70%)}
+.ev-story-art figcaption{position:absolute;left:clamp(15px,3vw,30px);right:20px;bottom:clamp(18px,3vw,32px);display:grid;gap:8px;color:white}
+.ev-story-art figcaption span{letter-spacing:.16em;font:700 11px var(--ev-mono);color:#d6c7fa}
+.ev-story-art figcaption strong{font-size:clamp(24px,3.2vw,45px);line-height:1.1;text-shadow:0 2px 20px #000}
+.ev-story-sparkles{position:absolute;inset:0;pointer-events:none}
+.ev-story-sparkles i{position:absolute;left:18%;top:26%;width:5px;height:5px;border-radius:50%;background:#ffe7ae;box-shadow:0 0 16px 5px #efc27866;animation:ev-story-float 5s ease-in-out infinite alternate}
+.ev-story-sparkles i:nth-child(2){left:68%;top:18%;animation-delay:-1.8s}.ev-story-sparkles i:nth-child(3){left:83%;top:50%;animation-delay:-3s}.ev-story-sparkles i:nth-child(4){left:42%;top:40%;animation-delay:-1s}.ev-story-sparkles i:nth-child(5){left:12%;top:66%;animation-delay:-4s}
+.ev-story-audio{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px;margin:14px 0;border:1px solid #b3a0f13b;background:#151d30;border-radius:16px;color:#ece7ff}
+.ev-story-audio>div{flex:1;min-width:140px}.ev-story-audio strong{font-size:11px;letter-spacing:.1em}.ev-story-audio p{margin:4px 0 0;font-size:13px;color:#c8c5d8}.ev-voice-indicator{font-size:24px;color:#eac782}
+.ev-story-interlude{position:relative;margin:18px auto;max-width:760px;padding:16px;border:1px solid #a99be849;border-radius:22px;background:#12192bec;color:#f8f3ff;z-index:1}
+.ev-story-interlude .ev-story-art{aspect-ratio:21/9;min-height:170px}.ev-story-interlude>p{line-height:1.6}
+@keyframes ev-story-drift{from{transform:scale(1.01)}to{transform:scale(1.07) translateX(-1%)}}
+@keyframes ev-story-float{from{transform:translateY(0);opacity:.3}to{transform:translateY(-16px);opacity:.95}}
+@media(max-width:760px){.ev-storybook .ev-adventure-layout{grid-template-columns:minmax(0,1fr)}.ev-storybook .ev-adventure-story{order:0}.ev-story-art{min-height:180px}.ev-storybook .ev-adventure-head h1{font-size:clamp(30px,8vw,46px)}}
+@media(prefers-reduced-motion:reduce){.ev-story-art img,.ev-story-sparkles i{animation:none}.ev-storybook .ev-adventure-choice .ev-button{transition:none}}
+[data-reduced=true] .ev-story-art img,[data-reduced=true] .ev-story-sparkles i{animation:none}

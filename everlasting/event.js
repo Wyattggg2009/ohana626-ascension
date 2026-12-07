@@ -1,9 +1,9 @@
-import { cutFor, cutMarkup, pathMarkup } from './event-cut.js?v=narrator-3';
+import { cutFor, cutMarkup, pathMarkup } from './event-cut.js?v=storybook-1';
 import { comedy, anniversaryNote } from './comedy.js?v=narrator-3';
 import { choiceReaction,restartReaction } from './narrator.js?v=narrator-3';
 import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js?v=narrator-3';
 import { premiereAccess } from './entry.js';
-import { eventFilms, sceneFilm, showFilm } from './event-films.js';
+import { StoryVoice,narrationFiles } from './story-voice.js?v=storybook-1';
 import { expeditionArt, expeditionImage } from './expedition-media.js';
 import { Atmosphere, Soundstage } from './atmosphere.js?v=expedition';
 import { calendar, downloadCertificate, sceneObjects, visualLayer } from './presentation.js';
@@ -38,6 +38,7 @@ class EventRun {
     this.host = host;
     this.settings = preferences();
     this.sound = new Soundstage(this.settings);
+    this.storyVoice=new StoryVoice();
     this.paused = false;
     this.beat = 0;
     this.selected = [];
@@ -55,7 +56,7 @@ class EventRun {
     window.addEventListener('keydown', event => this.key(event), { signal });
     window.addEventListener('online', () => this.reload(), { signal });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.cut?.pause();
+      if (document.hidden) this.storyVoice.stop();
       this.world?.pause(Boolean(this.cinema || this.filmDialog) || document.hidden || this.isPaused);
       this.cinema?.pause(Boolean(this.filmDialog) || document.hidden || this.isPaused || !this.entered);
       this.sound.pause(Boolean(this.filmDialog) || document.hidden || this.isPaused);
@@ -81,8 +82,8 @@ class EventRun {
   get station() {
     return this.mode === 'preview' ? '#/everlasting/command' : this.isReplay ? '#/everlasting/archive' : '#/everlasting';
   }
-  get eventVideo() { return !this.practiceScenes; }
-  get filmStory() { return this.eventVideo && !this.isReplay; }
+  get eventVideo() { return false; }
+  get filmStory() { return !this.practiceScenes && !this.isReplay; }
   get pathChoice() {
     if (!this.filmStory || !this.scene) return undefined;
     return nextFilmChoice(this.trail,this.state.position,this.state.total,this.scene.kind==='end');
@@ -159,7 +160,7 @@ class EventRun {
         clearInterval(this.poll);
         noticePage(this.host, 'Everlasting rehearsal setup pending',
           'The new site build is available. Its private rehearsal needs the Everlasting Supabase migration and scene package.',
-          '<a class="ev-button ev-primary" href="#/legacy-finale-rehearsal">Open the original rehearsal ↗</a><a class="ev-button ev-secondary" href="#/admin">Director deck</a>');
+          '<a class="ev-button ev-primary" href="#/everlasting/adventure">Open the interactive story ↗</a><a class="ev-button ev-secondary" href="#/admin">Director deck</a>');
         return;
       }
       if (this.scene) this.link(true, this.pending ? 'Checkpoint queued. Reconnecting…' : 'Connection interrupted. Reconnecting…');
@@ -190,7 +191,7 @@ class EventRun {
     }
     if (this.closed) return;
     const { title,copy }=premiereAccess(this.premiereSignal);
-    const options = '<a class="ev-button ev-primary" href="#/everlasting/adventure">Play the interactive video ↗</a>'
+    const options = '<a class="ev-button ev-primary" href="#/everlasting/adventure">Play the interactive story ↗</a>'
       + '<a class="ev-button ev-secondary" href="#/vault">Open Storybook ↗</a>' + links;
     if (this.host.querySelector('.ev-notice h1')?.textContent !== title) noticePage(this.host,title,copy,options);
     else this.host.querySelector('.ev-notice p').textContent=copy;
@@ -254,10 +255,11 @@ class EventRun {
     const film = isFilmScene(scene);
     const canExplore = worldModes.has(scene.world?.mode) && this.settings.cinema3d && !this.state.safe;
     const videoFirst = this.eventVideo && (!this.explore3d || !canExplore);
-    const branch = this.filmStory && this.trail.length>1 ? adventureScenes[this.trail.at(-1)] : null;
-    const cut = videoFirst ? cutFor(scene,branch,this.branchCutPosition===this.state.position) : null;
+    const branch = this.filmStory ? adventureScenes[this.trail.at(-1)] : null;
+    const cut = this.filmStory && (this.pathChoice || this.branchCutPosition===this.state.position || scene.kind==='end') ? cutFor(scene,branch,true) : null;
+    this.storyCut=cut;
     const narratorReply=this.narratorReply ? `<aside class="ev-narrator-panel" role="status"><p class="ev-small ev-purple">THE NARRATOR</p><p>${html(this.narratorReply)}</p></aside>` : '';
-    const quip = cut?.quip ?? comedy[cut?.film ?? 'bridge']?.[2];
+    const quip = cut?.quip;
     const hasWorld = !videoFirst && canExplore;
     const hasBridge = hasWorld && this.gesture && Boolean(scene.world.relays?.length);
     const hasLocation = hasBridge || hasWorld && Array.isArray(scene.world.points) && scene.world.points.length>0;
@@ -273,16 +275,11 @@ class EventRun {
         ${this.practiceScenes ? expeditionPostcards() : ''}
         ${narratorReply}${cut ? cutMarkup(cut,this.isPaused) : ''}
         ${this.pathChoice ? pathMarkup(this.pathChoice) : branch?.ending ? `<section class="ev-path-ending">
-          <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p><p>${html(anniversaryNote)}</p>${buttons('rechoose-path','Try a different ending')}${branch.id!=='anniversary'?buttons('anniversary-cut','Watch the real anniversary finale'):''}</section>` : ''}
-        <section class="ev-end-films" aria-labelledby="ev-end-films-title">
-          <h2 id="ev-end-films-title">Event cinematics</h2>
-          <a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the interactive video ↗</a>
-          <div class="ev-actions">${Object.entries(eventFilms).map(([id,name])=>
-            buttons('scene-film',html(name),false,`data-film="${id}"`)).join('')}</div>
-        </section>
+          <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p><p>${html(anniversaryNote)}</p>${buttons('rechoose-path','Try a different ending')}${branch.id!=='anniversary'?buttons('anniversary-cut','Experience the real anniversary finale'):''}</section>` : ''}
+        <section class="ev-end-films"><h2>Explore the story again</h2><a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the interactive story ↗</a></section>
         <a class="ev-button ev-primary" href="${destination}">${label} ↗</a>
       </main>`;
-      if (cut) this.mountCut(previousCut);
+
       if (focus) focusTitle(this.host);
       return;
     }
@@ -294,7 +291,7 @@ class EventRun {
     const cues = linesFor(scene);
     const note = cues[Math.min(this.beat, cues.length - 1)] ?? '';
     const previousOption = this.settingsOpen;
-    const filmId = sceneFilm(scene.world);
+
     this.host.innerHTML = `<main class="ev ev-run ${film ? 'ev-film' : ''} ${this.gesture ? 'ev-gesture' : ''}" data-framing="${html(scene.pace?.layout ?? '')}" data-theme="${theme}" data-reduced="${this.settings.reduced}" data-quality="${html(this.quality)}">
       <header class="ev-run-bar"><a class="ev-run-exit" href="${this.station}">← Exit</a>
       <span class="ev-small">OHANA–626 <span aria-hidden="true">/</span> ${this.practiceScenes ? 'DEVICE PRACTICE' : this.mode === 'preview' ? 'DIRECTOR REHEARSAL' : 'PROJECT EVERLASTING'}</span>
@@ -336,8 +333,7 @@ class EventRun {
             ${scene.counter_since ? '<p class="ev-clock" data-relationship-clock></p>' : ''}
             ${this.state.message ? '<p class="ev-director-note" role="status">Director · ' + html(this.state.message) + '</p>' : ''}
             ${this.field ? this.fieldKey() : ''}
-            ${this.eventVideo && canExplore ? buttons('toggle-explore',videoFirst?'Explore in 3D':'Return to video') : ''}
-            ${!videoFirst && filmId ? buttons('scene-film','Watch cinematic') : ''}
+
             ${branch && !branch.ending && !this.pathChoice ? `<p class="ev-branch-caption">${html(branch.story)}</p>` : ''}
             ${film || this.gesture ? transcript(scene) : ''}
           </div>
@@ -361,7 +357,7 @@ class EventRun {
       this.world = new Atmosphere(canvas,theme,this.quality,this.settings.reduced);
       this.world.pause(this.isPaused);
     }
-    if (cut) this.mountCut(previousCut);
+
     this.loadMedia();
     if (hasWorld) this.loadCinema(scene.world);
     else this.showExpeditionArt(this.host.querySelector('.ev-stage'));
@@ -372,57 +368,16 @@ class EventRun {
       focusTitle(this.host);
     }
   }
-  stopCut() {
-    const video=this.cut;
-    if (!video) return undefined;
-    const previous={ position:this.cutPosition,src:video.getAttribute('src'),time:video.currentTime,playing:!video.paused&&!video.ended,muted:video.muted };
-    this.cut=null;
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-    return previous;
-  }
-  mountCut(previous) {
-    const video=this.host.querySelector('[data-scene-video]');
-    this.cut=video;
-    this.cutPosition=this.state.position;
-    const sameCut=previous?.position===this.cutPosition && previous.src===video.getAttribute('src');
-    if (this.isPaused && sameCut && previous.playing) this.suspendedCut=previous;
-    const suspended=this.suspendedCut?.position===this.cutPosition &&
-      this.suspendedCut.src===video.getAttribute('src') ? this.suspendedCut : null;
-    if (!this.isPaused) this.suspendedCut=undefined;
-    const resume=suspended ?? (sameCut ? previous : null);
-    const retry=this.host.querySelector('[data-run="retry-cut"]');
-    const status=this.host.querySelector('[data-cut-status]');
-    const playable=()=>!this.closed&&this.cut===video;
-    video.muted=previous?.muted ?? this.videoMuted ?? false;
-    let fallback=false;
-    video.addEventListener('volumechange',()=>{ if (playable()) this.videoMuted=video.muted; });
-    video.addEventListener('play',()=>{
-      if (!playable() || this.isPaused) { video.pause(); return; }
-      this.videoStarted=true;
-      const start=!this.entered;
-      this.begin();
-      if (start && this.scene.kind!=='end' && !video.src.includes('/films/narrator/')) this.playVoice();
-      if(video.src.includes('/films/narrator/'))this.sound.stopVoice();
-      this.showCaption(this.beat);
+  stopCut(){this.storyVoice.stop();}
+  listenStory(reply=''){
+    if(this.isPaused||!this.storyCut)return;
+    this.sound.stopVoice();
+    clearTimeout(this.captionTimer);
+    const status=this.host.querySelector('[data-story-audio-status]');
+    this.storyVoice.play(narrationFiles(this.storyCut,reply),message=>{
+      if(status?.isConnected)status.textContent=message;
+      if(message!=='George is speaking…')this.scheduleCaption();
     });
-    video.addEventListener('playing',()=>{if(playable()) status.textContent='';});
-    video.addEventListener('waiting',()=>{if(playable()) status.textContent='Buffering movie… scene controls remain available.';});
-    video.addEventListener('ended',()=>{ if (playable()) this.scheduleCaption(); });
-    video.addEventListener('error',()=>{
-      if (!playable()) return;
-      if (!fallback && video.dataset.originalSrc && video.src!==video.dataset.originalSrc) {
-        fallback=true; video.src=video.dataset.originalSrc; video.play().catch(()=>{status.textContent='Tap Play movie to continue.';}); return;
-      }
-      status.textContent='This clip could not load. The captions and scene controls are available below.';
-      retry.hidden=false;
-      this.scheduleCaption();
-    });
-    if (resume?.time>0) video.addEventListener('loadedmetadata',()=>{
-      if (playable() && resume.time<video.duration) video.currentTime=resume.time;
-    },{once:true});
-    if (!this.isPaused && !document.hidden && (resume?.playing ?? this.videoStarted)) video.play().catch(()=>{if(playable())status.textContent='Tap Play movie to start with sound.';});
   }
   updateSceneSound() {
     const {scene}=this.state;
@@ -457,6 +412,7 @@ class EventRun {
     if (clock) counter.textContent = clock.elapsed;
   }
   playVoice() {
+    this.storyVoice.stop();
     this.sound.speak(this.scene, this.asset, () => this.say('The recording is unavailable. Its transcript is still here.'));
   }
   fieldKey() {
@@ -531,7 +487,7 @@ class EventRun {
     const label = this.scene.next_label ? html(this.scene.next_label) + ' ↗' : 'Continue ↗';
     const waiting = !this.entered && isFilmScene(this.scene);
     const control = waiting
-      ? buttons('begin', this.state.position ? 'Play scene ↗' : 'Begin the film ↗', true)
+      ? buttons('begin', this.state.position ? 'Play scene ↗' : 'Begin the story ↗', true)
       : last ? buttons('next',label,true) : buttons('beat','Next line ↗',true);
     return `<div class="ev-actions ev-film-controls" data-story-controls>${control}
       ${!waiting && !last && this.scene.kind==='story' ? buttons('finish-lines','Show last line') : ''}
@@ -540,7 +496,7 @@ class EventRun {
   }
   scheduleCaption() {
     clearTimeout(this.captionTimer);
-    if (this.filmDialog || !this.scene || !isFilmScene(this.scene) || !this.entered || this.isPaused || this.pending
+    if (this.storyVoice.audio || this.filmDialog || !this.scene || !isFilmScene(this.scene) || !this.entered || this.isPaused || this.pending
       || document.hidden || !this.settings.autoCaptions) return;
     if (this.beat < linesFor(this.scene).length-1) {
       this.captionTimer = setTimeout(() => this.showCaption(this.beat+1),captionDuration(this.scene,this.beat));
@@ -782,7 +738,8 @@ class EventRun {
       this.videoStarted=true;
       this.saveFilmPath();
       this.render();
-      const focus=this.host.querySelector('.ev-path-choice button,[data-scene-video]');
+      this.listenStory(this.narratorReply);
+      const focus=this.host.querySelector('.ev-path-choice button,[data-run="listen-story"]');
       focus?.focus();
       return;
     }
@@ -790,7 +747,7 @@ class EventRun {
       this.trail=['bridge','secret','studio','anniversary'];
       this.narratorReply='No more jokes for a moment. This part matters.';
       this.videoStarted=true;
-      this.saveFilmPath();this.render();this.host.querySelector('[data-scene-video]')?.focus();return;
+      this.saveFilmPath();this.render();this.listenStory(this.narratorReply);this.host.querySelector('[data-run="listen-story"]')?.focus();return;
     }
     if (action === 'rechoose-path' && this.filmStory && this.scene.kind==='end') {
       this.trail=['bridge'];
@@ -800,42 +757,8 @@ class EventRun {
       this.host.querySelector('.ev-path-choice button')?.focus();
       return;
     }
-    if (action === 'toggle-explore') {
-      this.explore3d=!this.explore3d;
-      this.render();
-      this.host.querySelector('[data-run="toggle-explore"]')?.focus();
-      return;
-    }
-    if (action === 'play-cut' && this.cut && !this.isPaused) {
-      this.cut.play().catch(()=>{ const status=this.host.querySelector('[data-cut-status]'); if(status)status.textContent='Use the video controls to play, or retry the clip.'; });
-      return;
-    }
-    if (action === 'retry-cut' && this.cut) {
-      target.hidden=true;
-      this.host.querySelector('[data-cut-status]').textContent='';
-      this.cut.load();
-      this.cut.play().catch(()=>{});
-      return;
-    }
-    if (action === 'scene-film') {
-      const id = this.scene.kind === 'end' ? target.dataset.film : sceneFilm(this.scene.world);
-      if (!Object.hasOwn(eventFilms,id) || this.filmDialog || typeof HTMLDialogElement === 'undefined') return;
-      this.cut?.pause();
-      this.world?.pause(true);
-      this.cinema?.pause(true);
-      this.sound.pause(true);
-      clearTimeout(this.captionTimer);
-      const dialog = showFilm(this.host,id,()=>{
-        if (this.closed || this.filmDialog !== dialog) return;
-        this.filmDialog = null;
-        this.world?.pause(Boolean(this.cinema) || document.hidden || this.isPaused);
-        this.cinema?.pause(document.hidden || this.isPaused || !this.entered);
-        this.sound.pause(document.hidden || this.isPaused);
-        this.scheduleCaption();
-      });
-      this.filmDialog = dialog;
-      return;
-    }
+    if(action==='listen-story'){this.listenStory(this.narratorReply);return;}
+    if(action==='stop-story'){this.storyVoice.stop();const s=this.host.querySelector('[data-story-audio-status]');if(s)s.textContent='Narration stopped.';this.scheduleCaption();return;}
     if (action === 'settings') {
       this.settingsOpen = !this.settingsOpen;
       target.setAttribute('aria-expanded', this.settingsOpen);
@@ -1066,7 +989,7 @@ class EventRun {
     if (this.busy || this.pending || this.isPaused) return;
     if (this.pathChoice) {
       this.host.querySelector('.ev-path-choice button')?.focus();
-      this.say('Choose your path to continue the film.');
+      this.say('Choose your path to continue the story.');
       return;
     }
     if (this.practiceScenes) {

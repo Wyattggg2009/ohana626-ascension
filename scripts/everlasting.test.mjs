@@ -323,3 +323,15 @@ test('director progress route is protected and chapter completion matches saved 
  const p={solved_days:[1],gate_steps:{d2:2,d3:99}};
  assert.equal(chapterProgress(p,1),3);assert.equal(chapterProgress(p,2),2);assert.equal(chapterProgress(p,3),3);assert.equal(chapterProgress(null,1),0);assert.equal(readableAnswer('ABCD',['A B C D']),'A B C D');
 });
+
+test('illustrated finale uses real narration MP3s and no embedded video',async()=>{
+ const {adventureScenes}=await import('../everlasting/film-story.js');
+ const {narrationFiles,storyArt,narrationControls}=await import('../everlasting/story-voice.js');
+ const {cutMarkup}=await import('../everlasting/event-cut.js');
+ for(const scene of Object.values(adventureScenes)){
+  assert.equal(narrationFiles(scene).length,2);
+  for(const file of narrationFiles(scene))assert((await stat(asset('narration/'+file))).size>1024);
+  assert.match(storyArt(scene),/<img/);assert.doesNotMatch(cutMarkup(scene),/<video/);
+ }
+ assert.match(narrationControls(),/listen-story/);
+});
