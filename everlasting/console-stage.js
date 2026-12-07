@@ -210,7 +210,7 @@ export function mountPhysicalStage(root,onAction){
  const closeSettings=ev=>{if(ev.key==='Escape'){const settings=root.querySelector('[data-stage-settings]');if(settings.open){settings.open=false;settings.querySelector('summary').focus();ev.stopPropagation();}}};root.addEventListener('keydown',closeSettings);root.addEventListener('click',action);const fullChange=()=>{const b=root.querySelector('[data-stage="fullscreen"]');if(!document.fullscreenElement){root.classList.remove('oc-expanded');b.setAttribute('aria-pressed','false');}};document.addEventListener('fullscreenchange',fullChange);raf=requestAnimationFrame(renderFrame);root.classList.add('oc-stage-lite');
  async function build(){
   let T,renderer;try{
-   T=await import('./vendor/three-0.187.js?v=locations');if(destroyed)return;
+   T=await import('./vendor/three-0.187.js?v=webgl');if(destroyed)return;
    renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.setClearColor(0x1d2837);surface.append(renderer.domElement);
    const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.1,60);camera.position.set(0,4.5,8);camera.lookAt(0,1.25,0);
    scene.add(new T.HemisphereLight(0xc9d9f0,0x303b42,1.75));const lamp=new T.DirectionalLight(0xdbe9ff,2.3);lamp.position.set(-4,7,5);scene.add(lamp);const rim=new T.DirectionalLight(0x80d6d1,1.2);rim.position.set(5,4,-3);scene.add(rim);

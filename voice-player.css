@@ -12,5 +12,7 @@
 .ohana-voice-volume{display:flex;gap:9px;align-items:center;margin-top:7px;color:#bdd7d0}
 .ohana-voice-volume input{flex:1;accent-color:#87e6b5;width:100%}
 .ohana-voice-extras button{flex:1;font-size:11px}
+body:has(.login-wrap) .ohana-voice-dock,
+.ohana-voice-extras[hidden]{display:none}
 body.ohana-in-movie .ohana-voice-dock{display:none}
 @media(max-width:560px){.ohana-voice-dock{right:8px;bottom:8px;width:min(235px,calc(100vw - 16px));padding:8px 9px;font-size:11px}.ohana-voice-dock button{padding:6px 7px;min-height:32px}.ohana-voice-title small{max-width:103px}}

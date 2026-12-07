@@ -21,7 +21,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:18px;pa
 .hero h1{font-size:clamp(2.5rem,6.6vw,5.3rem);font-weight:1000;line-height:.98;letter-spacing:-.065em;margin:14px 0 21px;max-width:720px}
 .hero h1 em{color:var(--cyan);font-style:normal}.hero p{max-width:600px;line-height:1.67;color:#c1d9e8;font-size:.97rem}
 .pill{display:inline-flex;gap:8px;align-items:center;border:1px solid #4bb39d88;color:#acf4d8;background:#19524855;border-radius:20px;padding:7px 12px;font-size:.65rem;font-weight:850;letter-spacing:.1em}
-.training-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.training-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(max-content,1fr);gap:12px;margin:18px 0}
 .metric{border:1px solid var(--line);border-radius:12px;padding:15px;background:#102536b0}.metric small{display:block;color:var(--muted);font-size:.65rem;letter-spacing:.08em}.metric b{display:block;font-size:1.35rem;margin-top:6px;color:#d6f5ff}
 .dashboard{display:grid;grid-template-columns:255px minmax(0,1fr);gap:18px;margin-top:6px}
 .menu,.stage{border:1px solid var(--line);border-radius:15px;background:#0b2033e0;box-shadow:0 15px 50px #0003}
@@ -66,6 +66,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:18px;pa
 @keyframes glow{50%{filter:brightness(1.4);transform:translateY(-2px)}}@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:720px){.shell{padding:10px 12px 82px}header{padding-bottom:15px}.brand{font-size:.72rem}.brand img{width:34px;height:34px}.navlink,.sound{padding:9px 10px;font-size:.67rem}.hero{padding:25px 22px 28px}.hero h1{font-size:clamp(2.5rem,11vw,4rem)}.hero p{font-size:.87rem}.training-row{gap:7px}.metric{padding:11px}.metric small{font-size:.55rem}.metric b{font-size:1.1rem}.dashboard{grid-template-columns:1fr;gap:12px}.menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px}.menu h2,.menu .progress,.menu .progress-caption{grid-column:1/-1}.mission{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 4px;gap:5px}.mission span:first-child{min-width:32px;height:32px;font-size:1.05rem}.mission strong{font-size:.66rem}.mission small{font-size:.54rem}.stage-header{padding:19px 16px 15px}.stage-body{padding:18px 16px 22px}.stamp{font-size:.56rem;padding:8px 6px}.options{grid-template-columns:1fr 1fr}.pick{padding:15px 6px;font-size:.75rem}.arena{height:245px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+@media(max-width:360px){.training-row{grid-template-columns:repeat(2,minmax(0,1fr))}.training-row .metric:last-child{grid-column:1/-1}}
 </style></head><body>
 <canvas id="stars" aria-hidden="true"></canvas><canvas id="bursts" aria-hidden="true"></canvas>
 <div class="shell">
