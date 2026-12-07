@@ -335,3 +335,41 @@ test('illustrated finale uses real narration MP3s and no embedded video',async()
  }
  assert.match(narrationControls(),/listen-story/);
 });
+
+
+test('626 console gate requires all 625 non-final IDs, not just a count', async () => {
+ const { freshPanel, finalReady, completionCount, endingMatch } = await import('../everlasting/secret-console.js');
+ const ordinary=Array.from({length:625},(_,i)=>({id:'test-'+i,condition:{type:'code',value:String(i).padStart(4,'0')}}));
+ const final={id:'final',final:true,condition:{type:'key'}};
+ const config={endings:[...ordinary,final],controls:[]};
+ const found=new Set(ordinary.slice(0,624).map(e=>e.id));
+ found.add('unrecognized');found.add('final');
+ assert.equal(completionCount(found,config),624);
+ assert.equal(finalReady(found,config),false);
+ assert.equal(endingMatch(final,freshPanel(),'key',found,config),false);
+ found.add(ordinary[624].id);
+ assert.equal(finalReady(found,config),true);
+ assert.equal(endingMatch(final,freshPanel(),'key',found,config),true);
+ assert.equal(endingMatch(final,freshPanel(),'digit',found,config),false);
+});
+test('workbench preserves the selector experiment rules', async () => {
+ const {freshPanel,endingMatch}=await import('../everlasting/secret-console.js');
+ const config={endings:[],controls:[{id:'module',kind:'selector',groups:[{options:['A','B']},{options:['X','Y']}]}]};
+ const rule={condition:{type:'panel',panel:'module',value:['B','Y']}};
+ const state=freshPanel();
+ assert.equal(endingMatch(rule,state,'commit:module',new Set(),config),false);
+ state.panels.module=['B','Y'];
+ assert.equal(endingMatch(rule,state,'commit:module',new Set(),config),true);
+ assert.equal(endingMatch(rule,state,'commit:wrong',new Set(),config),false);
+});
+test('workbench defines phone, Chromebook and reduced-motion layout rules', async () => {
+ const css=await readFile(new URL('../everlasting/secret-console.css',import.meta.url),'utf8');
+ const code=await readFile(new URL('../everlasting/secret-console.js',import.meta.url),'utf8');
+ assert.match(css,/max-width:599px/);
+ assert.match(css,/max-width:899px/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/env\(safe-area-inset-bottom/);
+ assert.match(code,/oc-mobile-tools/);
+ assert.match(code,/oc-tabs/);
+ assert.match(code,/preventScroll:true/);
+});
