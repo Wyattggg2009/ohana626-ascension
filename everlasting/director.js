@@ -1,4 +1,4 @@
-import { difficulties, easternTime, html, stationHeader } from './ui.js';
+import { difficulties, easternTime, html, stationHeader } from './ui.js?v=admin-signout-1';
 import { appendExpeditionScenes, sceneryPresets } from './practice.js';
 import { acceptedMedia, draftMedia, uploadPlan } from './private-media.js';
 import { adventureScenes, endingCount } from './film-story.js?v=finale-admin-1';
@@ -51,7 +51,7 @@ export function mountDirector(host, { request, upload, checkMedia }) {
       !['restart_scene','advance','narration'].includes(key));
     selected = sessions.some(row => row.owner === selected) ? selected : sessions[0]?.owner;
     host.innerHTML = `<main class="ev ev-command">
-      ${stationHeader('#/everlasting/command','Finale command',false)}
+      ${stationHeader('#/everlasting/command','Finale command',false,true)}
       <div class="ev-workspace"><div class="ev-small ev-purple">OHANA–626 / DIRECTOR CLEARANCE</div>
       <h1>Finale Director Command</h1>
       <p>December 14 · The latest interactive anniversary finale. Manage the premiere and rehearse without changing player progress.</p>
@@ -340,7 +340,7 @@ export function mountDirector(host, { request, upload, checkMedia }) {
     } catch (error) {
       if (!signal.aborted && !quiet) noticePage(host,'Director Command on standby',
         error.code === 'PGRST202' ? 'Apply the additive Project Everlasting migration to an isolated staging project, then return here.'
-          : error.message, '<a class="ev-button ev-primary" href="#/everlasting/progress">Bella’s progress &amp; answers</a> <a class="ev-button ev-secondary" href="#/everlasting/command">Return to Finale Command</a>');
+          : error.message, '<a class="ev-button ev-primary" href="#/everlasting/progress">Bella’s progress &amp; answers</a> <a class="ev-button ev-secondary" href="#/everlasting/command">Return to Finale Command</a> <button type="button" class="ev-button ev-secondary" data-act="logout">Sign out</button>');
     }
   }
   async function mutate(name,payload,success) {
