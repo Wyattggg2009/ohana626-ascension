@@ -11,7 +11,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.
 let browser;
 try{
  browser=await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- for(const [name,width,height,touch] of [['Chromebook-like',1366,768,false],['Phone-like',390,844,true]]){
+ for(const [name,width,height,touch] of [['Chromebook-like',1366,768,false],['Phone-like',390,844,true],['Small-phone',320,667,true],['Landscape-phone',844,390,true]]){
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'reduce'});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{let current;const voices=[{name:'Test British',lang:'en-GB',localService:true}];Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>voices,addEventListener(){},removeEventListener(){},cancel(){current=null},resume(){},pause(){},speak(u){current=u;setTimeout(()=>{if(current===u)u.onstart?.()},10)}}});window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};});
   await page.goto(base+'/test-ui');
@@ -26,7 +26,15 @@ try{
   await page.locator('[data-secret="choice"]').click();assert.match(await page.locator('.ohana-story-body h1').innerText(),/Next scene/);
   await page.locator('[data-secret="console"]').click();await page.locator('.oc-physical-stage').waitFor();
   await page.locator('[data-stage-save]').filter({hasText:'Discoveries synced'}).waitFor();
-  await page.locator('.oc-stage-actions [data-oc="toggle-inspect"]').click();await page.locator('.oc-console [data-oc="red"]').click();await page.locator('[data-stage-transcript]').filter({hasText:'Test outcome'}).waitFor();
+
+  const gear=page.locator('.oc-settings>summary');
+  await gear.click();await page.locator('.oc-settings-panel').waitFor();
+  assert(await page.locator('.oc-settings-panel [data-stage="quality"]').isVisible());
+  await page.locator('.oc-settings-panel [data-stage="settings-close"]').click();
+  assert.equal(await page.locator('.oc-settings-panel').isVisible(),false);
+  assert(await page.locator('.oc-control-deck').isVisible(),'Control deck must be visible on entry');
+  const adjacent=await page.evaluate(()=>{const m=document.querySelector('.oc-stage-window').getBoundingClientRect(),a=document.querySelector('.oc-stage-actions').getBoundingClientRect(),d=document.querySelector('.oc-control-deck').getBoundingClientRect();return Math.abs(a.top-m.bottom)<8&&(Math.abs(d.left-m.right)<24||d.top>=m.bottom);});assert(adjacent,'Monitor actions and control deck must be adjacent');
+  await page.locator('.oc-console [data-oc="red"]').click();await page.locator('[data-stage-transcript]').filter({hasText:'Test outcome'}).waitFor();
   await page.locator('.oc-stage-actions [data-oc="reset"]').click();
   await page.locator('.oc-stage-actions [data-oc="tab-archive"]').click();await page.locator('.oc-journal').waitFor();assert.match(await page.locator('.oc-journal').innerText(),/Test outcome/);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal page overflow');
