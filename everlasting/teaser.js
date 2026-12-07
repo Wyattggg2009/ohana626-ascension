@@ -1,4 +1,5 @@
 import { countdownMarkup, mountCountdown } from './countdown.js';
+import { mountDailyCountdown } from './daily-countdown.js?v=1';
 import { html, icon, preferences, savePreferences, stationHeader } from './ui.js';
 
 const stations = [
@@ -32,6 +33,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
         <p>“Every clue brought you closer.”</p><small>FEDERATION CHANNEL 626</small>
       </div></aside>
     </section>
+    <div class="ev-daily-wrap" data-daily-countdown></div>
     <section class="ev-readiness" id="ev-readiness" aria-labelledby="ev-ready-title">
       <div class="ev-readiness-head"><div><div class="ev-small ev-purple">PRE-FLIGHT</div><h2 id="ev-ready-title" tabindex="-1">Event readiness</h2></div>
         <div class="ev-network"><span class="ev-light"></span><span id="ev-network">Checking event signal</span></div></div>
@@ -47,6 +49,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
     </section>
     <footer class="ev-footer"><span>OHANA-626 <b> / </b> THE FINAL TRANSMISSION</span><span>DECEMBER 14, 2026</span></footer>
   </main>`;
+  const stopDaily=mountDailyCountdown(host);
   const status = host.querySelector('#ev-network');
   const entry = host.querySelector('#ev-entry');
   const stopCountdown = mountCountdown(host.querySelector('[data-premiere-countdown]'),getStatus,onAir=>{
@@ -117,7 +120,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
   window.addEventListener('keydown', completeInput);
   return () => {
     live = false;
-    stopCountdown();
+    stopCountdown();stopDaily();
     host.removeEventListener('click', action);
     host.removeEventListener('pointerdown', completeInput);
     window.removeEventListener('keydown', completeInput);
