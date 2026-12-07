@@ -1,4 +1,4 @@
-import { mountAnniversary } from './anniversary.js?v=release-2';
+import { mountAnniversary } from './anniversary.js?v=single-gift-2';
 import { mountTeaser } from './teaser.js?v=single-gift';
 import { mountAnniversaryCommand } from './anniversary-command.js?v=1';
 import { mountProgress } from './progress.js?v=admin-signout-1';
