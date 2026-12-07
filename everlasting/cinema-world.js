@@ -8,6 +8,7 @@ import {
 import { addBridgeScenery, addLightFlight, addValleyScenery, deepenValley, lightFlightDuration } from './cinema-scenery.js?v=locations';
 import { buildBridgeLocation } from './cinema-bridge.js?v=locations';
 import { buildCourtyard } from './cinema-courtyard.js?v=locations';
+import { buildExpedition, isExpeditionLocation } from './cinema-expedition.js';
 import { addLookout } from './cinema-lookout.js?v=locations';
 import { loadLocationTexture } from './cinema-location.js?v=locations';
 
@@ -411,6 +412,7 @@ export class CinemaWorld {
     this.skyTint=new Color();
     this.lookTint=new Color();
     this.repaired = new Set(selected);
+    this.selected = selected ?? [];
     this.lightStart = pose?.lightStart;
     if (reduced && Number.isFinite(this.lightStart)) this.lightStart=this.seconds-lightFlightDuration-3;
     this.lightArrived = this.seconds-(this.lightStart??Infinity)>=lightFlightDuration;
@@ -448,8 +450,12 @@ export class CinemaWorld {
       }
       this.bridgeCharge=this.repairable?this.repaired.size/this.bridge.relays.size:1;
       if (this.mode==='courtyard') {
-        this.courtyard=buildCourtyard(this.scene,spec,{quality,redraw,markers});
-        this.actors=figures(this.courtyard.group,spec.figures,{},()=>0);
+        if (isExpeditionLocation(spec.location)) {
+          this.expedition=buildExpedition(this.scene,spec,{quality,redraw,markers});
+        } else {
+          this.courtyard=buildCourtyard(this.scene,spec,{quality,redraw,markers});
+        }
+        this.actors=figures(this.location.group,spec.figures,{},()=>0);
       } else if (this.mode !== 'gate') {
         const height=this.detailed?deepenValley(groundHeight):groundHeight;
         const assets=spec.location==='valley'?{low:quality==='Low',redraw}:null;
@@ -477,7 +483,7 @@ export class CinemaWorld {
     }
   }
   get repairable() { return Boolean(this.bridge?.relays.size); }
-  get location() { return this.courtyard ?? this.lookout; }
+  get location() { return this.expedition ?? this.courtyard ?? this.lookout; }
   get explorable() { return this.repairable || Boolean(this.location?.points.size); }
   pose() {
     return {seconds:this.seconds,panAngle:this.panAngle,lightStart:this.lightStart,
@@ -519,6 +525,10 @@ export class CinemaWorld {
     this.walkTarget=limit(distance,0,this.repairable?22:13);
     if (this.reduced) this.walk=this.walkTarget;
     this.draw();
+  }
+  selectStations(selected) {
+    this.selected=selected;
+    if (this.expedition) this.draw();
   }
   repairRelay(id) {
     const relay=this.bridge?.relays.get(id);
@@ -588,6 +598,8 @@ export class CinemaWorld {
       this.courtyard.updateSky(this.camera,this.panAngle);
       this.courtyard.update(this.activeSpot,this.reduced);
     }
+    this.expedition?.updateSky(this.camera,this.panAngle);
+    this.expedition?.update(this.activeSpot,this.seconds,this.reduced,this.selected);
     this.lookout?.update(this.activeSpot,this.seconds,this.reduced);
     if (this.bridge) {
       const charge=this.repairable?this.repaired.size/this.bridge.relays.size:1;

@@ -19,13 +19,14 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
         <h1 id="ev-title">THE FINAL<br><em>TRANSMISSION.</em></h1>
         <p class="ev-lede">Twenty days. One investigation. One final truth.<br>Everything changes December 14.</p>
         <section class="ev-countdown" aria-label="Premiere countdown">
-          <div class="ev-count-heading"><span>TRANSMISSION OPENS IN</span><span class="ev-count-line"></span></div>
-          <div class="ev-digits">${['Days', 'Hours', 'Minutes', 'Seconds'].map((label, index) => `<div><strong data-remaining="${index}">––</strong><small>${label}</small></div>`).join('')}</div>
-          <p id="ev-launch-time" class="ev-launch-time"></p>
+          <div class="ev-count-heading"><span class="ev-light"></span><span data-count-state>Premiere countdown</span><span class="ev-count-line"></span></div>
+          <div class="ev-digits" role="timer">${['Days', 'Hours', 'Minutes', 'Seconds'].map((label,index) => `<div><strong data-remaining="${index}">––</strong><small>${label}</small></div>`).join('')}</div>
+          <div class="ev-count-sweep" aria-hidden="true"></div>
+          <p class="ev-launch-time"><time id="ev-launch-time"></time><span data-count-source></span></p>
         </section>
         <div class="ev-actions">
           <a class="ev-button ev-primary" id="ev-entry" href="${signedIn && !director ? '#/everlasting/play' : accountLink}">${signedIn && !director ? 'Check event access' : accountLabel} <span aria-hidden="true">↗</span></a>
-          <button type="button" class="ev-button ev-secondary" data-ev="readiness">Run system checks <span aria-hidden="true">↓</span></button>
+          <a class="ev-button ev-secondary" href="#/everlasting/practice/scenes">Explore the rehearsal <span aria-hidden="true">↗</span></a>
         </div>
       </div>
       <aside class="ev-transmission"><span class="ev-transmission-line"></span><div>
@@ -40,40 +41,75 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
         ${icon(station.symbol)}<div><h3>${station.title}</h3><p>${station.body}</p>
         <button type="button" class="ev-text-button" data-ev="${station.id}">${station.button} <span aria-hidden="true">↗</span></button>
         <p class="ev-check-result" id="ev-result-${station.id}" role="status"></p></div></article>`).join('')}</div>
+      <div class="ev-actions">
+        <a class="ev-button ev-secondary" href="#/everlasting/practice">Play the 3D device rehearsal ↗</a>
+        <a class="ev-button ev-secondary" href="#/everlasting/practice/expedition">Play the bonus expedition ↗</a>
+        <a class="ev-button ev-secondary" href="#/everlasting/practice/scenes">Choose a rehearsal scene ↗</a>
+      </div>
     </section>
     <footer class="ev-footer"><span>OHANA-626 <b> / </b> THE FINAL TRANSMISSION</span><span>DECEMBER 14, 2026</span></footer>
   </main>`;
   const status = host.querySelector('#ev-network');
   const countdown = [...host.querySelectorAll('[data-remaining]')];
   const launchTime = host.querySelector('#ev-launch-time');
+  const panel = host.querySelector('.ev-countdown');
+  const countState = panel.querySelector('[data-count-state]');
+  const countSource = panel.querySelector('[data-count-source]');
   let target = Date.parse(launchDefault);
   let offset = Date.now() - performance.now();
+  let onAir = false;
   let live = true;
   let checkingInput = false;
   let audio;
+  let syncing = false;
   const settings = preferences();
-  const tick = () => {
-    const seconds = Math.max(0, Math.ceil((target - performance.now() - offset) / 1000));
-    const units = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
-    countdown.forEach((cell, index) => { cell.textContent = String(units[index]).padStart(2, '0'); });
+  const setLaunch = () => {
+    launchTime.dateTime = new Date(target).toISOString();
+    launchTime.textContent = easternTime(target);
   };
-  function sync() {
-    return getStatus().then(state => {
+  const tick = () => {
+    const remaining = Math.max(0,target - performance.now() - offset);
+    const seconds = Math.ceil(remaining/1000);
+    const units = [Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
+    countdown.forEach((cell,index)=>{
+      const digits = String(units[index]).padStart(2,'0');
+      if (cell.textContent !== digits) cell.textContent = digits;
+    });
+    const phase = onAir ? 'live' : seconds ? 'counting' : 'standby';
+    if (panel.dataset.phase !== phase) {
+      panel.dataset.phase = phase;
+      countState.textContent = onAir ? 'Transmission live' : seconds ? 'Premiere countdown' : 'Awaiting premiere authorization';
+    }
+    panel.style.setProperty('--count-progress',remaining ? (1-remaining%60000/60000) : 1);
+  };
+  async function sync() {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const requestedAt = performance.now();
+      const state = await getStatus();
       if (!live) return;
-      offset = Date.parse(state.server_time) - performance.now();
-      target = Date.parse(state.premiere_at);
-      launchTime.textContent = easternTime(target);
-      status.textContent = state.on_air ? 'Authorization available' : 'Awaiting premiere authorization';
-      status.parentElement.classList.toggle('ev-online', state.on_air);
+      const server = Date.parse(state.server_time);
+      const scheduled = Date.parse(state.premiere_at);
+      if (!Number.isFinite(server) || !Number.isFinite(scheduled)) throw Error('Invalid premiere signal');
+      offset = server - (requestedAt + performance.now())/2;
+      target = scheduled;
+      onAir = state.on_air === true;
+      setLaunch();
+      countSource.textContent = 'Server time synced';
+      status.textContent = onAir ? 'Authorization available' : 'Awaiting premiere authorization';
+      status.parentElement.classList.toggle('ev-online',onAir);
       const entry = host.querySelector('#ev-entry');
-      if (signedIn && !director) entry.innerHTML = (state.on_air ? 'Enter final transmission' : 'Check event access') + ' <span aria-hidden="true">↗</span>';
+      if (signedIn && !director) entry.innerHTML = (onAir ? 'Enter final transmission' : 'Check event access') + ' <span aria-hidden="true">↗</span>';
       tick();
-    }).catch(() => {
+    } catch {
       if (live) {
-        launchTime.textContent = easternTime(target) + ' · Scheduled';
+        countSource.textContent = 'Premiere signal unavailable';
         status.textContent = 'Premiere signal unavailable';
       }
-    });
+    } finally {
+      syncing = false;
+    }
   }
   function report(name, text) {
     host.querySelector('#ev-result-' + name).textContent = text;
@@ -126,6 +162,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
       }
     }
   }
+  setLaunch();
   tick();
   sync();
   const clock = setInterval(tick, 250);

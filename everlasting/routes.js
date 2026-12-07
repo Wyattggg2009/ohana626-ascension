@@ -1,7 +1,10 @@
-import { mountTeaser } from './teaser.js?v=locations';
-import { mountRun, noticePage } from './event.js?v=locations';
-import { mountDirector } from './director.js?v=locations';
-import { mountMuseum } from './museum.js?v=locations';
+import { mountTeaser } from './teaser.js?v=premiere-launch';
+import { mountRun, noticePage } from './event.js?v=premiere-launch';
+import { mountDirector } from './director.js?v=premiere-launch';
+import { checkPrivateMedia } from './private-media.js';
+import { html, stationHeader } from './ui.js';
+import { practiceScenes, practiceStartAt } from './practice.js';
+import { mountMuseum } from './museum.js?v=premiere-launch';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const signIn = '<a class="ev-button ev-primary" href="#/login">Secure sign in ↗</a>';
@@ -27,20 +30,38 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
     });
     return url;
   };
-  if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
+  if (route === '/' || route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
+  const practice = route.match(/^\/everlasting\/practice(?:\/([^/]+))?$/);
+  if (practice) {
+    const id = practice[1];
+    const practiceStart = practiceStartAt(id);
+    if (practiceStart >= 0) return mountRun(host,{ mode:'practice',practiceScenes,practiceStart });
+    host.innerHTML = `<main class="ev ev-command">
+      ${stationHeader('#/everlasting','Premiere station',false)}
+      <section class="ev-workspace ev-rehearsal-picker">
+        <h1>Rehearsal scenes</h1>
+        ${id !== 'scenes' ? '<p>That scene link is unavailable. Choose a scene below.</p>' : '<p>Choose where to start testing. You can continue through the remaining scenes.</p>'}
+        <nav class="ev-desk-grid" aria-label="Rehearsal scenes">
+          ${practiceScenes.filter(scene=>scene.id).map(scene=>`<a class="ev-desk-card ev-rehearsal-card"
+            href="#/everlasting/practice/${scene.id}"><strong>${html(scene.title)}</strong><span>${html(scene.caption)}</span></a>`).join('')}
+        </nav>
+      </section>
+    </main>`;
+    host.querySelector('h1').tabIndex=-1;
+    host.querySelector('h1').focus();
+    return () => {};
+  }
   if (!role) {
     noticePage(host,'OHANA clearance required','Sign in with your existing agent name and password.',signIn + exit);
     return () => {};
   }
   if (route === '/everlasting/command' && role === 'admin') return mountDirector(host,{
-    request, upload:async (path,file) => {
-      if (!file || !file.size || file.size > 25000000) throw Error('Choose a media file under 25 MB.');
-      const extensions = {mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
-      const type = extensions[path.split('.').at(-1)];
-      if (!type || !/^[A-Za-z0-9/_-]+[.][a-z0-9]+$/.test(path)) throw Error('Choose a valid private asset path.');
-      const { error } = await bucket().upload(path,file,{ upsert:true, cacheControl:'0',contentType:type });
+    request,
+    upload:async ({path,file,type}, replace) => {
+      const { error } = await bucket().upload(path,file,{ upsert:replace,cacheControl:'0',contentType:type });
       if (error) throw error;
-    }
+    },
+    checkMedia:(paths, signal) => checkPrivateMedia(bucket(),paths,request,signal)
   });
   const preview = route === '/finale-rehearsal' ? [route] : route.match(/^\/everlasting\/rehearse(?:\/(\d{1,3}))?$/);
   if (preview && role === 'admin') return mountRun(host,{

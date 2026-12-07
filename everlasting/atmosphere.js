@@ -1,6 +1,6 @@
 import { FilmScore } from './score.js?v=locations';
 
-const roomTones = new Set(['bridge','courtyard','valley']);
+const roomTones = new Set(['bridge','courtyard','valley','grotto','observatory']);
 
 export class Soundstage {
   constructor(settings) {
@@ -65,6 +65,21 @@ export class Soundstage {
     osc.connect(gain).connect(context.destination);
     osc.start(at);
     osc.stop(at + 0.33);
+  }
+  chime(frequency) {
+    const context=this.context;
+    if (this.paused || !this.settings.effects || context?.state!=='running') return;
+    const tone=context.createOscillator();
+    const envelope=context.createGain();
+    const at=context.currentTime;
+    tone.type='sine';
+    tone.frequency.value=frequency;
+    envelope.gain.setValueAtTime(.001,at);
+    envelope.gain.linearRampToValueAtTime(.13*this.settings.effects,at+.025);
+    envelope.gain.exponentialRampToValueAtTime(.001,at+.72);
+    tone.connect(envelope).connect(context.destination);
+    tone.start(at);
+    tone.stop(at+.74);
   }
   stopVoice() {
     this.request++;

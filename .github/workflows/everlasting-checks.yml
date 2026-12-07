@@ -1,0 +1,34 @@
+name: Everlasting checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Validate code and event assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Check JavaScript syntax
+        run: |
+          while IFS= read -r -d '' file; do
+            node --check "$file" || exit 1
+          done < <(git ls-files -z -- '*.js' '*.mjs')
+      - name: Run Everlasting tests
+        run: node --test scripts/everlasting.test.mjs
+      - name: Check GitHub Pages asset budget
+        shell: bash
+        run: |
+          printf '## GitHub Pages storage\n\n' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/check-pages-size.mjs | tee -a "$GITHUB_STEP_SUMMARY"
