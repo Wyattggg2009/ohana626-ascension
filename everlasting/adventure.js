@@ -1,6 +1,7 @@
 import { anniversaryNote } from './comedy.js?v=narrator-3';
 import { choiceReaction,restartReaction,buttonReaction,idleLine,skipLine,backLine } from './narrator.js?v=narrator-3';
 import { html, stationHeader } from './ui.js';
+import { voiceFiles } from './voice-ready.js?v=george-1';
 import { propNames,propLines,quizQuestions,answerQuiz } from './bonus-games.js';
 
 import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js?v=narrator-3';
@@ -15,8 +16,9 @@ export function mountAdventure(host) {
   let muted=false;
   let sceneAbort;
   let idleTimer, restartCount=0, forbiddenCount=0, reaction='The narrator has prepared a perfectly normal story. Allegedly.';
-  let voiceEnabled=false;
-  let speech;
+  let voiceEnabled=true;
+  let speech, spokenAudio;
+  let voiceRequest=0;
   const inspected=new Set();
   let quizIndex=0,quizScore=0;
   const quizMarkup=()=>quizIndex>=quizQuestions.length?'<p>Final quiz score: '+quizScore+' / '+quizQuestions.length+'</p><button type="button" class="ev-button ev-secondary" data-adventure="quizreset">Play again</button>':`<p><b>Question ${quizIndex+1}:</b> ${html(quizQuestions[quizIndex].q)}</p><div class="ev-actions">${quizQuestions[quizIndex].a.map((v,i)=>`<button type="button" class="ev-button ev-secondary" data-adventure="quizanswer" data-answer="${i}">${html(v)}</button>`).join('')}</div>`;
@@ -24,14 +26,22 @@ export function mountAdventure(host) {
     reaction=line;
     const box=host.querySelector('[data-narrator]');
     if(box)box.textContent=line;
-    if(allowVoice && voiceEnabled && !muted && (!clip || clip.paused) && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window){
-      window.speechSynthesis.cancel();
-      speech=new SpeechSynthesisUtterance(line); speech.lang='en-GB'; speech.rate=.92;
-      const voice=window.speechSynthesis.getVoices().find(v=>v.lang==='en-GB'); if(voice)speech.voice=voice;
-      window.speechSynthesis.speak(speech);
+    if(allowVoice && voiceEnabled && !muted && (!clip || clip.paused)){
+      silence();
+      const request=voiceRequest;
+      const fallback=()=>{
+        if(request!==voiceRequest || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window))return;
+        speech=new SpeechSynthesisUtterance(line);speech.lang='en-GB';speech.rate=.92;
+        const voice=window.speechSynthesis.getVoices().find(v=>v.lang==='en-GB');if(voice)speech.voice=voice;
+        window.speechSynthesis.speak(speech);
+      };
+      if(Object.hasOwn(voiceFiles,line)){
+        spokenAudio=new Audio(new URL('./world-assets/narration/'+voiceFiles[line],import.meta.url).href);
+        spokenAudio.play().catch(fallback);
+      }else fallback();
     }
   };
-  const silence=()=>{if(speech && 'speechSynthesis' in window)window.speechSynthesis.cancel();speech=null;};
+  const silence=()=>{voiceRequest++;if(spokenAudio){spokenAudio.pause();spokenAudio=null;}if(speech && 'speechSynthesis' in window)window.speechSynthesis.cancel();speech=null;};
   let clip;
 
   function releaseVideo() {
