@@ -75,3 +75,11 @@ export function mountCountdown(panel,getStatus,onSignal) {
     clearInterval(timer);
   };
 }
+
+ // The new anniversary vault has a fixed release time, independent of retired live-event controls.
+ export async function anniversarySignal(getStatus){
+   const state=await getStatus();
+   const now=Date.parse(state?.server_time);
+   if(!Number.isFinite(now))throw Error('Server time unavailable');
+   return {server_time:new Date(now).toISOString(),premiere_at:launchDefault,on_air:now>=Date.parse(launchDefault)};
+ }
