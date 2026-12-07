@@ -42,3 +42,14 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 The website change can be rolled back by redeploying the previous verified site revision through the repository's existing Pages process. First close live access in Director Command. Leave the additive tables and private assets in place to retain any checkpoints. Restoring a configuration snapshot disarms live access and retains the assigned release for each session.
 
 Apply any database changes to an isolated staging target and check the existing Supabase function signatures and Storage policies before seeking approval for production. Store the Director scene package and release assets separately from this public checkout.
+
+## Development checks
+
+Use Node.js 24 from the repository root. The checks run without a Supabase login.
+
+```sh
+node --test scripts/everlasting.test.mjs
+node scripts/check-pages-size.mjs
+```
+
+GitHub Actions runs both commands and checks JavaScript syntax on pushes and pull requests. The test suite checks the rehearsal imports, project artwork and audio, the Director's draft insertion, and the private media upload and lookup logic. Start a static file server and open `#/everlasting/practice` to verify playback and controls in a browser.

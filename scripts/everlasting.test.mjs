@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+import test from 'node:test';
+import { expeditionArt, expeditionImage } from '../everlasting/expedition-media.js';
+import { appendExpeditionScenes, practiceScenes } from '../everlasting/practice.js';
+import { checkPrivateMedia, draftMedia, uploadPlan } from '../everlasting/private-media.js';
+
+test('the browser route and lazy-loaded 3D renderer resolve their imports', async () => {
+  const [routes,renderer] = await Promise.all([
+    import('../everlasting/routes.js'),
+    import('../everlasting/cinema-world.js')
+  ]);
+  assert.equal(typeof routes.mountEverlasting, 'function');
+  assert.equal(typeof renderer.CinemaWorld, 'function');
+});
+
+test('expedition scenes preserve the draft and use its ending chapter', () => {
+  const original = [{ kind:'story', title:'Opening' }, { kind:'end', chapter:7, title:'Original ending' }];
+  const snapshot = structuredClone(original);
+  const updated = appendExpeditionScenes(original);
+  assert.deepEqual(original, snapshot);
+  assert.deepEqual(updated.map(scene=>scene.title), [
+    'Opening', 'Tideglass Grotto', 'Farline Observatory', 'Original ending'
+  ]);
+  assert.deepEqual(updated.slice(1,3).map(scene=>scene.chapter), [7,7]);
+  assert.throws(()=>appendExpeditionScenes(updated), /already has the bonus/);
+});
+
+test('expedition insertion rejects drafts that cannot be published', () => {
+  assert.throws(()=>appendExpeditionScenes([]), /valid ending/);
+  const end = { kind:'end', chapter:10 };
+  assert.equal(appendExpeditionScenes([...Array(97).fill({ kind:'story' }),end]).length, 100);
+  assert.throws(()=>appendExpeditionScenes([...Array(98).fill({ kind:'story' }),end]), /draft limit/);
+  assert.throws(()=>appendExpeditionScenes([{ caption:'🪼'.repeat(101000) },end]), /draft limit/);
+});
+
+test('the rehearsal stations match their puzzle answers and telescope objects', () => {
+  const relay = practiceScenes.find(scene=>scene.mechanic==='gesture');
+  assert.deepEqual(relay.options.map(option=>option.id), relay.world.relays.map(point=>point.id));
+  const grotto = practiceScenes.find(scene=>scene.world?.location==='grotto');
+  assert.equal(new Set(grotto.solution).size,grotto.size);
+  assert.deepEqual([...grotto.solution].sort(),grotto.options.map(option=>option.id).sort());
+  assert.deepEqual(grotto.world.points.map(point=>point.id),grotto.options.map(option=>option.id));
+  const observatory = practiceScenes.find(scene=>scene.world?.location==='observatory');
+  assert.deepEqual(observatory.world.points.map(point=>point.id),observatory.objects.map((_,index)=>String(index)));
+});
+
+const surfaces = {
+  bridge:['deck','nebula'],
+  courtyard:['dusk','masonry'],
+  valley:['basalt','meadow'],
+  grotto:['slate'],
+  observatory:['regolith']
+};
+const asset = path => new URL('../everlasting/world-assets/' + path,import.meta.url);
+
+async function checkWebpPair(large,small) {
+  const files = await Promise.all([large,small].map(url=>readFile(url)));
+  for (const file of files) {
+    assert.equal(file.toString('ascii',0,4),'RIFF');
+    assert.equal(file.toString('ascii',8,12),'WEBP');
+  }
+  assert(files[1].length<files[0].length,`${small} should be smaller than ${large}`);
+}
+
+test('the rehearsal ships full-size and smaller artwork and its audio tracks', async () => {
+  for (const [location,names] of Object.entries(surfaces)) {
+    for (const name of names) {
+      await checkWebpPair(asset(`${location}/${name}.webp`),asset(`${location}/${name}-low.webp`));
+    }
+    if (Object.hasOwn(expeditionArt,location)) {
+      await checkWebpPair(new URL(expeditionImage(location,false)),new URL(expeditionImage(location,true)));
+    }
+    const audio = await readFile(asset(`ambience/${location}.mp3`));
+    const hasMp3Header=audio.toString('ascii',0,3)==='ID3'||(audio[0]===0xff&&(audio[1]&0xe0)===0xe0);
+    assert(hasMp3Header,`Missing MP3 header for ${location} ambience`);
+  }
+  for (const cue of new Set(practiceScenes.map(scene=>scene.cue).filter(Boolean))) {
+    const track = await stat(new URL(`../everlasting/score/${cue}.mp3`,import.meta.url));
+    assert(track.size>0,`Missing rehearsal score for cue ${cue}`);
+  }
+});
+
+const file = (name,size=1)=>({name,size});
+
+test('private upload paths match batch and single-file behavior', () => {
+  const batch=uploadPlan([file('Opening Take.MP3'),file('Night sky.jpg')],'narration/v2/');
+  assert.deepEqual(batch.map(({path,type})=>[path,type]),[
+    ['narration/v2/Opening-Take.mp3','audio/mpeg'],['narration/v2/Night-sky.jpg','image/jpeg']
+  ]);
+  assert.equal(uploadPlan([file('new.wav',25_000_000)],'narration/intro.wav')[0].path,'narration/intro.wav');
+});
+
+test('private uploads detect collisions, empty and oversized files before upload', () => {
+  assert.throws(()=>uploadPlan([file('Night sky.MP3'),file('Night-sky.mp3')],'narration/'), /more than one/i);
+  assert.throws(()=>uploadPlan([file('large.mp3',25_000_001)],'narration/'), /25 MB/);
+  assert.throws(()=>uploadPlan([file('empty.mp3',0)],'narration/'), /at least|1 byte/);
+  assert.throws(()=>uploadPlan([file('index.html')],'narration/'), /supported audio or image/);
+});
+
+test('draft media reports one path with every scene that uses it', () => {
+  assert.deepEqual(draftMedia([
+    { art:'sky.webp', audio:'intro.mp3', photos:[{path:'sky.webp'}] },
+    { photos:[{path:'sky.webp'},null] }
+  ]),[{path:'sky.webp',positions:[1,2]},{path:'intro.mp3',positions:[1]}]);
+});
+
+test('media checks handle signing, embedded art, missing files and rate limits', async () => {
+  const paths=['audio.mp3','legacy.webp','missing.jpg','limited.webp'];
+  const bucket={ createSignedUrls:async list=>({data:list.map(path=>({
+    path,signedUrl:path==='audio.mp3'?'signed':null
+  }))}) };
+  const request=async (action,{path})=>{
+    assert.equal(action,'artwork');
+    return path==='legacy.webp'?{content:'embedded'}:{rate_limited:true};
+  };
+  const statuses=await checkPrivateMedia(bucket,paths,request,new AbortController().signal);
+  assert.deepEqual([...statuses.values()],['Available','Available','Unavailable','Could not verify']);
+});
+
+test('media checks stop requesting more batches after cancellation', async () => {
+  const controller=new AbortController();
+  const paths=Array.from({length:51},(_,i)=>`recording-${i}.mp3`);
+  let requests=0;
+  const bucket={ createSignedUrls:async list=>{
+    requests++;
+    assert.equal(list.length,25);
+    controller.abort();
+    return {data:list.map(path=>({path,signedUrl:'signed'}))};
+  } };
+  const statuses=await checkPrivateMedia(bucket,paths,()=>assert.fail('unexpected artwork request'),controller.signal);
+  assert.equal(requests,1);
+  assert.equal(statuses.size,0);
+});

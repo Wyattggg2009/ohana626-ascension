@@ -1,5 +1,5 @@
 import { difficulties, easternTime, html, stationHeader } from './ui.js';
-import { expeditionScenes, sceneryPresets } from './practice.js';
+import { appendExpeditionScenes, sceneryPresets } from './practice.js';
 import { acceptedMedia, draftMedia, uploadPlan } from './private-media.js';
 import { downloadReport, noticePage } from './event.js?v=expedition';
 
@@ -188,25 +188,16 @@ export function mountDirector(host, { request, upload, checkMedia }) {
   }
   function appendExpedition() {
     const scenes=parseDraft();
-    const ending=scenes.at(-1);
     const status=host.querySelector('.ev-command-result');
-    if (ending?.kind!=='end' || !/^([1-9]|10)$/.test(ending.chapter)) {
-      status.textContent='Load a draft with a valid ending before adding the expedition.';
-      return;
-    }
-    if (scenes.some(scene=>scene.section==='Bonus expedition')) {
-      status.textContent='This draft already has the bonus expedition.';
-      return;
-    }
-    const bonus=expeditionScenes(Number(ending.chapter)).map(scene=>({ ...scene, section:'Bonus expedition' }));
-    const next=[...scenes.slice(0,-1),...bonus,ending];
-    const text=JSON.stringify(next,null,2);
-    if (next.length>100 || new TextEncoder().encode(JSON.stringify(next)).length>400000) {
-      status.textContent='The expedition would exceed the draft limit of 100 scenes or 400 KB.';
+    let next;
+    try {
+      next=appendExpeditionScenes(scenes);
+    } catch (error) {
+      status.textContent=error.message;
       return;
     }
     const editor=host.querySelector('#ev-content');
-    editor.value=text;
+    editor.value=JSON.stringify(next,null,2);
     editor.dispatchEvent(new Event('input',{bubbles:true}));
     draftIndex=scenes.length-1;
     showDraftFields();

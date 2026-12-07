@@ -81,3 +81,19 @@ export function expeditionScenes(chapter) {
     }
   ];
 }
+
+export function appendExpeditionScenes(scenes) {
+  const ending=scenes.at(-1);
+  if (ending?.kind!=='end' || !/^([1-9]|10)$/.test(ending.chapter)) {
+    throw Error('Load a draft with a valid ending before adding the expedition.');
+  }
+  if (scenes.some(scene=>scene.section==='Bonus expedition')) {
+    throw Error('This draft already has the bonus expedition.');
+  }
+  const bonus=expeditionScenes(Number(ending.chapter)).map(scene=>({ ...scene, section:'Bonus expedition' }));
+  const next=[...scenes.slice(0,-1),...bonus,ending];
+  if (next.length>100 || new TextEncoder().encode(JSON.stringify(next)).length>400000) {
+    throw Error('The expedition would exceed the draft limit of 100 scenes or 400 KB.');
+  }
+  return next;
+}
