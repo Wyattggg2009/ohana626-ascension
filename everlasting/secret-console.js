@@ -1,5 +1,5 @@
 import {html} from './ui.js';
-import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=release-2';
+import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=compact-1';
 
 import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=release-2';
 
@@ -21,7 +21,7 @@ export function endingMatch(rule,state,action,found,config){
 export function mountConsole(host,{config,header,role,client,narrator:sharedNarrator,onExit,onFinish}){
  const key='ohana-secret-console-v1-'+role;
  const found=new Set();try{for(const id of JSON.parse(localStorage.getItem(key)||'[]'))if(config.endings.some(e=>e.id===id&&!e.final))found.add(id)}catch{}
- let state=freshPanel(),active=true,timer=null,muted=false,archiveFilter='all',archivePage=0,hintId='',hintShown=false,tab='front',inspectOpen=false;
+ let state=freshPanel(),active=true,timer=null,muted=false,archiveFilter='all',archivePage=0,hintId='',hintShown=false,tab='front',inspectOpen=true;
  const synced=new Set(),validIds=new Set(config.endings.filter(e=>!e.final).map(e=>e.id));let loadedCloud=false;
  let stage=null,stageRoot=null;
  let audio,viewer=null,syncQueue=Promise.resolve(),finalBusy=false,cloudStatus='Connecting to discovery archive…';
@@ -60,20 +60,21 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
  }
  function render(){
   if(!active)return;
-  const focused=document.activeElement;const stageHadFocus=stageRoot?.contains(focused);const focusAttrs=focused&&host.contains(focused)?['data-oc','data-value','data-oc-panel','data-oc-index','data-oc-filter','data-oc-hint'].filter(k=>focused.hasAttribute(k)).map(k=>[k,focused.getAttribute(k)]):[];
+  const priorDeck=host.querySelector('.oc-main-panel');const previousScroll=priorDeck?.dataset.panel===tab?priorDeck.scrollTop:0;const focused=document.activeElement;const stageHadFocus=stageRoot?.contains(focused);const focusAttrs=focused&&host.contains(focused)?['data-oc','data-value','data-oc-panel','data-oc-index','data-oc-filter','data-oc-hint'].filter(k=>focused.hasAttribute(k)).map(k=>[k,focused.getAttribute(k)]):[];
   const e=state.ending;
   const front=config.controls.filter(c=>!c.requires||c.requires==='tool');const service=config.controls.filter(c=>c.requires==='open'&&c.kind!=='selector');const labs=config.controls.filter(c=>c.kind==='selector');
-  const tabs=[['front','Main console'],['service','Service bay'],['labs','Experiments'],['archive','Archive'],['memories','Memory dossier']];
+  const tabs=[['front','Main'],['service','Service'],['labs','Experiments'],['archive','Archive'],['memories','Memories']];
   const tabNav='<nav class="oc-tabs" aria-label="Control room sections">'+tabs.map(([id,label])=>button(label,'tab-'+id,'aria-current="'+(tab===id?'page':'false')+'"',tab===id?'oc-tab-active':'')).join('')+'</nav>';
   const sectionTitle=tab==='front'?'Primary equipment':tab==='service'?'Maintenance equipment':'Advanced experiment modules';
   const selectedControls=tab==='front'?front:tab==='service'?service:labs;
   const locked=tab!=='front'&&!state.open;
-  const equipment='<section class="oc-equipment">'+(state.message&&!e?'<div class="oc-inline-status" role="status"><span class="oc-label">LATEST SIGNAL</span><p>'+html(state.message)+'</p></div>':'')+'<div class="oc-section-head"><div><p class="oc-label">FEDERATION HARDWARE</p><h2>'+html(sectionTitle)+'</h2></div><span class="oc-chip">'+(state.open?'SERVICE OPEN':'SEALED')+'</span></div>'+(locked?'<div class="oc-locked"><span aria-hidden="true">▣</span><h3>Service cover secured</h3><p>Inspect the objects on the main console to access the equipment.</p>'+button('Back to main console','tab-front')+'</div>':'<div class="oc-console" '+(e?'inert':'')+'>'+selectedControls.map(control).join('')+'</div>')+'</section>';
+  const equipment='<section class="oc-equipment">'+(state.message&&!e?'<div class="oc-inline-status" role="status"><span class="oc-label">LATEST SIGNAL</span><p>'+html(state.message)+'</p></div>':'')+'<div class="oc-section-head"><div><p class="oc-label">FEDERATION HARDWARE</p><h2>'+html(sectionTitle)+'</h2></div><span class="oc-chip">'+(state.open?'SERVICE OPEN':'SEALED')+'</span></div>'+(locked?'<div class="oc-locked"><span aria-hidden="true">▣</span><h3>Service cover secured</h3><p>Inspect the objects on the main console to access the equipment.</p>'+button('Back to main console','tab-front')+'</div>':'<div class="oc-console" data-panel="'+html(tab)+'" '+(e?'inert':'')+'>'+selectedControls.map(control).join('')+'</div>')+'</section>';
   const foundIndex=e?config.endings.findIndex(item=>item.id===e.id)+1:0;
-  const outcomeArt=e?'<div class="oc-outcome-art" data-theme="'+html(categoryOf(e).toLowerCase().replace(/[^a-z]+/g,'-'))+'" aria-hidden="true"><div class="oc-orbit"></div><div class="oc-orbit oc-orbit-two"></div><div class="oc-star">✦</div><span>'+String(foundIndex).padStart(3,'0')+'</span></div>':'<div class="oc-wave" aria-hidden="true">'+Array.from({length:24},(_,i)=>'<i style="--n:'+((i*7)%13+2)+';--delay:'+i+'"></i>').join('')+'</div>';
-  host.innerHTML='<main class="ev ev-command oc-page oc-game-mode '+(inspectOpen?'oc-inspect-open':'')+'">'+header()+'<section class="oc-room"><div class="oc-top"><div><p class="oc-label">OHANA-626 / EXPERIMENTAL STATION</p><h1>'+html(config.title)+'</h1><p class="oc-subtitle">Operator: '+(role==='admin'?'Director rehearsal':'Bunny')+'</p></div><div class="oc-count"><span>DISCOVERIES</span><strong>'+found.size+' <small>/ '+config.endings.length+'</small></strong><progress max="'+config.endings.length+'" value="'+found.size+'" aria-label="Total discoveries"></progress></div></div><div data-oc-stage-slot></div>'+tabNav+'<div class="oc-workbench"><aside class="oc-sidebar"><div class="oc-monitor '+(e?'oc-ending':'')+'" id="oc-monitor"><span class="oc-led"></span><p class="oc-label">'+(e?'OUTCOME '+String(foundIndex).padStart(3,'0'):'FEDERATION STATUS MONITOR')+'</p>'+outcomeArt+'<h2 tabindex="-1">'+html(e?e.title:state.open?'Maintenance mode':'System nominal')+'</h2><p role="status">'+html(e?e.text:state.message||config.intro)+'</p>'+(e?'<div class="oc-actions">'+button('Reset & discover again','reset','', 'oc-primary')+(e.final?button('Continue anniversary story','finish'):'')+'</div>':'')+'</div><div class="oc-side-info"><div><span>TOOL</span><b>'+ (state.tool?'ACQUIRED':'NOT FOUND')+'</b></div><div><span>SERVICE BAY</span><b>'+(state.open?'OPEN':'SEALED')+'</b></div><div><span>FINAL LOCK</span><b>'+completionCount(found,config)+'/625</b></div></div><div class="oc-actions oc-desktop-tools">'+button('Reset panel','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read monitor','read-monitor')+button('Return to story','exit')+'</div><p class="oc-sync">'+html(cloudStatus)+' Reset keeps your discoveries.</p></aside><div class="oc-main-panel">'+(tab==='archive'?archive():tab==='memories'?memoryDossier():equipment)+'</div></div><nav class="oc-mobile-tools" aria-label="Quick controls">'+button('Monitor','jump-monitor')+button('Reset','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read','read-monitor')+button('Exit','exit')+'</nav></section></main>';
+  host.innerHTML='<main class="ev ev-command oc-page oc-game-mode oc-compact '+(inspectOpen?'oc-inspect-open':'')+'">'+header()+'<section class="oc-room"><div class="oc-top"><div><p class="oc-label">OHANA-626 / CONTROL ROOM</p><h1>'+html(config.title)+'</h1></div><div class="oc-count"><span>DISCOVERIES</span><strong>'+found.size+' <small>/ '+config.endings.length+'</small></strong><progress max="'+config.endings.length+'" value="'+found.size+'" aria-label="Total discoveries"></progress></div></div><div class="oc-unified"><div data-oc-stage-slot></div><section class="oc-control-deck" aria-label="Puzzle controls"><div class="oc-deck-head"><strong>CONTROL DECK</strong><span>'+ (state.open?'SERVICE OPEN':'SERVICE SEALED')+'</span></div>'+tabNav+'<div class="oc-main-panel" data-panel="'+html(tab)+'">'+(tab==='archive'?archive():tab==='memories'?memoryDossier():equipment)+'</div></section></div></section></main>';
   const slot=host.querySelector('[data-oc-stage-slot]');
-  if(!stageRoot){stageRoot=document.createElement('section');stageRoot.className='oc-physical-stage';stageRoot.setAttribute('aria-label','Interactive 3D control room');slot.append(stageRoot);stage=mountPhysicalStage(stageRoot,(a,v)=>{act(a,v);if(a.startsWith('tab-')&&!state.ending)host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});});stageRoot.insertAdjacentHTML('beforeend',narratorMarkup('data-oc').replace('data-oc="listen"','data-oc="read-monitor"')+'<div class="oc-personal-voice"><button type="button" class="oc-button" data-oc="director-welcome">♡ Message from Wyatt</button><button type="button" class="oc-button oc-primary" data-oc="director-final" hidden>♡ Listen to the final message</button></div>');}else{slot.append(stageRoot);}
+  if(!stageRoot){stageRoot=document.createElement('section');stageRoot.className='oc-physical-stage';stageRoot.setAttribute('aria-label','Interactive 3D control room');slot.append(stageRoot);stage=mountPhysicalStage(stageRoot,act);stageRoot.querySelector('[data-oc-voice-settings]').innerHTML=narratorMarkup('data-oc').replace('data-oc="listen"','data-oc="read-monitor"');}else{slot.append(stageRoot);}
+  const deck=host.querySelector('.oc-main-panel');if(deck)deck.scrollTop=previousScroll;
+
   stage?.update({cloudStatus,ending:e,category:e?categoryOf(e):'',number:foundIndex,message:state.message||config.intro,tool:state.tool,open:state.open,redCount:state.counts.red||0,tab,code:state.code,dial:state.dial,sequence:state.sequence,inspectOpen,muted,found:found.size,total:config.endings.length,labs:config.controls.filter(c=>c.kind==='selector'),panels:state.panels,decoration:config.decoration,completed:completionCount(found,config)});
   updateNarratorUI(host,narrator.snapshot);const voiceFinal=stageRoot?.querySelector('[data-oc="director-final"]');if(voiceFinal)voiceFinal.hidden=!e?.final;
   if(stageHadFocus&&focused?.isConnected)focused.focus({preventScroll:true});
@@ -82,14 +83,14 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
  }
  function resolve(action){const e=config.endings.find(e=>endingMatch(e,state,action,found,config));if(!e)return false;if(e.final){unlockFinal(e);return true;}state.ending=e;found.add(e.id);saveLocal();clearTimeout(timer);render();showMonitor();narrate(e.text);syncDiscoveries().then(()=>{if(active)render()}).catch(()=>{if(active)render()});return true;}
  function arm(){clearTimeout(timer);if(state.ending||tab==='archive'||tab==='memories')return;const wait=config.endings.find(e=>e.condition.type==='idle')?.condition.value;if(!wait)return;timer=setTimeout(()=>{if(active&&!state.ending){state.idle=wait;resolve('idle')}},wait*1000);}
- function showMonitor(){const monitor=host.querySelector('#oc-monitor');monitor?.querySelector('h2')?.focus({preventScroll:true});(stageRoot||monitor)?.scrollIntoView({block:'start',behavior:'instant'});}
- function reset(){stopSpeech();state=freshPanel();tab='front';inspectOpen=false;render();arm();}
+ function showMonitor(){const monitor=stageRoot?.querySelector('[data-stage-transcript]');if(monitor&&!monitor.hidden)monitor.focus({preventScroll:true});}
+ function reset(){stopSpeech();state=freshPanel();tab='front';inspectOpen=true;render();arm();}
  function click(ev){const b=ev.target.closest('[data-oc]');if(b)act(b.dataset.oc,b.dataset.value);}
  function act(a,v){
   if(finalBusy&&a!=='exit')return;
   if(a==='stage-activity'){if(!state.ending)arm();return;}
-  if(a==='toggle-inspect'){inspectOpen=!inspectOpen;render();arm();if(inspectOpen)host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});return;}
-  if(a.startsWith('tab-')){tab=a.slice(4);inspectOpen=true;render();arm();host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});return;}
+  if(a==='toggle-inspect'){inspectOpen=!inspectOpen;render();arm();return;}
+  if(a.startsWith('tab-')){tab=a.slice(4);inspectOpen=true;render();arm();return;}
   if(a==='jump-monitor'){showMonitor();return;}
   if(a==='read-monitor'){narrator.configure({enabled:true});narrate(state.ending?.text||state.message||config.intro,true);return;}
   if(a==='voice'){narrator.configure({enabled:!narrator.settings.enabled});return;}
