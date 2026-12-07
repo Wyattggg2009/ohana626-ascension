@@ -195,7 +195,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=storybook-1').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=admin-signout-1').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -268,7 +268,7 @@ async function submit(form){if(form.id==='login-form'){selected=form.elements.ag
  }
  if(form.id==='vault-form'){if(!prepared())throw Error('Supabase migration required.');const res=await rpc('ohana_vault',{p_key:form.elements.key.value});if(!res.ok){alertMsg(res.message||'Incorrect memory phrase.',true);render();return}vaultContent=res.content;snapshot.profile.vault_unlocked=true;alertMsg('VAULT UNSEALED — THE FINAL EVENT IS READY. ♡');render();return}
 }
-async function click(btn){const action=btn.dataset.act;if(action==='logout'){window.OHANA_VOICE?.stop();await shutdownLiveShare();await client?.auth.signOut();snapshot=null;worldCache={};miniSession=null;go('/dashboard');login();return}
+async function click(btn){const action=btn.dataset.act;if(action==='logout'){window.OHANA_VOICE?.stop();await shutdownLiveShare().catch(()=>{});const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;eventUnmount?.();eventUnmount=null;eventRoute='';snapshot=null;worldCache={};miniSession=null;hintText={};go('/login');login();return}
  if(action==='movie-begin'){
   const path=url();
   const preview=path==='/legacy-finale-rehearsal';
