@@ -209,6 +209,7 @@ class EventRun {
     if (this.state?.position !== state.position) {
       this.explore3d=false;
       this.branchCutPosition=undefined;
+      this.suspendedCut=undefined;
     }
     const newEffect = state.revision !== this.state?.revision ? state.effect : undefined;
     this.state = state;
@@ -380,6 +381,11 @@ class EventRun {
     this.cut=video;
     this.cutPosition=this.state.position;
     const sameCut=previous?.position===this.cutPosition && previous.src===video.getAttribute('src');
+    if (this.isPaused && sameCut && previous.playing) this.suspendedCut=previous;
+    const suspended=this.suspendedCut?.position===this.cutPosition &&
+      this.suspendedCut.src===video.getAttribute('src') ? this.suspendedCut : null;
+    if (!this.isPaused) this.suspendedCut=undefined;
+    const resume=suspended ?? (sameCut ? previous : null);
     const retry=this.host.querySelector('[data-run="retry-cut"]');
     const status=this.host.querySelector('[data-cut-status]');
     const playable=()=>!this.closed&&this.cut===video;
@@ -400,10 +406,10 @@ class EventRun {
       retry.hidden=false;
       this.scheduleCaption();
     });
-    if (sameCut && previous.time>0) video.addEventListener('loadedmetadata',()=>{
-      if (playable() && previous.time<video.duration) video.currentTime=previous.time;
+    if (resume?.time>0) video.addEventListener('loadedmetadata',()=>{
+      if (playable() && resume.time<video.duration) video.currentTime=resume.time;
     },{once:true});
-    if (!this.isPaused && !document.hidden && (sameCut ? previous.playing : this.videoStarted)) video.play().catch(()=>{});
+    if (!this.isPaused && !document.hidden && (resume?.playing ?? this.videoStarted)) video.play().catch(()=>{});
   }
   updateSceneSound() {
     const {scene}=this.state;
