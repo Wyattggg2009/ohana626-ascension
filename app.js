@@ -1,4 +1,4 @@
-import { countdownMarkup, mountCountdown } from './everlasting/countdown.js';
+import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=single-gift';
 import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=2';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=secret-1';
 import { adminFinaleRoute } from './everlasting/admin-finale.js';
@@ -52,7 +52,7 @@ function shell(content,here=''){const admin=role()==='admin',links=admin?[['/adm
  root.querySelector('.shell')?.classList.toggle('ohana-player-shell',!admin);
  if(!admin&&here==='/dashboard')root.querySelector('.shell')?.classList.add('ohana-home');
  const countdown=root.querySelector('[data-premiere-countdown]');
- if(countdown)stopPremiereCard=mountCountdown(countdown,()=>rpc('everlasting_signal'));
+ if(countdown)stopPremiereCard=mountCountdown(countdown,()=>anniversarySignal(()=>rpc('everlasting_signal')));
  stopDailyCountdown?.();stopDailyCountdown=!admin&&root.querySelector('[data-daily-countdown]')?mountDailyCountdown(root):null;
  refreshLiveShare(admin?'admin':'player');
 }
@@ -78,7 +78,6 @@ function home(){
  +'<div class="section-title"><span>RECENT AND UPCOMING CHAPTERS</span></div><div class="cards">'+MISSIONS.slice(Math.max(0,m.id-2),Math.min(20,m.id+3)).map(mini).join('')+'</div>'
  +'<div class="section-title"><span>OPTIONAL / WATCH TOGETHER</span></div>'+renderLiveShare('player');
  shell(body,'/dashboard');
- showPremiereArchiveLink();
 }
 function allCases(){shell('<div class="page-title"><div class="kicker">YOUR ADVENTURE / NOV 25 – DEC 14</div><h1>Twenty <span class="accent">magical chapters.</span></h1><p>New chapters arrive daily. Complete the previous main mystery, or revisit anything you have already restored.</p></div>'+ZONES.map(z=>'<div class="section-title"><span>'+z.icon+' '+e(z.name)+'</span><small>'+e(z.dates)+'</small></div><div class="cards">'+MISSIONS.slice(z.start-1,z.end).map(mini).join('')+'</div>').join(''),'/cases')}
 function worldsPage(){shell('<div class="page-title"><div class="kicker">THE ENCHANTED MULTIVERSE / FIVE WORLDS</div><h1>Your magical <span class="accent">world map.</span></h1><p>Follow the portals, meet new friends, collect twenty Story Sparks and five World Keys, and unlock the movie made for Bella.</p></div>'+portalMap({canPlay:allow,completed:solved})+'<div class="section-title"><span>EVERY CHAPTER</span></div><div class="cards">'+MISSIONS.map(mini).join('')+'</div>','/worlds')}
@@ -136,14 +135,8 @@ function board(){
 }
 
 function premiereCard(){
- return '<section class="sheet"><div class="kicker">PROJECT EVERLASTING</div><h2>The Final Transmission</h2>'+countdownMarkup()
-  +'<div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN THE PREMIERE STATION ↗</a><span id="premiere-archive-link"></span></div></section>';
-}
-function showPremiereArchiveLink(){
- const archiveSlot=document.getElementById('premiere-archive-link');
- rpc('everlasting_call',{p_action:'availability'}).then(access=>{
-  if(access?.completed&&archiveSlot?.isConnected)archiveSlot.innerHTML='<a class="secondary" href="#/everlasting/archive">MEMORY ARCHIVE ↗</a>';
- }).catch(()=>{});
+ return '<section class="sheet"><div class="kicker">DECEMBER 14 / ONE FINAL SURPRISE</div><h2>Your anniversary surprise</h2>'+countdownMarkup()
+  +'<div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN DECEMBER 14 SURPRISE ↗</a></div></section>';
 }
 function vault(){
  const n=count(),unlocked=!!profile().vault_unlocked;
@@ -154,7 +147,6 @@ function vault(){
   +(unlocked?'<div class="success">FINAL VAULT UNSEALED ♡</div>':n>=20?'<p>Read all twenty stamps in day order. Remove spaces.</p><form id="vault-form" style="display:grid;gap:10px;max-width:420px;margin-top:16px"><input class="field" name="key" required maxlength="30" placeholder="Twenty-letter memory phrase"><button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>UNSEAL THE FINAL VAULT ↗</button></form>':'<p>Recover all twenty cases to activate the final cipher.</p>')+'</div>'
   +(vaultContent?'<section class="sheet"><div class="kicker">MESSAGE RECOVERED / FROM WYATT</div><h2>'+e(vaultContent.heading||'For Bella')+'</h2><p style="white-space:pre-wrap">'+e(vaultContent.letter||'')+'</p></section>':'')
   +premiereCard(),'/vault');
- showPremiereArchiveLink();
 }
 function admin(){
  const p=profile(),n=count(),events=snapshot?.events||[];
@@ -193,13 +185,13 @@ function movie(preview){
  mountLiveFinale(root,{adminPreview:preview,secretContent:preview?{letter:worldCache[20]?.final_letter||''}:vaultContent,onExit:()=>{movieStarted=false;go(preview?'/admin':'/everlasting/archive')}});
 }
 function renderEverlasting(path){
- const independent=path==='/everlasting/adventure'||path==='/everlasting/practice'||path.startsWith('/everlasting/practice/');
+ const independent=false;
  const key=path+'|'+(independent?'public':snapshot?.role||'public');
  if(eventRoute===key)return;
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=release-2').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=single-gift').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -211,7 +203,7 @@ function render(){
  if(destination!==path){go(destination);return}
  const resume=eventSignInTarget(path);
  if(snapshot&&resume&&eventRole(resume)===role()){go(resume);return}
- if(path==='/final-transmission'){go('/everlasting/play');return}
+ if(path==='/final-transmission'){go(role()==='admin'?'/everlasting/command':'/everlasting');return}
  if(isEverlasting(path)){
   if(eventRole(path)==='admin'&&!snapshot){eventUnmount?.();eventUnmount=null;eventRoute='';login();return}
   renderEverlasting(path);return;
@@ -330,7 +322,7 @@ window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlastin
 async function boot(){
  const publicEvent=()=>{
   const path=url();
-  return path==='/'||path==='/everlasting'||path==='/everlasting/adventure'||path==='/everlasting/practice'||path.startsWith('/everlasting/practice/');
+  return path==='/'||path==='/everlasting';
  };
  if(publicEvent())render();
  if(!cfg.url||!cfg.publishableKey||!cfg.adminEmail||!cfg.playerEmail){
