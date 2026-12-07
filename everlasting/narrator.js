@@ -128,7 +128,11 @@ export const forbiddenLines=[
  'Congratulations. You have discovered a button that does absolutely nothing with tremendous confidence.',
  'Fine. You win. The button is now the director.',
  'There is no secret chapter behind this button. None whatsoever. Stop looking at it.',
- 'Fine! You have unlocked the completely unnecessary extra chapter. I hope you are happy.'
+ 'Fine! You have unlocked the completely unnecessary extra chapter. I hope you are happy.',
+ 'I thought we had established a boundary.',
+ 'The button has requested a holiday.',
+ 'Please allow the button to enjoy its retirement.',
+ 'Oh no. You have found headquarters.'
 ];
 export function buttonReaction(count){return forbiddenLines[Math.min(Math.max(0,count-1),forbiddenLines.length-1)];}
 export const idleLine='Still deciding? Wonderful. I shall simply stand here, narrating the passage of time.';

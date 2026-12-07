@@ -1,6 +1,7 @@
 import { anniversaryNote } from './comedy.js?v=narrator-3';
 import { choiceReaction,restartReaction,buttonReaction,idleLine,skipLine,backLine } from './narrator.js?v=narrator-3';
 import { html, stationHeader } from './ui.js';
+import { propNames,propLines,quizQuestions,answerQuiz } from './bonus-games.js';
 
 import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js?v=narrator-3';
 
@@ -16,6 +17,9 @@ export function mountAdventure(host) {
   let idleTimer, restartCount=0, forbiddenCount=0, reaction='The narrator has prepared a perfectly normal story. Allegedly.';
   let voiceEnabled=false;
   let speech;
+  const inspected=new Set();
+  let quizIndex=0,quizScore=0;
+  const quizMarkup=()=>quizIndex>=quizQuestions.length?'<p>Final quiz score: '+quizScore+' / '+quizQuestions.length+'</p><button type="button" class="ev-button ev-secondary" data-adventure="quizreset">Play again</button>':`<p><b>Question ${quizIndex+1}:</b> ${html(quizQuestions[quizIndex].q)}</p><div class="ev-actions">${quizQuestions[quizIndex].a.map((v,i)=>`<button type="button" class="ev-button ev-secondary" data-adventure="quizanswer" data-answer="${i}">${html(v)}</button>`).join('')}</div>`;
   const say=(line,allowVoice=true)=>{
     reaction=line;
     const box=host.querySelector('[data-narrator]');
@@ -48,7 +52,7 @@ export function mountAdventure(host) {
       ${stationHeader('#/everlasting','Premiere station',false)}
       <section class="ev-workspace">
         <header class="ev-adventure-head">
-          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">The Narrator Has Lost the Plot</h1><p class="ev-small">${scene.act===3?'ACT III · THE CREDITS STRIKE BACK':scene.id==='secret'||scene.bonus||['office','audition','kitchen','court'].includes(scene.id)?'ACT II · THE UNAUTHORIZED SEQUEL':'ACT I · THE PLAN THAT FAILED'} · Scene ${trail.length}</p></div>
+          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">The Narrator Has Officially Lost the Plot</h1><p class="ev-small">${scene.act===4?'ACT IV · THE DEPARTMENT OF UNNECESSARY SEQUELS':scene.act===3?'ACT III · THE CREDITS STRIKE BACK':scene.id==='secret'||scene.bonus||['office','audition','kitchen','court'].includes(scene.id)?'ACT II · THE UNAUTHORIZED SEQUEL':'ACT I · THE PLAN THAT FAILED'} · Scene ${trail.length}</p></div>
           <div class="ev-actions">
             ${trail.length>1?'<button type="button" class="ev-button ev-secondary" data-adventure="back">Back one choice</button>':''}
             <button type="button" class="ev-button ev-secondary" data-adventure="restart">Restart adventure</button>
@@ -84,10 +88,10 @@ export function mountAdventure(host) {
         found.add(scene.id);
         try{localStorage.setItem(discoveryKey,JSON.stringify([...found]));}catch{}
         host.querySelector('[data-adventure-total]').textContent=found.size+' / '+endingCount;
-        choice.innerHTML=`<p class="ev-adventure-ending">${html(scene.ending)}</p><p>${html(anniversaryNote)}</p><button type="button" class="ev-button ev-primary" data-adventure="restart">Watch another ridiculous ending</button><button type="button" class="ev-button ev-secondary" data-adventure="bonus">Continue to the unauthorized sequel</button>${scene.id!=='anniversary'?'<button type="button" class="ev-button ev-secondary" data-adventure="studio">Wait… there is a post-credits scene?</button><button type="button" class="ev-button ev-secondary" data-adventure="anniversary">Watch the real anniversary finale</button>':''}<details class="ev-ending-gallery"><summary>Ending collection (${found.size} / ${endingCount})</summary><ul>${Object.values(adventureScenes).filter(s=>s.ending).map(s=>`<li>${found.has(s.id)?html(s.title):'??? — undiscovered'}</li>`).join('')}</ul></details>`;
+        choice.innerHTML=`<p class="ev-adventure-ending">${html(scene.ending)}</p><p>${html(anniversaryNote)}</p><button type="button" class="ev-button ev-primary" data-adventure="restart">Watch another ridiculous ending</button><button type="button" class="ev-button ev-secondary" data-adventure="bonus">Continue to the unauthorized sequel</button>${scene.id!=='farewell'?'<button type="button" class="ev-button ev-secondary" data-adventure="headquarters">Visit headquarters (another sequel?!)</button>':''}${scene.id!=='anniversary'&&scene.id!=='farewell'?'<button type="button" class="ev-button ev-secondary" data-adventure="studio">Wait… there is a post-credits scene?</button><button type="button" class="ev-button ev-secondary" data-adventure="anniversary">Watch the real anniversary finale</button>':''}<details class="ev-ending-gallery"><summary>Ending collection (${found.size} / ${endingCount})</summary><ul>${Object.values(adventureScenes).filter(s=>s.ending).map(s=>`<li>${found.has(s.id)?html(s.title):'??? — undiscovered'}</li>`).join('')}</ul></details>`;
       } else {
         choice.innerHTML=`<h3>Disobey the narrator?</h3>${scene.choices.map(option=>
-          `<button type="button" class="ev-button ev-primary" data-adventure="choose" data-next="${option.next}">${html(option.label)}</button>`).join('')}`;
+          `<button type="button" class="ev-button ev-primary" data-adventure="choose" data-next="${option.next}">${html(option.label)}</button>`).join('')}${scene.id==='props'?`<section class="ev-narrator-panel"><h3>Inspect the exhibits</h3><p>Find all three, purely for bragging rights.</p><div class="ev-actions">${propNames.map((name,i)=>`<button type="button" class="ev-button ev-secondary" data-adventure="prop" data-prop="${i}" aria-pressed="${inspected.has(i)}">${name}${inspected.has(i)?' ✓':''}</button>`).join('')}</div><p data-prop-total role="status">${inspected.size} / 3 inspected</p></section>`:scene.id==='quizshow'?`<section class="ev-narrator-panel"><h3>The narrator's actual quiz</h3><div data-quiz>${quizMarkup()}</div></section>`:''}`;
       }
       clearTimeout(idleTimer);
       if(!scene.ending) idleTimer=setTimeout(()=>say(idleLine),16000);
@@ -150,6 +154,7 @@ export function mountAdventure(host) {
     }
     if(button.dataset.adventure==='forbidden') {
       say(buttonReaction(++forbiddenCount));
+      if(forbiddenCount===10){trail.splice(1,trail.length-1,'secret','studio','headquarters');render({focus:true,play:!voiceEnabled});if(voiceEnabled)say(reaction);}
       if(forbiddenCount===6){trail.splice(1,trail.length-1,'secret');render({focus:true,play:!voiceEnabled});if(voiceEnabled)say(reaction);}
       return;
     }
@@ -160,6 +165,10 @@ export function mountAdventure(host) {
       reaction=target==='studio'?'The credits have been interrupted. I shall be filing a complaint.':'No more jokes for a moment. This part matters.';
       render({focus:true,play:!voiceEnabled}); if(voiceEnabled)say(reaction);return;
     }
+    if(button.dataset.adventure==='headquarters') {trail.splice(1,trail.length-1,'secret','studio','headquarters');reaction='Another sequel? I need to update my employment contract.';render({focus:true,play:!voiceEnabled});if(voiceEnabled)say(reaction);return;}
+    if(button.dataset.adventure==='prop' && trail.at(-1)==='props') {const i=Number(button.dataset.prop);if(!Number.isInteger(i)||i<0||i>=propLines.length)return;inspected.add(i);button.setAttribute('aria-pressed','true');if(!button.textContent.endsWith(' ✓'))button.textContent+=' ✓';host.querySelector('[data-prop-total]').textContent=inspected.size+' / 3 inspected'+(inspected.size===3?' — Achievement unlocked: professional prop inspector!':'');say(propLines[i]);return;}
+    if(button.dataset.adventure==='quizreset' && trail.at(-1)==='quizshow'){quizIndex=0;quizScore=0;host.querySelector('[data-quiz]').innerHTML=quizMarkup();say('A rematch. This time I shall pretend to be a fair host.');return;}
+    if(button.dataset.adventure==='quizanswer' && trail.at(-1)==='quizshow'){const result=answerQuiz(quizIndex,quizScore,Number(button.dataset.answer));if(!result)return;quizIndex=result.index;quizScore=result.score;host.querySelector('[data-quiz]').innerHTML=quizMarkup();host.querySelector('[data-quiz] button')?.focus();say(result.line);return;}
     if (button.dataset.adventure==='back') {
       trail.pop(); reaction=backLine;
       render({focus:true}); say(reaction);

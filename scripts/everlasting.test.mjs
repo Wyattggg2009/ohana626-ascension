@@ -272,7 +272,7 @@ test('narrator reacts uniquely to all choices, resets and the forbidden button',
     assert.equal(new Set(scene.choices.map((_,i)=>choiceReaction(scene.id,i))).size,scene.choices.length);
   }
   assert.notEqual(buttonReaction(1),buttonReaction(2));
-  assert.equal(buttonReaction(100),buttonReaction(6));
+  assert.equal(buttonReaction(100),buttonReaction(10));
   assert.notEqual(restartReaction(1),restartReaction(2));
 });
 
@@ -299,4 +299,10 @@ test('fourth act keeps earlier paths and extends the finale',async()=>{
 const {adventureScenes,validTrail}=await import('../everlasting/film-story.js');
 assert.deepEqual(validTrail(['bridge','secret','studio','headquarters','newsdesk','interview']),['bridge','secret','studio','headquarters','newsdesk','interview']);
 assert(adventureScenes.farewell.ending);
+});
+
+test('optional quiz validates answers and scores, and every prop has dialogue',async()=>{
+const {quizQuestions,answerQuiz,propNames,propLines}=await import('../everlasting/bonus-games.js');
+assert.equal(propNames.length,3);assert.equal(propLines.length,3);assert.equal(answerQuiz(0,0,-1),null);assert.equal(answerQuiz(3,0,0),null);
+assert.equal(answerQuiz(0,0,quizQuestions[0].correct).score,1);assert.equal(answerQuiz(0,0,0).score,0);assert.equal(answerQuiz(0,0,0).index,1);
 });
