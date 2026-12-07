@@ -1,4 +1,4 @@
-import {mountConsole} from './secret-console.js?v=voice-studio';
+import {mountConsole} from './secret-console.js?v=voice-studio-2';
 import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=1';
 import { html, stationHeader } from './ui.js?v=admin-signout-1';
 
