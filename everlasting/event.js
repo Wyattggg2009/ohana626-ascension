@@ -1,6 +1,7 @@
-import { cutFor, cutMarkup, pathMarkup } from './event-cut.js';
-import { comedy, anniversaryNote } from './comedy.js';
-import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js';
+import { cutFor, cutMarkup, pathMarkup } from './event-cut.js?v=narrator-1';
+import { comedy, anniversaryNote } from './comedy.js?v=narrator-1';
+import { choiceReaction,restartReaction } from './narrator.js?v=narrator-1';
+import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js?v=narrator-1';
 import { premiereAccess } from './entry.js';
 import { eventFilms, sceneFilm, showFilm } from './event-films.js';
 import { expeditionArt, expeditionImage } from './expedition-media.js';
@@ -210,6 +211,7 @@ class EventRun {
     if (this.state?.position !== state.position) {
       this.explore3d=false;
       this.branchCutPosition=undefined;
+      this.narratorReply='';
       this.suspendedCut=undefined;
     }
     const newEffect = state.revision !== this.state?.revision ? state.effect : undefined;
@@ -227,7 +229,7 @@ class EventRun {
     }
     this.syncClock(state);
     this.render(reset);
-    if (this.entered && (reset || ['dialogue','narration'].includes(newEffect))) this.playVoice();
+    if (this.entered && (reset || ['dialogue','narration'].includes(newEffect)) && (!this.cut || this.cut.paused)) this.playVoice();
     if (newEffect === 'effect' || newEffect === 'cinematic') this.pulse();
   }
   pulse() {
@@ -254,6 +256,7 @@ class EventRun {
     const videoFirst = this.eventVideo && (!this.explore3d || !canExplore);
     const branch = this.filmStory && this.trail.length>1 ? adventureScenes[this.trail.at(-1)] : null;
     const cut = videoFirst ? cutFor(scene,branch,this.branchCutPosition===this.state.position) : null;
+    const narratorReply=this.narratorReply ? `<aside class="ev-narrator-panel" role="status"><p class="ev-small ev-purple">THE NARRATOR</p><p>${html(this.narratorReply)}</p></aside>` : '';
     const quip = cut?.quip ?? comedy[cut?.film ?? 'bridge']?.[2];
     const hasWorld = !videoFirst && canExplore;
     const hasBridge = hasWorld && this.gesture && Boolean(scene.world.relays?.length);
@@ -268,7 +271,7 @@ class EventRun {
       this.host.innerHTML = `<main class="ev ev-end" data-reduced="${this.settings.reduced}" data-scene-title tabindex="-1">
         <h1>${html(scene.title)}</h1>${(scene.beats ?? []).map(paragraph).join('')}
         ${this.practiceScenes ? expeditionPostcards() : ''}
-        ${cut ? cutMarkup(cut,this.isPaused) : ''}
+        ${narratorReply}${cut ? cutMarkup(cut,this.isPaused) : ''}
         ${this.pathChoice ? pathMarkup(this.pathChoice) : branch?.ending ? `<section class="ev-path-ending">
           <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p><p>${html(anniversaryNote)}</p>${buttons('rechoose-path','Try a different ending')}</section>` : ''}
         <section class="ev-end-films" aria-labelledby="ev-end-films-title">
@@ -400,7 +403,8 @@ class EventRun {
       this.videoStarted=true;
       const start=!this.entered;
       this.begin();
-      if (start && this.scene.kind!=='end') this.playVoice();
+      if (start && this.scene.kind!=='end' && !video.src.includes('/films/narrator/')) this.playVoice();
+      if(video.src.includes('/films/narrator/'))this.sound.stopVoice();
       this.showCaption(this.beat);
     });
     video.addEventListener('playing',()=>{if(playable()) status.textContent='';});
@@ -772,6 +776,7 @@ class EventRun {
     }
     if (action === 'choose-film-path') {
       if (this.isPaused || this.busy || !this.pathChoice?.choices.some(option=>option.next===target.dataset.next)) return;
+      this.narratorReply=choiceReaction(this.pathChoice.id,this.pathChoice.choices.findIndex(c=>c.next===target.dataset.next));
       this.trail.push(target.dataset.next);
       this.branchCutPosition=this.state.position;
       this.videoStarted=true;
@@ -783,6 +788,7 @@ class EventRun {
     }
     if (action === 'rechoose-path' && this.filmStory && this.scene.kind==='end') {
       this.trail=['bridge'];
+      this.narratorReply=restartReaction(this.narratorRestarts=(this.narratorRestarts??0)+1);
       this.saveFilmPath();
       this.render();
       this.host.querySelector('.ev-path-choice button')?.focus();

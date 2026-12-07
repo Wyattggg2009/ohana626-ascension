@@ -1,6 +1,6 @@
 import { filmUrl } from './event-films.js';
-import { comedy } from './comedy.js';
-import { renderedComics } from './comic-ready.js';
+import { comedy } from './comedy.js?v=narrator-1';
+import { narratorMovies } from './narrator-ready.js?v=narrator-1';
 
 const choice = (label, next) => ({ label,next });
 const endings = {
@@ -130,8 +130,8 @@ export function storyFilmUrl(node) {
 export const clipPoster = id => new URL('./world-assets/films/'+id+'-poster.webp',import.meta.url).href;
 
 export function playableFilmUrl(node) {
-  if (node.id && renderedComics.includes(node.id)) {
-    return new URL('./world-assets/films/comedy/'+node.id+'.mp4',import.meta.url).href;
+  if (node.id && narratorMovies.includes(node.id)) {
+    return new URL('./world-assets/films/narrator/'+node.id+'.mp4',import.meta.url).href;
   }
   const url=storyFilmUrl(node);
   return node.id ? url+'?scene='+encodeURIComponent(node.id) : url;

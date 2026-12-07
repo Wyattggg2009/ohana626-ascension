@@ -1,7 +1,8 @@
-import { anniversaryNote } from './comedy.js';
+import { anniversaryNote } from './comedy.js?v=narrator-1';
+import { choiceReaction,restartReaction,buttonReaction,idleLine,skipLine,backLine } from './narrator.js?v=narrator-1';
 import { html, stationHeader } from './ui.js';
 
-import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js';
+import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js?v=narrator-1';
 
 export function mountAdventure(host) {
   const stop = new AbortController();
@@ -10,10 +11,25 @@ export function mountAdventure(host) {
   const found=new Set();
   let muted=false;
   let sceneAbort;
+  let idleTimer, restartCount=0, forbiddenCount=0, reaction='The narrator has prepared a perfectly normal story. Allegedly.';
+  let voiceEnabled=false;
+  let speech;
+  const say=(line,allowVoice=true)=>{
+    reaction=line;
+    const box=host.querySelector('[data-narrator]');
+    if(box)box.textContent=line;
+    if(allowVoice && voiceEnabled && !muted && (!clip || clip.paused) && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window){
+      window.speechSynthesis.cancel();
+      speech=new SpeechSynthesisUtterance(line); speech.lang='en-GB'; speech.rate=.92;
+      const voice=window.speechSynthesis.getVoices().find(v=>v.lang==='en-GB'); if(voice)speech.voice=voice;
+      window.speechSynthesis.speak(speech);
+    }
+  };
+  const silence=()=>{if(speech && 'speechSynthesis' in window)window.speechSynthesis.cancel();speech=null;};
   let clip;
 
   function releaseVideo() {
-    sceneAbort?.abort();
+    clearTimeout(idleTimer); silence(); sceneAbort?.abort();
     if (!clip) return;
     clip.pause();
     clip.removeAttribute('src');
@@ -30,12 +46,13 @@ export function mountAdventure(host) {
       ${stationHeader('#/everlasting','Premiere station',false)}
       <section class="ev-workspace">
         <header class="ev-adventure-head">
-          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">Operation: Maximum Chaos</h1></div>
+          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">The Narrator Has a Problem</h1></div>
           <div class="ev-actions">
             ${trail.length>1?'<button type="button" class="ev-button ev-secondary" data-adventure="back">Back one choice</button>':''}
             <button type="button" class="ev-button ev-secondary" data-adventure="restart">Restart adventure</button>
           </div>
         </header>
+        <aside class="ev-narrator-panel"><p class="ev-small ev-purple">THE NARRATOR</p><p data-narrator role="status">${html(reaction)}</p><div class="ev-actions"><button type="button" class="ev-button ev-secondary" data-adventure="voice" aria-pressed="${voiceEnabled}">${voiceEnabled?'Live narrator voice: on':'Live narrator voice: off'}</button><button type="button" class="ev-button ev-secondary" data-adventure="forbidden">Do not press this button</button></div></aside>
         <div class="ev-adventure-layout">
           ${scene.film?`<div class="ev-adventure-screen">
             <video controls playsinline preload="metadata" aria-label="${html(scene.title)}" poster="${clipPoster(scene.film)}"></video>
@@ -47,7 +64,7 @@ export function mountAdventure(host) {
             <h2 tabindex="-1">${html(scene.title)}</h2>
             <p data-adventure-story ${scene.film?'hidden':''}>${html(scene.story)}</p>
             <div class="ev-adventure-choice" data-adventure-choice ${scene.film?'hidden':''}></div>
-            <p data-adventure-prompt ${scene.film?'':'hidden'}>Watch the clip, then decide what happens. No wrong choices (just questionable ones).</p>
+            <p data-adventure-prompt ${scene.film?'':'hidden'}>Watch the clip. Then follow the narrator. Or don’t. He has absolutely no authority here.</p>
           </section>
         </div>
         <p class="ev-adventure-endings">Endings discovered <strong data-adventure-total>${found.size} / ${endingCount}</strong></p>
@@ -66,9 +83,11 @@ export function mountAdventure(host) {
         host.querySelector('[data-adventure-total]').textContent=found.size+' / '+endingCount;
         choice.innerHTML=`<p class="ev-adventure-ending">${html(scene.ending)}</p><p>${html(anniversaryNote)}</p><button type="button" class="ev-button ev-primary" data-adventure="restart">Watch another ridiculous ending</button>`;
       } else {
-        choice.innerHTML=`<h3>What do you do?</h3>${scene.choices.map(option=>
+        choice.innerHTML=`<h3>Disobey the narrator?</h3>${scene.choices.map(option=>
           `<button type="button" class="ev-button ev-primary" data-adventure="choose" data-next="${option.next}">${html(option.label)}</button>`).join('')}`;
       }
+      clearTimeout(idleTimer);
+      if(!scene.ending) idleTimer=setTimeout(()=>say(idleLine),16000);
       if (announce) (choice.querySelector('button')??title).focus();
     };
     if (!scene.film) {
@@ -82,7 +101,7 @@ export function mountAdventure(host) {
     const retry=host.querySelector('[data-adventure="retry"]');
     let fallback=false;
     const playButton=host.querySelector('[data-adventure="play"]');
-    const tryPlay=()=>current.play().catch(()=>{ if (clip===current) status.textContent='Tap Play movie to start with sound.'; });
+    const tryPlay=()=>{silence();return current.play().catch(()=>{ if (clip===current) status.textContent='Tap Play movie to start with sound.'; });};
     const start=()=>{
       status.textContent='';
       retry.hidden=true;
@@ -92,7 +111,7 @@ export function mountAdventure(host) {
       current.muted=muted;
     };
     playButton.addEventListener('click',tryPlay,{signal:clipSignal});
-    current.addEventListener('playing',()=>{playButton.textContent='▶ Resume movie';status.textContent='';},{signal:clipSignal});
+    current.addEventListener('playing',()=>{silence();playButton.textContent='▶ Resume movie';status.textContent='';},{signal:clipSignal});
     current.addEventListener('waiting',()=>{status.textContent='Buffering movie… you can still skip to the choices.';},{signal:clipSignal});
     current.addEventListener('ended',()=>{
       status.textContent=scene.ending?'The ending is ready.':'Your next choices are ready.';
@@ -112,6 +131,7 @@ export function mountAdventure(host) {
     },{signal:clipSignal});
     host.querySelector('[data-adventure="read"]').addEventListener('click',()=>{
       current.pause();
+      say(skipLine);
       showStory({announce:true});
     },{signal:clipSignal});
     start();
@@ -121,19 +141,26 @@ export function mountAdventure(host) {
   host.addEventListener('click',event=>{
     const button=event.target.closest('[data-adventure]');
     if (!button) return;
+    if(button.dataset.adventure==='voice') {
+      voiceEnabled=!voiceEnabled; button.setAttribute('aria-pressed',String(voiceEnabled)); button.textContent='Live narrator voice: '+(voiceEnabled?'on':'off');
+      if(voiceEnabled)say('The narrator has been given a microphone. This was a mistake.');else silence(); return;
+    }
+    if(button.dataset.adventure==='forbidden') {say(buttonReaction(++forbiddenCount));return;}
     if (button.dataset.adventure==='back') {
-      trail.pop();
-      render({focus:true});
+      trail.pop(); reaction=backLine;
+      render({focus:true}); say(reaction);
     }
     if (button.dataset.adventure==='restart') {
-      trail.splice(1);
-      render({focus:true});
+      trail.splice(1); reaction=restartReaction(++restartCount);
+      render({focus:true}); say(reaction);
     }
     if (button.dataset.adventure==='choose') {
       const scene=adventureScenes[trail.at(-1)];
       if (!scene.choices?.some(choice=>choice.next===button.dataset.next)) return;
+      reaction=choiceReaction(scene.id,scene.choices.findIndex(c=>c.next===button.dataset.next));
       trail.push(button.dataset.next);
-      render({focus:true,play:true});
+      render({focus:true,play:!voiceEnabled});
+      if(voiceEnabled)say(reaction);
     }
   },{signal});
 

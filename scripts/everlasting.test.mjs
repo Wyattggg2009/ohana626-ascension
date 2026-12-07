@@ -263,3 +263,15 @@ test('comedy covers every node without changing the branching graph or media fal
     assert.match(originalFilmUrl(scene),/\.mp4$/);
   }
 });
+
+test('narrator reacts uniquely to all 24 choices, resets and the forbidden button', async()=>{
+  const {adventureScenes}=await import('../everlasting/film-story.js');
+  const {choiceReaction,reactions,buttonReaction,restartReaction}=await import('../everlasting/narrator.js');
+  for(const scene of Object.values(adventureScenes).filter(s=>s.choices)){
+    assert.equal(reactions[scene.id].length,3);
+    assert.equal(new Set(scene.choices.map((_,i)=>choiceReaction(scene.id,i))).size,3);
+  }
+  assert.notEqual(buttonReaction(1),buttonReaction(2));
+  assert.equal(buttonReaction(100),buttonReaction(4));
+  assert.notEqual(restartReaction(1),restartReaction(2));
+});
