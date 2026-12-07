@@ -28,7 +28,7 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
  async function unlockFinal(e){if(finalBusy)return;finalBusy=true;clearTimeout(timer);state.message='Verifying all 625 discoveries with the archive…';render();try{await syncDiscoveries();const uid=await account();const {data,error}=await client.from('ohana_console_finale').select('content').eq('viewer',uid).maybeSingle();if(error||!data?.content)throw error||Error('Still sealed');if(!active)return;state.ending={...e,...data.content};found.add(e.id);try{localStorage.setItem(key+'-626-complete','yes')}catch{}saveLocal();render();showMonitor();narrate(state.ending.text);}catch{if(active){state.message='Final transmission still sealed. Reconnect and try the key again.';render();}}finally{finalBusy=false;}}
  const stopSpeech=()=>{if('speechSynthesis' in window)window.speechSynthesis.cancel()};
  const narrate=line=>{if(muted||!('speechSynthesis' in window))return;stopSpeech();const u=new SpeechSynthesisUtterance(line);u.lang='en-GB';u.rate=.92;const v=window.speechSynthesis.getVoices().find(v=>v.lang==='en-GB');if(v)u.voice=v;window.speechSynthesis.speak(u)};
- const beep=()=>{if(muted)return;try{const C=window.AudioContext||window.webkitAudioContext;audio??=new C();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=440+Math.random()*180;g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.13)}catch{}};
+ const beep=(kind='click')=>{if(muted)return;try{const C=window.AudioContext||window.webkitAudioContext;audio??=new C();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.type=kind==='switch'?'triangle':'sine';o.frequency.value=kind==='switch'?185:440+Math.random()*180;g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.13)}catch{}};
  const button=(label,action,extra='',cls='')=>'<button type="button" class="oc-button '+cls+'" data-oc="'+html(action)+'" '+extra+'>'+html(label)+'</button>';
  const moduleInfo={red:['PRIMARY INPUT','A very conspicuous mechanical switch. Definitely not an invitation.'],plate:['IDENTIFICATION','Engraved markings and old scratches on a metal plate.'],drawer:['MAINTENANCE','A shallow drawer with an unexpectedly useful object inside.'],screw:['ACCESS PANEL','A loose fastener holds the service cover in place.'],keypad:['ACCESS TERMINAL','Enter four digits, then confirm with the enter key.'],dial:['SIGNAL RECEIVER','Adjust the three-digit frequency and tune the receiver.'],wire:['COLOR MATRIX','Select three colored contacts to transmit a signal.'],key:['FINAL TRANSMISSION','The emergency key opens only after every other ending has been recorded.'],cup:['PERSONAL PROPERTY','A suspiciously unattended cup of tea.'],clock:['TIMEKEEPER','An old clock with a strangely uncooperative mechanism.'],note:['SERVICE DOCUMENTS','Handwritten notes left by the previous technician.'],switchbank:['REALITY CONTROL','Configure five independent reality settings before applying.'],constellation:['ASTRONOMY','Choose three celestial symbols and align the constellation.'],command:['COMMAND INTERFACE','Pair a command with a target and execute the experiment.'],portal:['DESTINATION CONTROL','Choose a destination and an event before opening a portal.'],chronology:['TEMPORAL ENGINE','Combine an era, a cargo item and an effect to launch a time experiment.'],credits:['MAKER MARK','A tiny engraved credit plate hidden beneath the machinery.']};
  const objectIcons={plate:'▤',drawer:'▱',screw:'⊕',cup:'☕',clock:'◷',note:'▧'};
@@ -76,10 +76,12 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
  function click(ev){const b=ev.target.closest('[data-oc]');if(b)act(b.dataset.oc,b.dataset.value);}
  function act(a,v){
   if(finalBusy&&a!=='exit')return;
+  if(a==='stage-activity'){if(!state.ending)arm();return;}
   if(a==='toggle-inspect'){inspectOpen=!inspectOpen;render();arm();if(inspectOpen)host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});return;}
   if(a.startsWith('tab-')){tab=a.slice(4);inspectOpen=true;render();arm();host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});return;}
   if(a==='jump-monitor'){showMonitor();return;}
   if(a==='read-monitor'){narrate(state.ending?.text||state.message||config.intro);return;}
+  if(a==='finish'&&!state.ending?.final)return;
   if(a==='exit'||a==='finish'){destroy();(a==='finish'?onFinish:onExit)();return}
   if(a==='mute'){muted=!muted;if(muted)stopSpeech();render();return}
   if(a==='archive-prev'||a==='archive-next'){archivePage=Math.max(0,archivePage+(a==='archive-next'?1:-1));render();if(!state.ending)arm();return}
@@ -87,7 +89,7 @@ export function mountConsole(host,{config,header,role,client,onExit,onFinish}){
   if(a==='reset'){reset();showMonitor();return}if(state.ending)return;
   if(a.startsWith('panel-cycle:')){if(!state.open)return;const panel=config.controls.find(c=>c.kind==='selector'&&c.id===a.slice(12));const [index,direction]=String(v).split(':').map(Number);const next=cycleExperimentValue(panel,state.panels[panel?.id],index,direction);if(next){state.panels[panel.id]=next;beep();render();arm();}return;}
   if(a.startsWith('commit:')&&!state.open)return;
-  beep();state.counts[a]=(state.counts[a]||0)+1;state.idle=0;
+  beep(['red','drawer','screw','key'].includes(a)?'switch':'click');state.counts[a]=(state.counts[a]||0)+1;state.idle=0;
   if(a==='drawer')state.tool=true;if(a==='screw'&&state.tool){state.open=true;tab='service';}
   if(a==='digit')state.code=(state.code.length>=4?'':state.code)+v;
   if(a==='clear')state.code='';
