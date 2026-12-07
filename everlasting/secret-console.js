@@ -3,7 +3,7 @@ import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=deta
 
 import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=2';
 
-import {playDirectorAudio} from './director-audio.js?v=1';
+import {playDirectorAudio,directorMemorySlot} from './director-audio.js?v=milestones';
 export function freshPanel(){return {counts:{},panels:{},tool:false,open:false,code:'',dial:0,sequence:[],message:'',ending:null};}
 export function completionCount(found,config){return config.endings.filter(e=>!e.final&&found.has(e.id)).length;}
 export function finalReady(found,config){const others=config.endings.filter(e=>!e.final);return others.length===625&&others.every(e=>found.has(e.id));}
@@ -56,7 +56,7 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
  function memoryDossier(){
  const items=config.decoration?.notes||[],count=completionCount(found,config);
  const unlocked=items.filter(n=>count>=n.threshold).length;
- return '<section class="oc-journal oc-memory-dossier"><p class="oc-label">PRIVATE FEDERATION RECORDS</p><h2>'+html(config.decoration?.archiveTitle||'Memory dossier')+'</h2><p>'+unlocked+' / '+items.length+' documents recovered. Discover endings to open the remaining files.</p><div class="oc-memory-notes">'+items.map((n,i)=>'<article class="oc-memory-note '+(count>=n.threshold?'oc-memory-open':'')+'"><span class="oc-label">FILE '+String(i+1).padStart(2,'0')+' · '+(count>=n.threshold?'RECOVERED':'SEALED')+'</span><h3>'+html(count>=n.threshold?n.title:'Classified document')+'</h3><p>'+html(count>=n.threshold?n.body:n.threshold+' discoveries required')+'</p></article>').join('')+'</div></section>';
+ return '<section class="oc-journal oc-memory-dossier"><p class="oc-label">PRIVATE FEDERATION RECORDS</p><h2>'+html(config.decoration?.archiveTitle||'Memory dossier')+'</h2><p>'+unlocked+' / '+items.length+' documents recovered. Discover endings to open the remaining files.</p><div class="oc-memory-notes">'+items.map((n,i)=>'<article class="oc-memory-note '+(count>=n.threshold?'oc-memory-open':'')+'"><span class="oc-label">FILE '+String(i+1).padStart(2,'0')+' · '+(count>=n.threshold?'RECOVERED':'SEALED')+'</span><h3>'+html(count>=n.threshold?n.title:'Classified document')+'</h3><p>'+html(count>=n.threshold?n.body:n.threshold+' discoveries required')+'</p>'+(count>=n.threshold&&directorMemorySlot(n.threshold)?button('♡ Listen to Wyatt','director-memory','data-value="'+n.threshold+'"'):'')+'</article>').join('')+'</div></section>';
  }
  function render(){
   if(!active)return;
@@ -96,6 +96,7 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
   if(a==='voice-pause'){narrator.togglePause();return;}
   if(a==='voice-stop'){narrator.stop();return;}
   if(a==='voice-test'){narrator.recordedTest();return;}
+  if(a==='director-memory'){const n=Number(v);const slot=directorMemorySlot(n);if(slot&&completionCount(found,config)>=n)playDirectorAudio(client,narrator,slot);return;}
   if(a==='director-welcome'){playDirectorAudio(client,narrator,'welcome');return;}
   if(a==='director-final'){if(state.ending?.final)playDirectorAudio(client,narrator,'final');return;}
   if(a==='finish'&&!state.ending?.final)return;
