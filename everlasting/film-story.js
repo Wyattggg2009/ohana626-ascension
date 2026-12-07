@@ -395,6 +395,187 @@ const thirdActChoices = {
   ]
 };
 for (const [id,[label,next]] of Object.entries(thirdActChoices)) adventureScenes[id].choices.push({label,next});
+const fourthActScenes = {
+  "headquarters": {
+    "film": "bridge",
+    "act": 4,
+    "choices": [
+      {
+        "next": "props"
+      },
+      {
+        "next": "quizshow"
+      },
+      {
+        "next": "timeoffice"
+      },
+      {
+        "next": "newsdesk"
+      },
+      {
+        "next": "farewell"
+      }
+    ]
+  },
+  "props": {
+    "film": "courtyard",
+    "act": 4,
+    "choices": [
+      {
+        "next": "trophy"
+      },
+      {
+        "next": "fishboss"
+      },
+      {
+        "next": "giftshop"
+      }
+    ]
+  },
+  "quizshow": {
+    "film": "observatory",
+    "act": 4,
+    "choices": [
+      {
+        "next": "scoreboard"
+      },
+      {
+        "next": "rules"
+      },
+      {
+        "next": "buzzer"
+      }
+    ]
+  },
+  "timeoffice": {
+    "film": "portal",
+    "act": 4,
+    "choices": [
+      {
+        "next": "rewind"
+      },
+      {
+        "next": "future"
+      },
+      {
+        "next": "standoff"
+      }
+    ]
+  },
+  "newsdesk": {
+    "film": "lookout",
+    "act": 4,
+    "choices": [
+      {
+        "next": "weather"
+      },
+      {
+        "next": "interview"
+      },
+      {
+        "next": "correction"
+      }
+    ]
+  },
+  "trophy": {
+    "film": "bridge",
+    "act": 4,
+    "ending": "Ending: Best Supporting Button",
+    "bonus": true
+  },
+  "fishboss": {
+    "film": "grotto",
+    "act": 4,
+    "ending": "Ending: Chief Executive Fish",
+    "bonus": true
+  },
+  "giftshop": {
+    "film": "courtyard",
+    "act": 4,
+    "ending": "Ending: The Gift Shop Sold Nothing",
+    "bonus": true
+  },
+  "scoreboard": {
+    "film": "observatory",
+    "act": 4,
+    "ending": "Ending: A Million Useless Points",
+    "bonus": true
+  },
+  "rules": {
+    "film": "bridge",
+    "act": 4,
+    "ending": "Ending: The Rulebook Is a Napkin",
+    "bonus": true
+  },
+  "buzzer": {
+    "film": "portal",
+    "act": 4,
+    "ending": "Ending: Buzzing Is a Full-Time Job",
+    "bonus": true
+  },
+  "rewind": {
+    "film": "portal",
+    "act": 4,
+    "ending": "Ending: Yesterday's Tomorrow",
+    "bonus": true
+  },
+  "future": {
+    "film": "observatory",
+    "act": 4,
+    "ending": "Ending: The Year 6260",
+    "bonus": true
+  },
+  "standoff": {
+    "film": "lookout",
+    "act": 4,
+    "ending": "Ending: The Plot Waits Patiently",
+    "bonus": true
+  },
+  "weather": {
+    "film": "lookout",
+    "act": 4,
+    "ending": "Ending: A Chance of Dramatic Wind",
+    "bonus": true
+  },
+  "interview": {
+    "film": "grotto",
+    "act": 4,
+    "ending": "Ending: The Fish Declines to Comment",
+    "bonus": true
+  },
+  "correction": {
+    "film": "bridge",
+    "act": 4,
+    "ending": "Ending: We Apologize for Everything",
+    "bonus": true
+  },
+  "farewell": {
+    "film": "lookout",
+    "act": 4,
+    "ending": "The final final final ending: A Little Universe for You",
+    "bonus": true
+  }
+};
+Object.assign(adventureScenes,fourthActScenes);
+const fourthActChoices = {
+  "studio": [
+    "Visit the Department of Unnecessary Sequels",
+    "headquarters"
+  ],
+  "bloopers": [
+    "Investigate the suspicious props",
+    "props"
+  ],
+  "gameshow": [
+    "Demand a proper quiz",
+    "quizshow"
+  ],
+  "credits": [
+    "Travel back in time to escape the credits",
+    "timeoffice"
+  ]
+};
+for (const [id,[label,next]] of Object.entries(fourthActChoices)) adventureScenes[id].choices.push({label,next});
 // Preserve route IDs and checkpoints; change only the story presentation.
 for (const [id,node] of Object.entries(adventureScenes)) {
   const [title,story,quip,labels] = comedy[id];
@@ -418,7 +599,7 @@ export function validTrail(value) {
 export function nextFilmChoice(trail,position,total,finished=false) {
   const node=adventureScenes[trail.at(-1)];
   if (!node?.choices) return undefined;
-  const threshold=[0,Math.floor((total-1)/3),Math.floor((total-1)*2/3),Math.floor((total-1)*5/6),Math.floor((total-1)*11/12)][Math.min(trail.length-1,4)];
+  const threshold=[0,Math.floor((total-1)/3),Math.floor((total-1)*2/3),Math.floor((total-1)*5/6),Math.floor((total-1)*11/12),Math.floor((total-1)*23/24)][Math.min(trail.length-1,5)];
   return finished || position>=threshold ? node : undefined;
 }
 

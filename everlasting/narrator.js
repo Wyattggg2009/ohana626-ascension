@@ -90,6 +90,36 @@ Object.assign(reactions,{
   ]
 });
 for(const [id,line] of Object.entries({"secret":"A film studio? I have been tricked into another act.","office":"The credits department will not be pleased. Neither am I.","audition":"The bloopers? That footage was supposed to be destroyed.","kitchen":"A game show. I knew the kitchen was a mistake.","court":"Sentenced to read the credits? That is cruel and unusually boring."}))reactions[id].push(line);
+Object.assign(reactions,{
+  "headquarters": [
+    "The props. Please do not promote any of them.",
+    "A quiz? I have prepared an unfair amount of preparation.",
+    "Time travel. This might explain my timesheets.",
+    "The news? I prefer to remain anonymous on television.",
+    "At last. A sensible request."
+  ],
+  "props": [
+    "An award for doing nothing. Finally, a career option.",
+    "My new boss is a fish.",
+    "You cannot spend imaginary money on real disappointment."
+  ],
+  "quizshow": [
+    "A million points? I was expecting six.",
+    "You are challenging the rules? I wrote those on a napkin.",
+    "That buzzer was installed for decorative emergencies."
+  ],
+  "timeoffice": [
+    "Rewind? I can barely remember the current act.",
+    "The future! I hope the fish has retired by then.",
+    "Doing nothing? That is not how a plot works."
+  ],
+  "newsdesk": [
+    "The wind forecast is mostly wind.",
+    "Interview the fish? Have we learned nothing?",
+    "Corrections? My entire career is a correction."
+  ]
+});
+for(const [id,line] of Object.entries({"studio":"More sequels? I have been advised to stop counting.","bloopers":"The props were supposed to be returned three acts ago.","gameshow":"A proper quiz? I resent the implication.","credits":"Time travel. The only way to escape the credits."}))reactions[id].push(line);
 export function choiceReaction(id,index){return reactions[id]?.[index] ?? 'A fascinating decision. I shall pretend I expected it.';}
 export function restartReaction(count){return count===1?'Again? I had just put away the script.':count===2?'A third adventure. The narrator requests overtime.':'I live here now, apparently. Welcome back.';}
 export const forbiddenLines=[

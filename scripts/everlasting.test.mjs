@@ -195,7 +195,7 @@ test('premiere status distinguishes the schedule, standby, and Storybook access'
   assert.equal(premiereAccess({on_air:true}).title,'Transmission sealed');
 });
 
-test('the interactive video has 109 routes and 33 endings', async () => {
+test('the interactive video has 167 routes and 46 endings', async () => {
   const { adventureScenes, endingCount, storyFilmUrl } = await import('../everlasting/film-story.js');
   const visited = new Set();
   const endings = new Set();
@@ -211,14 +211,14 @@ test('the interactive video has 109 routes and 33 endings', async () => {
       paths++;
       return;
     }
-    assert([3,4].includes(scene.choices.length));
+    assert([3,4,5].includes(scene.choices.length));
     for (const choice of scene.choices) visit(choice.next,[...trail,id]);
   }
   visit('bridge',[]);
   assert.equal(visited.size,Object.keys(adventureScenes).length);
   assert.equal(endings.size,endingCount);
-  assert.equal(endingCount,33);
-  assert.equal(paths,109);
+  assert.equal(endingCount,46);
+  assert.equal(paths,167);
   const clips=new Set(Object.values(adventureScenes).map(scene=>scene.film));
   assert.deepEqual([...clips].sort(),Object.keys(eventFilms).sort());
   for (const id of clips) {
@@ -293,4 +293,10 @@ const {adventureScenes,validTrail,nextFilmChoice}=await import('../everlasting/f
 const full=['bridge','secret','studio','credits','anniversary'];
 assert.deepEqual(validTrail(full),full);assert.equal(adventureScenes.anniversary.act,3);assert(adventureScenes.anniversary.ending);
 const long=['bridge','portal','relay','kitchen','gameshow'];assert.deepEqual(validTrail(long),long);assert.equal(nextFilmChoice(long,33,38,true),adventureScenes.gameshow);
+});
+
+test('fourth act keeps earlier paths and extends the finale',async()=>{
+const {adventureScenes,validTrail}=await import('../everlasting/film-story.js');
+assert.deepEqual(validTrail(['bridge','secret','studio','headquarters','newsdesk','interview']),['bridge','secret','studio','headquarters','newsdesk','interview']);
+assert(adventureScenes.farewell.ending);
 });

@@ -267,7 +267,8 @@ export const comedy = {
       "Investigate the blooper department",
       "Enter the game show",
       "Go to the credits department",
-      "End the nonsense with the real anniversary finale"
+      "End the nonsense with the real anniversary finale",
+      "Visit the Department of Unnecessary Sequels"
     ]
   ],
   "bloopers": [
@@ -277,7 +278,8 @@ export const comedy = {
     [
       "Watch the disastrous first take",
       "Demand the world's longest dramatic pause",
-      "Let the fish edit the movie"
+      "Let the fish edit the movie",
+      "Investigate the suspicious props"
     ]
   ],
   "gameshow": [
@@ -287,7 +289,8 @@ export const comedy = {
     [
       "Choose the mystery prize",
       "Challenge the narrator to a quiz",
-      "Take the biscuit and leave"
+      "Take the biscuit and leave",
+      "Demand a proper quiz"
     ]
   ],
   "credits": [
@@ -297,7 +300,8 @@ export const comedy = {
     [
       "Roll the credits again",
       "Investigate the fake executive producer",
-      "Ask for the real anniversary ending"
+      "Ask for the real anniversary ending",
+      "Travel back in time to escape the credits"
     ]
   ],
   "outtake": [
@@ -344,6 +348,123 @@ export const comedy = {
     "The real ending: The Story Was Never Mine",
     "You know, I have spent this entire adventure trying to control a story that was never really mine. Every ridiculous decision, every unexpected turn, every time someone pressed the wrong button, made it better. Because this was never a film about following instructions. It was a gift made to bring someone a smile. To celebrate the little things, the adventures, the laughter, and the people we choose to share them with. Happy anniversary. Thank you for being the reason this absurd little universe exists.",
     "And now, for the first time in three acts, I shall say something sensible. The love is real. The fish is fictional. Please enjoy the rest of your day."
+  ],
+  "headquarters": [
+    "Act IV: The Department of Unnecessary Sequels",
+    "Management has authorized additional endings to investigate the excessive number of endings. I have read that sentence three times and it has become less sensible each time. Welcome to the department of problems created by the department of solutions.",
+    "Please take a number. The numbers are also fictional.",
+    [
+      "Inspect the confiscated movie props",
+      "Challenge the narrator to a quiz",
+      "Visit the department of time travel",
+      "Interrupt the evening news",
+      "Request the final final final ending"
+    ]
+  ],
+  "props": [
+    "Act IV: The Museum of Suspicious Props",
+    "This museum houses every object the director could not find a use for. A button that is not plugged in. A trophy for standing still. A fish with an employee badge. Please admire the exhibits without giving any of them a promotion.",
+    "I have a terrible feeling about this museum.",
+    [
+      "Award the button a trophy",
+      "Give the fish a promotion",
+      "Buy nothing at the gift shop"
+    ]
+  ],
+  "quizshow": [
+    "Act IV: The Narrator's Extremely Fair Quiz",
+    "The narrator insists on hosting another quiz. He wrote the questions, chose the answers and appointed himself as referee. Surely nothing can go wrong. The first question is why we are still doing this.",
+    "I am deeply competitive about absolutely imaginary points.",
+    [
+      "Play for imaginary points",
+      "Challenge the scoring rules",
+      "Press the game show buzzer"
+    ]
+  ],
+  "timeoffice": [
+    "Act IV: The Department of Yesterday",
+    "The time machine was designed to take us back before there were sequels. Unfortunately somebody set the clock to next Tuesday. The time travel department assures us all complaints will be answered yesterday.",
+    "Rewinding reality is not covered in my contract.",
+    [
+      "Go back to the beginning, but not really",
+      "Travel to the far future",
+      "Stay here and refuse to cooperate"
+    ]
+  ],
+  "newsdesk": [
+    "Act IV: Breaking News, Apparently",
+    "Today's top story: a perfectly normal anniversary gift has expanded into an entire fictional civilization. The local fish has announced its candidacy for head of narration. We go live to our correspondent, who is also me.",
+    "The weather is dramatic with a ninety percent chance of unnecessary announcements.",
+    [
+      "Watch the weather forecast",
+      "Interview the fish",
+      "Demand a correction on live television"
+    ]
+  ],
+  "trophy": [
+    "Ending: Best Supporting Button",
+    "The button won an award for outstanding performance in a role requiring absolutely no movement. The narrator was nominated for best speech, but the committee ran out of time during his acceptance speech.",
+    "The button would like to thank nobody. It is a button."
+  ],
+  "fishboss": [
+    "Ending: Chief Executive Fish",
+    "The fish was promoted to chief executive. Its first policy was unlimited bubbles. Productivity soared. The narrator was moved to the department of explaining why the fish was more popular than him.",
+    "I have been outperformed by an aquatic animal with no keyboard."
+  ],
+  "giftshop": [
+    "Ending: The Gift Shop Sold Nothing",
+    "The heroine examined the imaginary merchandise and spent precisely zero imaginary dollars. The gift shop declared this its most profitable day ever, due to the absence of inventory costs.",
+    "Your souvenir is a memory. That was deliberate, not a budget cut."
+  ],
+  "scoreboard": [
+    "Ending: A Million Useless Points",
+    "The scoreboard went from zero to one million. Nobody knew why. The narrator announced that the rules clearly allowed it, then checked the rules and discovered there were none.",
+    "Congratulations! These points are entirely fictional."
+  ],
+  "rules": [
+    "Ending: The Rulebook Is a Napkin",
+    "The rulebook was a napkin with the words narrator wins written on it in very large letters. The referee disqualified himself. The audience cheered. The napkin was promoted to evidence.",
+    "An official investigation has concluded the quiz was silly."
+  ],
+  "buzzer": [
+    "Ending: Buzzing Is a Full-Time Job",
+    "The game show buzzer sounded. A maintenance worker arrived, turned it off, and asked why an anniversary movie needed so many buttons in the first place.",
+    "A very good question. Direct further questions to the buzzer."
+  ],
+  "rewind": [
+    "Ending: Yesterday's Tomorrow",
+    "The time machine returned us to the start of the film. The narrator prepared his opening speech. Then he realized the movie had already happened and he was technically late for his own beginning.",
+    "I refuse to narrate the same scene twice. Unless somebody pays me in biscuits."
+  ],
+  "future": [
+    "Ending: The Year 6260",
+    "Thousands of years later historians discovered this anniversary adventure. The museum displayed the narrator's script next to a sign reading ancient complaint document.",
+    "It is comforting to know that my complaints will outlive civilization."
+  ],
+  "standoff": [
+    "Ending: The Plot Waits Patiently",
+    "Our heroine chose to do absolutely nothing. The narrator waited. The portal waited. A fish passed by and waited. Finally the narrator announced that doing nothing was a powerful storytelling technique.",
+    "Achievement unlocked: defeated the plot by refusing to participate."
+  ],
+  "weather": [
+    "Ending: A Chance of Dramatic Wind",
+    "Today's forecast includes dramatic wind, isolated showers of paperwork, and a possibility of fish near the coast. The narrator advised viewers to carry a spare script and an umbrella made of confidence.",
+    "Tomorrow's forecast: still an anniversary worth celebrating."
+  ],
+  "interview": [
+    "Ending: The Fish Declines to Comment",
+    "The reporter asked the fish a difficult question. It blew a bubble. The narrator described this as a groundbreaking announcement. Experts later confirmed it was simply a bubble.",
+    "Breaking news: the fish remains a fish. More at eleven."
+  ],
+  "correction": [
+    "Ending: We Apologize for Everything",
+    "The news desk issued a correction. The portal was not broken, the fish was not a licensed composer, and the narrator had not been formally promoted to director. Everything else was creative interpretation.",
+    "The news desk regrets the errors. The narrator regrets nothing."
+  ],
+  "farewell": [
+    "The final final final ending: A Little Universe for You",
+    "This is the last page. Really. We have travelled through portals, offended a fish, invented unnecessary departments, and turned an anniversary into a ridiculous little universe. But underneath the nonsense is a simple idea. Someone wanted to make another person laugh. Someone cared enough to turn a celebration into a whole adventure. Whatever path you took and whatever endings you discovered, this gift was meant to make you feel special. The story is yours. The laughter is yours. The next adventure is yours to write together. Happy anniversary.",
+    "The narrator hereby retires. Temporarily. The fish has already requested a spin-off."
   ]
 };
 export const anniversaryNote = 'There was never a wrong ending. The whole ridiculous adventure was made for someone worth celebrating. Happy anniversary! Now please let the narrator have a snack.';
