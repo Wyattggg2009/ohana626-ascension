@@ -4,12 +4,28 @@ const relays = [
   { id:'violet', label:'Violet relay', x:-2.8, z:-5, color:'#b9a0ff', note:'The portal is ready.' }
 ];
 
+const chimes = [
+  { id:'deep', label:'Deep chime', note:'A low note rolls through the cavern.', tone:220, x:-3.4,y:2.15,z:-3, color:'#8d90ff' },
+  { id:'middle', label:'Middle chime', note:'Jellyfish drift toward the warm middle note.', tone:330, x:0,y:2.35,z:-8, color:'#f2a1de' },
+  { id:'high', label:'High chime', note:'A bright note catches the light in the water.', tone:495, x:3.4,y:2.15,z:-4, color:'#6bf7db' }
+];
+const skyTargets = [
+  { id:'0',label:'The rings',body:'Icy fragments circle the planet. The telescope tracks them as they cross its lens.',
+    x:3.6,y:2.15,z:-4,color:'#ffc595',look:'middle' },
+  { id:'1',label:'The nebula',body:'Dust and gas glow violet where young stars light the cloud from within.',
+    x:-3.8,y:2.15,z:-4,color:'#c2a4ff',look:'high' },
+  { id:'2',label:'The moonrise',body:'A tiny moon slips above the ridge. From here, it looks close enough to touch.',
+    x:-.5,y:2.65,z:-7,color:'#9ee4ff',look:'low' }
+];
+
 const bridge = { location:'bridge', detail:'cinematic', ambience:'bridge' };
 export const sceneryPresets = {
   'Bridge':{ ...bridge, mode:'gate' },
   'Portal crossing':{ ...bridge, mode:'crossing' },
   'Valley lookout':{ mode:'horizon', location:'valley', detail:'cinematic', ambience:'valley', light:true },
-  'Courtyard':{ mode:'courtyard', detail:'cinematic', ambience:'courtyard' }
+  'Courtyard':{ mode:'courtyard', detail:'cinematic', ambience:'courtyard' },
+  'Tideglass Grotto':{ mode:'courtyard', location:'grotto', detail:'cinematic', ambience:'grotto' },
+  'Farline Observatory':{ mode:'courtyard', location:'observatory', detail:'cinematic', ambience:'observatory' }
 };
 
 export const practiceScenes = [
@@ -32,13 +48,36 @@ export const practiceScenes = [
   {
     kind:'story', title:'Explore the courtyard', chapter:4, theme:'amber', cue:'room',
     caption:'Step closer to the lantern or use the button below to inspect it.',
-    objects:[{ label:'Lantern', body:'This lantern marks the end of the practice route.' }],
+    objects:[{ label:'Lantern', body:'A tiny tide mark on the lantern points to the grotto under the courtyard.' }],
     world:{ ...sceneryPresets.Courtyard, points:[
       { id:'0', x:-1.5, y:2, z:-4, color:'#ffd78f', look:'lamp' }
-    ] }, next_label:'Finish practice'
+    ] }, next_label:'Descend to the grotto'
   },
+  ...expeditionScenes(),
   {
     kind:'end', title:'Practice complete',
-    beats:['Your event progress is saved separately. You can run this device check again from the premiere station.']
+    beats:['Take home the artwork from your last two stops.']
   }
 ];
+
+export function expeditionScenes(chapter) {
+  return [
+    {
+      kind:'puzzle', mechanic:'sequence', size:3, chapter:chapter ?? 5, theme:'cyan', cue:'room',
+      title:'Tideglass Grotto', objective:'Tune the tide chimes',
+      caption:'Play the notes that open the path to the observatory.',
+      clue:'Start where the tide is deepest, then rise to the surface, and settle halfway down.',
+      hints:['Try Deep, then High, then Middle. The labels give you the same clue as the sound.'],
+      options:chimes.map(({id,label,note})=>({id,label,note})),
+      world:{ ...sceneryPresets['Tideglass Grotto'], points:chimes },
+      solution:['deep','high','middle']
+    },
+    {
+      kind:'story', chapter:chapter ?? 6, theme:'indigo', cue:'piano', title:'Farline Observatory',
+      caption:'Choose a target and watch the telescope swing into position.',
+      objects:skyTargets.map(({label,body})=>({label,body})),
+      world:{ ...sceneryPresets['Farline Observatory'], points:skyTargets },
+      next_label:chapter === undefined ? 'Finish practice' : 'Return from the observatory'
+    }
+  ];
+}

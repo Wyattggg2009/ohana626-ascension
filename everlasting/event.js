@@ -1,4 +1,5 @@
-import { Atmosphere, Soundstage } from './atmosphere.js?v=locations';
+import { expeditionArt, expeditionImage } from './expedition-media.js';
+import { Atmosphere, Soundstage } from './atmosphere.js?v=expedition';
 import { calendar, downloadCertificate, sceneObjects, visualLayer } from './presentation.js';
 import { captionDuration, dateDials, isFilmScene, lights, linesFor, transcript } from './cinema.js';
 import { difficulties, html, preferences, savePreferences, settingsPanel } from './ui.js?v=locations';
@@ -9,6 +10,16 @@ const worldModes = new Set(['gate','crossing','horizon','afterglow','courtyard']
 const focusTitle = host => host.querySelector('[data-scene-title]')?.focus({ preventScroll:true });
 const paragraph = value => value ? `<p>${html(value)}</p>` : '';
 const buttons = (command, label, primary = false, more = '') => `<button type="button" class="ev-button ${primary ? 'ev-primary' : 'ev-secondary'}" data-run="${command}" ${more}>${label.replace(/ ↗$/,' <span aria-hidden="true">↗</span>')}</button>`;
+
+function expeditionPostcards() {
+  return `<section class="ev-postcards" aria-label="Expedition postcards">
+    ${Object.entries(expeditionArt).map(([location,{name,alt}])=>`<figure>
+      <img src="${expeditionImage(location,true)}" alt="${html(alt)}" width="768" height="256">
+      <figcaption><a class="ev-button ev-secondary" download="OHANA-626-${location}.webp"
+        href="${expeditionImage(location,false)}">Download ${html(name)} artwork</a></figcaption>
+    </figure>`).join('')}
+  </section>`;
+}
 
 export function noticePage(host, title, copy, links = '') {
   host.innerHTML = `<main class="ev ev-notice"><div><span class="ev-small ev-purple">OHANA–626 / PROJECT EVERLASTING</span>
@@ -40,7 +51,7 @@ class EventRun {
       if (!document.hidden) this.reload(true);
     }, { signal });
     if (this.practiceScenes) {
-      this.takePractice(0);
+      this.takePractice(this.practiceStart ?? 0);
       return;
     }
     this.poll = setInterval(() => {
@@ -66,6 +77,7 @@ class EventRun {
   get scene() { return this.state?.scene; }
   get options() { return this.scene.options ?? this.scene.nodes ?? []; }
   get quality() { return this.state?.safe ? 'Low' : this.settings.quality; }
+  get tidePuzzle() { return this.scene?.mechanic==='sequence' && this.scene.world?.location==='grotto'; }
   get field() { return this.scene?.kind === 'field'; }
   get gesture() { return this.scene?.mechanic === 'gesture'; }
   get dial() { return this.scene?.pace?.interaction === 'date' && this.state?.difficulty !== 4; }
@@ -188,6 +200,7 @@ class EventRun {
         : this.mode === 'preview' ? 'Return to Director Command' : 'Open the private collection';
       this.host.innerHTML = `<main class="ev ev-end" data-reduced="${this.settings.reduced}" data-scene-title tabindex="-1">
         <h1>${html(scene.title)}</h1>${(scene.beats ?? []).map(paragraph).join('')}
+        ${this.practiceScenes ? expeditionPostcards() : ''}
         <a class="ev-button ev-primary" href="${destination}">${label} ↗</a>
       </main>`;
       if (focus) focusTitle(this.host);
@@ -248,7 +261,7 @@ class EventRun {
             (this.state.modern ? buttons('solo','Continue in standalone mode') : '') : buttons('pause','Resume playback',true)}</div></div>` : ''}
       </section>
       ${settingsPanel(this.settings, this.state.safe, this.state.modern && this.mode === 'live' && !this.isReplay ? this.state : null)}
-      <p class="ev-run-status" role="status" data-run-status>${html(this.feedback ?? '')}</p>
+      ${this.tidePuzzle ? '' : `<p class="ev-run-status" role="status" data-run-status>${html(this.feedback ?? '')}</p>`}
     </main>`;
     const panel = this.host.querySelector('#ev-settings');
     panel.hidden = !previousOption;
@@ -257,6 +270,7 @@ class EventRun {
     this.world.pause(this.isPaused);
     this.loadMedia();
     if (hasWorld) this.loadCinema(scene.world);
+    else this.showExpeditionArt(this.host.querySelector('.ev-stage'));
     this.refreshCounter();
     this.scheduleCaption();
     if (focus) {
@@ -353,7 +367,8 @@ class EventRun {
       ? `${scene.window ? `<p class="ev-controls-hint" data-relay-clock>Relay window opens at your first selection · ${scene.window} seconds.</p>` : ''}
         <div class="ev-selected" data-selected></div><div class="ev-actions">
         ${buttons('verify', 'Verify sequence ↗', true, lock)}
-        ${buttons('clear', 'Clear')}${this.isReplay ? '' : buttons('hint','Hint')}</div>`
+        ${buttons('clear', 'Clear')}${this.isReplay ? '' : buttons('hint','Hint')}</div>
+        ${this.tidePuzzle ? `<p class="ev-tide-feedback" role="status" data-run-status>${html(this.feedback ?? '')}</p>` : ''}`
       : ['cipher','evidence'].includes(scene.mechanic)
         ? (this.isReplay ? '' : buttons('hint','Hint'))
         : scene.kind === 'response' ? '' : this.storyControls();
@@ -419,6 +434,13 @@ class EventRun {
     this.host.querySelector('[data-run="world-play"]')?.remove();
     this.cinema?.pause(this.isPaused || document.hidden);
   }
+  showExpeditionArt(stage) {
+    if (!stage || stage.classList.contains('ev-stage-art')) return;
+    const image=expeditionImage(this.scene.world?.location,this.quality==='Low');
+    if (!image) return;
+    stage.classList.add('ev-expedition-art');
+    stage.querySelector('.ev-stage-back').style.setProperty('--ev-expedition-image',`url("${image}")`);
+  }
   async loadCinema(spec) {
     const stage=this.host.querySelector('.ev-stage');
     const surface=stage.querySelector('[data-world-surface]');
@@ -430,17 +452,18 @@ class EventRun {
       this.cinema=undefined;
       stage.classList.remove('ev-has-3d');
       controls.hidden=true;
+      this.showExpeditionArt(stage);
       this.world.pause(this.isPaused || document.hidden);
     };
     try {
-      const {CinemaWorld}=await import('./cinema-world.js?v=locations');
+      const {CinemaWorld}=await import('./cinema-world.js?v=expedition');
       if (this.closed || !stage.isConnected) return;
       stage.classList.add('ev-has-3d');
       controls.hidden=false;
       this.cinema=new CinemaWorld(canvas,spec,{
         quality:this.quality,reduced:this.settings.reduced,pose:this.cinemaPose,
         markers:new Map([...stage.querySelectorAll('[data-world-point]')].map(button=>[button.dataset.worldPoint,button])),
-        selected:this.gesture?this.selected:undefined,
+        selected:this.selected,
         activeSpot:Number.isInteger(this.object)?String(this.object):this.selected.at(-1),
         lightStatus:state=>this.say(state==='arrived' ? 'The constellation is glowing.' : 'Follow the light to the sky.'),
         cue:name=>this.sound.cue(name),fallback
@@ -513,6 +536,7 @@ class EventRun {
     if (area) area.textContent = message;
   }
   updateSelection() {
+    this.cinema?.selectStations(this.selected);
     this.host.querySelectorAll('[data-node]').forEach(el => el.setAttribute('aria-pressed', this.selected.includes(el.dataset.node)));
     const work = this.host.querySelector('[data-selected]');
     if (work) work.textContent = this.selected.map(id => this.options.find(option => option.id === id)?.label ?? id).join(' → ');
@@ -526,12 +550,15 @@ class EventRun {
   }
   node(id) {
     const option = this.options.find(item => item.id === id);
-    if (!option || this.isPaused) return;
+    if (!option || this.isPaused || (this.practiceScenes && this.scene.solution && this.selected.includes(id))) return;
     this.cinema?.focusSpot(id);
     if (this.field) this.move(Number(option.x), Number(option.y));
     if (this.scene.size === 1) this.selected = [id];
     else if (this.selected.length < this.scene.size) this.selected.push(id);
-    this.sound.cue();
+    const points=this.scene.world?.points;
+    const tone=Array.isArray(points) ? points.find(point=>point?.id===id)?.tone : undefined;
+    if (Number.isFinite(tone) && tone>=100 && tone<=1600) this.sound.chime(tone);
+    else this.sound.cue();
     this.updateSelection();
     this.say(option.note ?? '');
     if (this.scene.window && !this.round && this.selected.length === 1) {
@@ -689,6 +716,10 @@ class EventRun {
       await this.act(answer);
     }
     if (action === 'hint') {
+      if (this.practiceScenes) {
+        this.say(this.scene.hints?.[0] ?? 'Look for a clue beside the stations.');
+        return;
+      }
       try {
         const state = await this.api('hint', { revision:this.state.revision });
         if (state.scene) {
@@ -813,7 +844,20 @@ class EventRun {
   async act(answer) {
     if (this.busy || this.pending || this.isPaused) return;
     if (this.practiceScenes) {
-      if (this.state.position < this.practiceScenes.length-1) this.takePractice(this.state.position+1);
+      const expected = this.scene.solution;
+      if (expected && (!Array.isArray(answer) || expected.length !== answer.length ||
+        !expected.every((id,index)=>id===answer[index]))) {
+        this.selected = [];
+        this.cinema?.focusSpot();
+        this.updateSelection();
+        this.sound.cue('impact');
+        this.say('The chimes are out of order. Try the clue or ask for a hint.');
+        return;
+      }
+      if (this.state.position < this.practiceScenes.length-1) {
+        this.takePractice(this.state.position+1);
+        if (expected) this.sound.cue('resolve');
+      }
       return;
     }
     if (this.isReplay) {

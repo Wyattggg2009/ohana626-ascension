@@ -446,3 +446,18 @@ body:has(.ev) #app { min-height:100vh; }
 }
 
 .ev-media-results { margin:8px 0 0; padding-inline-start:21px; font-size:13px; color:var(--ev-sub); overflow-wrap:anywhere; }
+
+.ev-run .ev-expedition-art:not(.ev-stage-art) .ev-stage-back {
+  background-image:linear-gradient(0deg,#0b0916 2%,#0b0916a8 36%,transparent 78%),var(--ev-expedition-image);
+  background-position:center 35%;
+}
+.ev-postcards {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(12px,3vw,28px);
+  width:min(100%,880px); margin-top:12px;
+}
+.ev-postcards figure { margin:0; min-width:0; }
+.ev-postcards img { display:block; width:100%; height:auto; aspect-ratio:3/1; object-fit:cover; border:1px solid #70687d; border-radius:8px; }
+.ev-postcards .ev-button { margin-top:10px; white-space:normal; }
+@media (max-width:560px) { .ev-postcards { grid-template-columns:1fr; } }
+
+.ev-tide-feedback { min-height:1.35em; margin-top:12px; color:var(--stage); font-size:14px; }

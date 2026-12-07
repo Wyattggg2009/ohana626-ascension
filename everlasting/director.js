@@ -1,7 +1,7 @@
 import { difficulties, easternTime, html, stationHeader } from './ui.js';
-import { sceneryPresets } from './practice.js';
+import { expeditionScenes, sceneryPresets } from './practice.js';
 import { acceptedMedia, draftMedia, uploadPlan } from './private-media.js';
-import { downloadReport, noticePage } from './event.js?v=premiere-prep';
+import { downloadReport, noticePage } from './event.js?v=expedition';
 
 function action(command, name, extra = '') {
   return `<button type="button" class="ev-button ev-secondary" data-command="${command}" ${extra}>${name}</button>`;
@@ -114,7 +114,8 @@ export function mountDirector(host, { request, upload, checkMedia }) {
             <textarea id="ev-content" data-content spellcheck="false" rows="12">${html(draftText ?? JSON.stringify(settings.draft,null,2))}</textarea>
             <button type="submit" class="ev-button ev-primary">Save private draft</button>
           </form>
-          <div class="ev-actions">${action('publish','Publish to rehearsal')}${action('download','Export draft')}</div>
+          <div class="ev-actions">${action('publish','Publish to rehearsal')}${action('download','Export draft')}
+            ${data.modern ? action('append_expedition','Add bonus expedition') : ''}</div>
         </section>
         <section class="ev-desk-card"><h2>Media and recovery</h2>
           <form class="ev-form" data-desk="media">
@@ -184,6 +185,33 @@ export function mountDirector(host, { request, upload, checkMedia }) {
       if (key === 'counter_since') return `<label for="ev-scene-${key}">${label}</label><input id="ev-scene-${key}" data-field="${key}" type="date" value="${html(value)}">`;
       return `<label for="ev-scene-${key}">${label}</label><textarea id="ev-scene-${key}" data-field="${key}" rows="${['letter','beats','photos'].includes(key) ? 3 : 1}">${html(value)}</textarea>`;
     }).join('') : '<p>Import a scene package to edit individual scenes.</p>';
+  }
+  function appendExpedition() {
+    const scenes=parseDraft();
+    const ending=scenes.at(-1);
+    const status=host.querySelector('.ev-command-result');
+    if (ending?.kind!=='end' || !/^([1-9]|10)$/.test(ending.chapter)) {
+      status.textContent='Load a draft with a valid ending before adding the expedition.';
+      return;
+    }
+    if (scenes.some(scene=>scene.section==='Bonus expedition')) {
+      status.textContent='This draft already has the bonus expedition.';
+      return;
+    }
+    const bonus=expeditionScenes(Number(ending.chapter)).map(scene=>({ ...scene, section:'Bonus expedition' }));
+    const next=[...scenes.slice(0,-1),...bonus,ending];
+    const text=JSON.stringify(next,null,2);
+    if (next.length>100 || new TextEncoder().encode(JSON.stringify(next)).length>400000) {
+      status.textContent='The expedition would exceed the draft limit of 100 scenes or 400 KB.';
+      return;
+    }
+    const editor=host.querySelector('#ev-content');
+    editor.value=text;
+    editor.dispatchEvent(new Event('input',{bubbles:true}));
+    draftIndex=scenes.length-1;
+    showDraftFields();
+    host.querySelector('#ev-edit-scene').focus();
+    status.textContent='Added the grotto and observatory before the ending. Save the draft to validate them.';
   }
   function renderMedia() {
     host.querySelector('[data-upload-status]').textContent = uploadStatus;
@@ -441,6 +469,7 @@ export function mountDirector(host, { request, upload, checkMedia }) {
     const command = event.target.closest('[data-command]')?.dataset.command;
     if (!command || busy) return;
     if (command === 'refresh') return refresh();
+    if (command === 'append_expedition') return appendExpedition();
     if (command === 'check_media') {
       busy = true;
       try { await verifyMedia(); }

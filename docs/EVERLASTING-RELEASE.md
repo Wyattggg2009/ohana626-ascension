@@ -5,7 +5,8 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 | Route | Audience |
 | --- | --- |
 | `#/everlasting` | Premiere teaser and device checks |
-| `#/everlasting/practice` | Four interactive device checks using the public 3D assets |
+| `#/everlasting/practice` | Six interactive scenes using the public 3D assets |
+| `#/everlasting/practice/expedition` | Start at the grotto and continue to the observatory |
 | `#/everlasting/play` | Cleared players after server authorization |
 | `#/everlasting/command` | Director settings and rehearsal |
 | `#/finale-rehearsal` and `#/everlasting/rehearse` | Isolated Director session |
@@ -28,10 +29,12 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 
 ## Premiere preparation
 
-- Open **Play the 3D device rehearsal** at the Premiere station. The route uses sample scenes to check the bridge relays, the portal transition, the valley light, and courtyard exploration. It uses the same 3D renderer and playback settings as the premiere. It works without a Supabase session and offers illustrated playback and captions on devices without WebGL 2.
+- Open **Play the 3D device rehearsal** at the Premiere station. The route uses sample scenes to check the bridge relays, the portal transition, the valley light, courtyard exploration, the Tideglass Grotto chimes, and the Farline Observatory telescope. It uses the same 3D renderer and playback settings as the premiere. It works without a Supabase session and offers illustrated playback and captions on devices without WebGL 2.
 - In **Director Command → Media and recovery**, select multiple narration or image files and enter a destination folder, such as `narration/premiere-v2/`. The private bucket accepts files up to 25 MB each. The results list shows each uploaded path and any file that needs to be retried. The single-file form also accepts an exact path. Use a new path for updated media used by a saved release.
+- Select **Add bonus expedition** to put the grotto chime puzzle and observatory telescope before the ending of the current draft. The two stops are added in the editor. Save and publish the private draft to rehearsal to try them alongside the rest of the event. Existing runs stay attached to their published release.
 - For a scene without existing 3D scenery, select a location under **Add 3D scenery** in the scene editor. Preview the saved release to check the lighting, camera and timing alongside the scene's dialogue.
 - Add the returned paths to the appropriate scene fields, then choose **Check draft media**. It checks the paths in the current editor, including narration, artwork, and photos, and identifies scenes that reference unavailable files. Rehearse the saved release with the actual recordings to confirm playback and check that captions match.
+- Grotto and observatory artwork and ambient audio load when the player reaches those scenes. Low graphics uses smaller panoramas and floor textures. The device rehearsal ends with downloadable panorama artwork.
 - The device rehearsal covers the public visuals. Before the premiere, verify the private release and media with actual Director and player logins. Confirm the intended Eastern launch time and run the private rehearsal on the devices that will be used for the event.
 
 ## Branch and data recovery

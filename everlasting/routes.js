@@ -1,9 +1,9 @@
-import { mountTeaser } from './teaser.js?v=premiere-prep';
-import { mountRun, noticePage } from './event.js?v=premiere-prep';
-import { mountDirector } from './director.js?v=premiere-prep';
+import { mountTeaser } from './teaser.js?v=expedition';
+import { mountRun, noticePage } from './event.js?v=expedition';
+import { mountDirector } from './director.js?v=expedition';
 import { checkPrivateMedia } from './private-media.js';
 import { practiceScenes } from './practice.js';
-import { mountMuseum } from './museum.js?v=locations';
+import { mountMuseum } from './museum.js?v=expedition';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const signIn = '<a class="ev-button ev-primary" href="#/login">Secure sign in ↗</a>';
@@ -30,7 +30,10 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
     return url;
   };
   if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
-  if (route === '/everlasting/practice') return mountRun(host,{ mode:'practice',practiceScenes });
+  if (route === '/everlasting/practice' || route === '/everlasting/practice/expedition') {
+    const practiceStart=route.endsWith('/expedition') ? practiceScenes.findIndex(scene=>scene.world?.location==='grotto') : 0;
+    return mountRun(host,{ mode:'practice',practiceScenes,practiceStart });
+  }
   if (!role) {
     noticePage(host,'OHANA clearance required','Sign in with your existing agent name and password.',signIn + exit);
     return () => {};
