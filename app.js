@@ -1,3 +1,5 @@
+import { countdownMarkup, mountCountdown } from './everlasting/countdown.js';
+import { eventRole, eventSignInTarget } from './everlasting/entry.js';
 import { MISSIONS } from './season20.js';
 import { EASY_BOLTS } from './easy-bolts.js';
 import { BOLT_LEVELS, makeBolt } from './bolt-difficulty.js';
@@ -12,14 +14,14 @@ const types=[['dispatch','✉','DISPATCH'],['registry','♙','REGISTRY'],['surve
 const typeName=k=>types.find(x=>x[0]===k)?.[2]||k;
 const one=d=>MISSIONS.find(x=>x.id===Number(d));
 const url=()=>{try{return decodeURIComponent((location.hash||'#/').slice(1))}catch{return '/dashboard'}};
-const isEverlasting=p=>p==='/finale-rehearsal'||p==='/everlasting'||p.startsWith('/everlasting/');
+const isEverlasting=p=>p==='/'||p==='/finale-rehearsal'||p==='/everlasting'||p.startsWith('/everlasting/');
 const go=p=>{if(location.hash!=='#'+p)location.hash='#'+p;else render()};
 const START=Date.UTC(2026,10,25,5); // 00:00 November 25 EST; automatic daily unlock.
 const openTime=n=>START+(n-1)*86400000;
 const dateStr=n=>new Date(openTime(n)).toLocaleString('en-US',{timeZone:'America/New_York',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})+' Eastern';
 let client=null,snapshot=null,busy=false,notice='',noticeBad=false,selected='player',vaultContent=null,hintText={},loginError='';
 let worldCache={},worldLoading={},miniSession=null,movieStarted=false;
-let eventRoute='', eventUnmount;
+let eventRoute='', eventUnmount, stopPremiereCard;
 async function loadWorld(day){
  if(!prepared()||worldCache[day]||worldLoading[day]||(role()==='player'&&!allow(day)))return;
  worldLoading[day]=true;
@@ -45,9 +47,11 @@ const difficulty=()=>BOLT_LEVELS.some(x=>x.id===snapshot?.bolt_difficulty)?snaps
 const difficultyName=()=>BOLT_LEVELS.find(x=>x.id===difficulty())?.label||'Easy';
 function shell(content,here=''){const admin=role()==='admin',links=admin?[['/admin','⌂ CONTROL'],['/world-editor/1','✎ STORY EDITOR'],['/director/1','✦ PREVIEW'],['/finale-rehearsal','▶ FINALE'],['/everlasting/command','◇ EVERLASTING']]:[['/dashboard','⌂ HOME'],['/worlds','✧ WORLDS'],['/cases','◇ CHAPTERS'],['/board','◈ COLLECTIBLES'],['/vault','♡ STORYBOOK'],['/everlasting','◇ PREMIERE']];
  root.innerHTML='<div class="shell"><header class="top"><a class="identity" href="#'+(admin?'/admin':'/dashboard')+'"><img alt="" src="emblem.svg"><span>PROJECT OHANA-626<small>THE ENCHANTED MULTIVERSE / 2026</small></span></a><nav class="top-nav">'+links.map(([u,t])=>'<a class="nav-pill '+(here===u?'active':'')+'" href="#'+u+'">'+t+'</a>').join('')+'<a class="nav-pill" href="training.html">◉ TRAINING</a><button class="tiny" data-act="logout">EXIT</button></nav></header>'+toast()+(!prepared()?'<div class="warning"><strong>DIRECTOR SETUP REQUIRED:</strong> the November 25–December 14 database migration has not been run yet. The 20-day puzzle answers cannot be checked until Wyatt updates Supabase. The training simulator still works. <a href="training.html">Open training ↗</a></div>':'')+'<main>'+content+'</main><footer>20 MAGICAL ADVENTURES / NOV 25 – DEC 14 / MADE BY WYATT FOR BUNNY ♡</footer></div>';
+ const countdown=root.querySelector('[data-premiere-countdown]');
+ if(countdown)stopPremiereCard=mountCountdown(countdown,()=>rpc('everlasting_signal'));
  refreshLiveShare(admin?'admin':'player');
 }
-function login(){unmountLiveFinale();root.innerHTML='<div class="login-wrap"><section class="login-intro"><div class="kicker">A MAGICAL INVITATION / FROM WYATT TO BELLA</div><h1>TWENTY DAYS.<br><span class="accent">FIVE WORLDS.</span></h1><p>Hey Bunny! Wyatt made you an adventure. Stitch has tangled up the magical worlds, the memories are vanishing, and you are the only one who can help. Explore, solve the mysteries, laugh at the chaos, and discover the surprise on December 14.</p><span class="tag">NOV 25 – DEC 14, 2026 / FOR BELLA ♡</span><div style="margin-top:22px"><a class="secondary" href="training.html">✦ PRACTICE IN THE TRAINING SIMULATOR ↗</a> <a class="secondary" href="#/everlasting">DECEMBER 14 PREMIERE ↗</a></div></section><section class="form-card"><div class="kicker">WELCOME TO THE STORYBOOK</div><h2>Your adventure is waiting.</h2><p>Choose your identity and enter your existing game password.</p>'+(loginError?'<div class="toast bad">'+e(loginError)+'</div>':'')+'<form id="login-form"><div class="role-select"><label><input type="radio" name="agent" value="player" '+(selected==='player'?'checked':'')+'> BELLA / BUNNY</label><label><input type="radio" name="agent" value="admin" '+(selected==='admin'?'checked':'')+'> WYATT / DIRECTOR</label></div><label class="field-label" for="login-pass">YOUR SECRET PASSWORD</label><input id="login-pass" type="password" class="field" name="pass" autocomplete="current-password" minlength="6" required placeholder="Enter your password"><button class="cta" type="submit">OPEN THE STORYBOOK ↗</button></form><p style="margin-top:15px;font-size:.72rem">A private game for Bella. No emails are sent by this website.</p></section></div>';}
+function login(){const expected=eventRole(eventSignInTarget(url())??url());if(expected)selected=expected;unmountLiveFinale();root.innerHTML='<div class="login-wrap"><section class="login-intro"><div class="kicker">A MAGICAL INVITATION / FROM WYATT TO BELLA</div><h1>TWENTY DAYS.<br><span class="accent">FIVE WORLDS.</span></h1><p>Hey Bunny! Wyatt made you an adventure. Stitch has tangled up the magical worlds, the memories are vanishing, and you are the only one who can help. Explore, solve the mysteries, laugh at the chaos, and discover the surprise on December 14.</p><span class="tag">NOV 25 – DEC 14, 2026 / FOR BELLA ♡</span><div style="margin-top:22px"><a class="secondary" href="training.html">✦ PRACTICE IN THE TRAINING SIMULATOR ↗</a> <a class="secondary" href="#/everlasting">DECEMBER 14 PREMIERE ↗</a></div></section><section class="form-card"><div class="kicker">WELCOME TO THE STORYBOOK</div><h2>Your adventure is waiting.</h2><p>Choose your identity and enter your existing game password.</p>'+(loginError?'<div class="toast bad">'+e(loginError)+'</div>':'')+'<form id="login-form"><div class="role-select"><label><input type="radio" name="agent" value="player" '+(selected==='player'?'checked':'')+'> BELLA / BUNNY</label><label><input type="radio" name="agent" value="admin" '+(selected==='admin'?'checked':'')+'> WYATT / DIRECTOR</label></div><label class="field-label" for="login-pass">YOUR SECRET PASSWORD</label><input id="login-pass" type="password" class="field" name="pass" autocomplete="current-password" minlength="6" required placeholder="Enter your password"><button class="cta" type="submit">OPEN THE STORYBOOK ↗</button></form><p style="margin-top:15px;font-size:.72rem">A private game for Bella. No emails are sent by this website.</p></section></div>';}
 
 function configError(message){root.innerHTML='<main class="login-wrap"><section class="form-card"><h2>Signal interrupted</h2><p>'+e(message)+'</p><button class="cta" onclick="location.reload()">RETRY ↗</button><a class="secondary" href="training.html">PLAY TRAINING INSTEAD ↗</a></section></main>'}
 async function rpc(name,args={}){if(!client)throw Object.assign(Error('Supabase connection unavailable.'),{code:'NETWORK'});const {data,error}=await client.rpc(name,args);if(error)throw Object.assign(Error(error.message||'Federation server error.'),{code:error.code || (error.message?.includes('fetch') ? 'NETWORK' : 'RPC')});return data}
@@ -59,8 +63,8 @@ function mini(m){
 function home(){
  const m=nextCase(),done=count(),z=zoneFor(m.id),messages=(snapshot?.notes||[]);
  const body='<section class="hero"><span class="tag">✦ A PERSONAL GIFT FROM WYATT · NOV 25 – DEC 14</span><div class="kicker" style="margin-top:17px">BELLA / BUNNY / KEEPER OF STORIES</div><h1>YOUR STORY.<br><span class="accent">YOUR MAGIC.</span></h1><p>Stitch broke the portals between five worlds. Help your favorite characters, solve real mysteries, and uncover the little things Wyatt remembered about you. Every adventure brings you closer to the movie he made just for Bella.</p><div class="hero-actions"><a class="cta" href="#/case/'+m.id+'">✦ '+(allow(m.id)?'CONTINUE YOUR ADVENTURE':'SEE YOUR NEXT CHAPTER')+' ↗</a><a class="secondary" href="#/worlds">EXPLORE WORLD MAP</a></div></section>'
- +'<div class="stats">'+stat('STORY SPARKS',done+' / 20')+stat('ARCHIVE SEALS',Math.min(60,done*3+(solved(m.id)?0:stage(m.id)))+' / 60')+stat('CURRENT WORLD',z.short)+stat('MOVIE PREMIERE','DEC 14')+'</div>'
- +'<section class="sheet"><div class="kicker">OHANA–626 / DECEMBER 14</div><h2>The Final Transmission</h2><p>Twenty days. One investigation. One final truth. Everything changes December 14.</p><div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN THE PREMIERE STATION ↗</a><span id="premiere-archive-link"></span></div></section>'
+ +'<div class="stats">'+stat('STORY SPARKS',done+' / 20')+stat('ARCHIVE SEALS',Math.min(60,done*3+(solved(m.id)?0:stage(m.id)))+' / 60')+stat('CURRENT WORLD',z.short)+'</div>'
+ +premiereCard()
  +portalMap({canPlay:allow,completed:solved})
  +'<div class="section-title"><span>YOUR NEXT ADVENTURE</span><a href="#/cases">ALL TWENTY CHAPTERS ↗</a></div>'
  +worldHero(m.id)
@@ -69,10 +73,7 @@ function home(){
  +'<div class="section-title"><span>RECENT AND UPCOMING CHAPTERS</span></div><div class="cards">'+MISSIONS.slice(Math.max(0,m.id-2),Math.min(20,m.id+3)).map(mini).join('')+'</div>'
  +'<div class="section-title"><span>OPTIONAL / WATCH TOGETHER</span></div>'+renderLiveShare('player');
  shell(body,'/dashboard');
- const archiveSlot=document.getElementById('premiere-archive-link');
- rpc('everlasting_call',{p_action:'availability'}).then(access=>{
-  if(access?.completed&&archiveSlot?.isConnected)archiveSlot.innerHTML='<a class="secondary" href="#/everlasting/archive">MEMORY ARCHIVE ↗</a>';
- }).catch(()=>{});
+ showPremiereArchiveLink();
 }
 function allCases(){shell('<div class="page-title"><div class="kicker">YOUR ADVENTURE / NOV 25 – DEC 14</div><h1>Twenty <span class="accent">magical chapters.</span></h1><p>New chapters arrive daily. Complete the previous main mystery, or revisit anything you have already restored.</p></div>'+ZONES.map(z=>'<div class="section-title"><span>'+z.icon+' '+e(z.name)+'</span><small>'+e(z.dates)+'</small></div><div class="cards">'+MISSIONS.slice(z.start-1,z.end).map(mini).join('')+'</div>').join(''),'/cases')}
 function worldsPage(){shell('<div class="page-title"><div class="kicker">THE ENCHANTED MULTIVERSE / FIVE WORLDS</div><h1>Your magical <span class="accent">world map.</span></h1><p>Follow the portals, meet new friends, collect twenty Story Sparks and five World Keys, and unlock the movie made for Bella.</p></div>'+portalMap({canPlay:allow,completed:solved})+'<div class="section-title"><span>EVERY CHAPTER</span></div><div class="cards">'+MISSIONS.map(mini).join('')+'</div>','/worlds')}
@@ -129,14 +130,34 @@ function board(){
  shell('<div class="page-title"><div class="kicker">YOUR MEMORY COLLECTION / 20 STORY SPARKS</div><h1>Every world holds <span class="accent">a little magic.</span></h1><p>Restore an archive each day to earn one letter. Find bonus sparks and play the optional minigames for extra keepsakes.</p></div><div class="letter-grid">'+MISSIONS.map(m=>'<div class="'+(solved(m.id)?'lit':'')+'"><small>'+pad(m.id)+'</small><strong>'+(solved(m.id)?e(stamps['d'+m.id]||'?'):'?')+'</strong></div>').join('')+'</div>'+portalMap({canPlay:allow,completed:solved})+'<div class="section-title"><span>YOUR ADVENTURE JOURNAL</span></div><div class="cards">'+MISSIONS.map(mini).join('')+'</div>','/board')
 }
 
-function vault(){const n=count(),unlocked=!!profile().vault_unlocked;const letters=MISSIONS.map(m=>'<div class="'+(solved(m.id)?'lit':'')+'"><small>'+pad(m.id)+'</small><strong>'+(solved(m.id)?e(profile().fragments?.['d'+m.id]||'?'):'?')+'</strong></div>').join('');shell('<div class="page-title"><div class="kicker">DECEMBER 14 / THE FINAL AUTHORIZATION</div><h1>THE SKY <span class="accent">REMEMBERS.</span></h1><p>Recover twenty memories to request final authorization.</p></div><div class="stats">'+stat('MEMORIES',n+' / 20')+stat('VAULT STATUS',unlocked?'UNSEALED':'SEALED')+stat('LIVE EVENT','38 SCENES')+stat('RELEASE','DEC 14')+'</div><div class="sheet"><div class="kicker">TWENTY-LETTER MEMORY CIPHER</div><div class="letter-grid" style="margin:16px 0">'+letters+'</div>'+(unlocked?'<div class="success">FINAL VAULT UNSEALED ♡</div><a class="cta" href="#/everlasting">▶ OPEN THE PREMIERE STATION</a>':n>=20?'<p>Read all twenty stamps in day order. Remove spaces.</p><form id="vault-form" style="display:grid;gap:10px;max-width:420px;margin-top:16px"><input class="field" name="key" required maxlength="30" placeholder="Twenty-letter memory phrase"><button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>UNSEAL THE FINAL VAULT ↗</button></form>':'<p>Recover all twenty cases to activate the final cipher. The ending stays sealed until December 14.</p>')+'</div>'+(vaultContent?'<section class="sheet"><div class="kicker">MESSAGE RECOVERED / FROM WYATT</div><h2>'+e(vaultContent.heading||'For Bella')+'</h2><p style="white-space:pre-wrap">'+e(vaultContent.letter||'')+'</p><a class="cta" href="#/everlasting">▶ OPEN THE PREMIERE STATION</a></section>':'') ,'/vault')}
+function premiereCard(){
+ return '<section class="sheet"><div class="kicker">PROJECT EVERLASTING</div><h2>The Final Transmission</h2>'+countdownMarkup()
+  +'<div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN THE PREMIERE STATION ↗</a><span id="premiere-archive-link"></span></div></section>';
+}
+function showPremiereArchiveLink(){
+ const archiveSlot=document.getElementById('premiere-archive-link');
+ rpc('everlasting_call',{p_action:'availability'}).then(access=>{
+  if(access?.completed&&archiveSlot?.isConnected)archiveSlot.innerHTML='<a class="secondary" href="#/everlasting/archive">MEMORY ARCHIVE ↗</a>';
+ }).catch(()=>{});
+}
+function vault(){
+ const n=count(),unlocked=!!profile().vault_unlocked;
+ const letters=MISSIONS.map(m=>'<div class="'+(solved(m.id)?'lit':'')+'"><small>'+pad(m.id)+'</small><strong>'+(solved(m.id)?e(profile().fragments?.['d'+m.id]||'?'):'?')+'</strong></div>').join('');
+ shell('<div class="page-title"><div class="kicker">THE FINAL AUTHORIZATION</div><h1>THE SKY <span class="accent">REMEMBERS.</span></h1><p>Recover twenty memories to request final authorization.</p></div>'
+  +'<div class="stats">'+stat('MEMORIES',n+' / 20')+stat('VAULT STATUS',unlocked?'UNSEALED':'SEALED')+'</div>'
+  +'<div class="sheet"><div class="kicker">TWENTY-LETTER MEMORY CIPHER</div><div class="letter-grid" style="margin:16px 0">'+letters+'</div>'
+  +(unlocked?'<div class="success">FINAL VAULT UNSEALED ♡</div>':n>=20?'<p>Read all twenty stamps in day order. Remove spaces.</p><form id="vault-form" style="display:grid;gap:10px;max-width:420px;margin-top:16px"><input class="field" name="key" required maxlength="30" placeholder="Twenty-letter memory phrase"><button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>UNSEAL THE FINAL VAULT ↗</button></form>':'<p>Recover all twenty cases to activate the final cipher.</p>')+'</div>'
+  +(vaultContent?'<section class="sheet"><div class="kicker">MESSAGE RECOVERED / FROM WYATT</div><h2>'+e(vaultContent.heading||'For Bella')+'</h2><p style="white-space:pre-wrap">'+e(vaultContent.letter||'')+'</p></section>':'')
+  +premiereCard(),'/vault');
+ showPremiereArchiveLink();
+}
 function admin(){
  const p=profile(),n=count(),events=snapshot?.events||[];
  shell('<div class="page-title"><div class="kicker">WYATT / PRIVATE DIRECTOR CONTROL</div><h1>The <span class="accent">magic workshop.</span></h1><p>Preview all twenty adventures, write Bella’s private story chapters, prepare surprises, and monitor progress. Screen sharing always requires Bella’s permission.</p></div>'
  +'<div class="stats">'+stat('STORY SPARKS',n+' / 20')+stat('CURRENT ACTIVITY',p.current_page||'NOT ONLINE')+stat('LAST UPDATE',p.last_seen?new Date(p.last_seen).toLocaleString():'UNKNOWN')+stat('TEST MODE',snapshot?.test_mode?'ON':'OFF')+'</div>'
  +'<div class="director-grid"><section class="sheet"><div class="kicker">PREVIEW THE ADVENTURE</div><h2>Every magical chapter</h2><p>View the puzzle evidence without using Bella’s player account.</p><select id="director-day" class="field" style="margin:13px 0">'+MISSIONS.map(m=>'<option value="'+m.id+'">'+pad(m.id)+' / '+e(chapterFor(m.id).title)+'</option>').join('')+'</select><div class="director-actions"><button data-act="preview" class="cta">PREVIEW CASE ↗</button><button data-act="edit-story" class="secondary">EDIT PRIVATE STORY ✎</button></div></section>'
- +'<section class="sheet"><div class="kicker">PROJECT EVERLASTING</div><h2>Premiere and rehearsal</h2><p>Prepare the new premiere, set difficulty, and preview scenes privately.</p><div style="margin-top:15px"><a class="cta" href="#/everlasting/command">OPEN DIRECTOR COMMAND ↗</a><a class="secondary" href="#/finale-rehearsal">REHEARSE EVERLASTING ↗</a></div></section>'
- +'<section class="sheet"><div class="kicker">THE MOVIE MADE FOR BELLA</div><h2>December 14 finale</h2><p>Rehearse the existing interactive 38-scene finale with a new enchanted-multiverse introduction. Bella’s actual finale remains locked.</p><div style="margin-top:15px"><a class="cta" href="#/legacy-finale-rehearsal">▶ REHEARSE THE ORIGINAL MOVIE</a></div></section>'
+ +'<section class="sheet"><div class="kicker">PROJECT EVERLASTING</div><h2>Premiere and rehearsal</h2><p>Set the difficulty, prepare the premiere, and preview scenes privately.</p>'+countdownMarkup()+'<div style="margin-top:15px"><a class="cta" href="#/everlasting/command">OPEN DIRECTOR COMMAND ↗</a><a class="secondary" href="#/finale-rehearsal">REHEARSE EVERLASTING ↗</a></div></section>'
+ +'<section class="sheet"><div class="kicker">THE MOVIE MADE FOR BELLA</div><h2>Original film</h2><p>Rehearse the original 38-scene film. Players can revisit it from the Memory Archive after the premiere.</p><div style="margin-top:15px"><a class="cta" href="#/legacy-finale-rehearsal">▶ REHEARSE THE ORIGINAL MOVIE</a></div></section>'
  +'<section class="sheet bolt-director-panel"><div class="kicker">♡ WYATT’S PRIVATE CHALLENGE CONTROL</div><h2>Adjust Bella’s puzzle difficulty</h2><p>Pick a difficulty for all remaining unsolved BOLTs. Completed seals stay completed, the story stays the same, and the voice recordings are untouched.</p><form id="director-difficulty-form"><label class="field-label" for="bolt-level">PUZZLE DIFFICULTY</label><select class="field" id="bolt-level" name="difficulty" required>'+BOLT_LEVELS.map(d=>'<option value="'+e(d.id)+'" '+(difficulty()===d.id?'selected':'')+'>'+e(d.label)+' — '+e(d.detail)+'</option>').join('')+'</select><p class="bolt-level-note">Current difficulty: <strong>'+e(difficultyName())+'</strong>. This applies to Bella’s next unfinished question; it never unlocks future dates by itself.</p><button class="cta" type="submit">APPLY DIFFICULTY ♡</button></form></section>'
   +'<section class="sheet"><div class="kicker">DIRECTOR CONTROLS</div><h2>Unlocks and testing</h2><p>Test Mode bypasses the daily dates. Turn it off before Bella plays. Reset erases saved story choices, bonus badges, and main puzzle progress.</p><div class="director-actions"><button class="secondary" data-act="'+(snapshot?.test_mode?'test-off':'test-on')+'">'+(snapshot?.test_mode?'DISABLE TEST MODE':'ENABLE TEST MODE')+'</button><button class="secondary" data-act="complete">MARK SELECTED DAY DONE</button><button class="secondary" data-act="reset">RESET BELLA’S GAME</button></div></section>'
  +'<section class="sheet"><div class="kicker">PERSONAL MESSAGE / NOT AN EMAIL</div><h2>Send Bella a note in her game</h2><form id="director-note-form"><textarea class="field" name="message" required maxlength="500" rows="4" placeholder="A little message from Wyatt…"></textarea><button class="cta" type="submit">SAVE PRIVATE NOTE ♡</button></form></section>'
@@ -159,11 +180,12 @@ function worldEditor(day){
 function movie(preview){
  if(preview&&role()!=='admin'){go('/dashboard');return}
  if(!preview&&!profile().vault_unlocked){shell('<div class="page-title"><h1>THE MOVIE <span class="accent">IS STILL SEALED.</span></h1><p>Restore twenty Story Sparks and unlock the final storybook first.</p><a class="cta" href="#/vault">BACK TO THE STORYBOOK ↗</a></div>');return}
+ document.body.classList.add('ohana-in-movie');
  if(!movieStarted){
-  root.innerHTML='<section class="movie-prelude"><div><span class="chapter-eyebrow">DECEMBER 14 / A MOVIE MADE FOR BELLA</span><span class="movie-icon">🌌</span><h1>THE LAST<br><span class="accent">STORY SPARK.</span></h1><p>Twenty adventures. Five worlds. One story worth saving. Stitch, Simba, Nala, and all the worlds are waiting. Wyatt made this final chapter for Bella. ♡</p><div class="hero-actions" style="justify-content:center"><button class="cta" data-act="movie-begin">▶ BEGIN THE INTERACTIVE MOVIE</button><a class="secondary" href="#/'+(preview?'admin':'vault')+'">← BACK</a></div></div></section>';return;
+  root.innerHTML='<section class="movie-prelude"><div><span class="chapter-eyebrow">DECEMBER 14 / A MOVIE MADE FOR BELLA</span><span class="movie-icon">🌌</span><h1>THE LAST<br><span class="accent">STORY SPARK.</span></h1><p>Twenty adventures. Five worlds. One story worth saving. Stitch, Simba, Nala, and all the worlds are waiting. Wyatt made this final chapter for Bella. ♡</p><div class="hero-actions" style="justify-content:center"><button class="cta" data-act="movie-begin">▶ BEGIN THE INTERACTIVE MOVIE</button><a class="secondary" href="#/'+(preview?'admin':'everlasting/archive')+'">← BACK</a></div></div></section>';return;
  }
  root.innerHTML='';
- mountLiveFinale(root,{adminPreview:preview,secretContent:preview?{letter:worldCache[20]?.final_letter||''}:vaultContent,onExit:()=>{movieStarted=false;go(preview?'/admin':'/vault')}});
+ mountLiveFinale(root,{adminPreview:preview,secretContent:preview?{letter:worldCache[20]?.final_letter||''}:vaultContent,onExit:()=>{movieStarted=false;go(preview?'/admin':'/everlasting/archive')}});
 }
 function renderEverlasting(path){
  const key=path+'|'+(snapshot?.role||'public');
@@ -171,20 +193,24 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=premiere-launch').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=event-entry-fixes').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
-  eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title)});
+  eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
 }
 function render(){
+ stopPremiereCard?.();stopPremiereCard=null;
  const path=url();
- if(path==='/'||isEverlasting(path)){
-  if(path==='/finale-rehearsal'&&!snapshot){login();return}
+ const resume=eventSignInTarget(path);
+ if(snapshot&&resume&&eventRole(resume)===role()){go(resume);return}
+ if(path==='/final-transmission'){go('/everlasting/play');return}
+ if(isEverlasting(path)){
+  if(path==='/finale-rehearsal'&&!snapshot){eventUnmount?.();eventUnmount=null;eventRoute='';login();return}
   renderEverlasting(path);return;
  }
  eventUnmount?.();eventUnmount=null;eventRoute='';
  if(!snapshot){login();return}
- const p=url();const inMovie=(p==='/final-transmission'||p==='/legacy-finale-rehearsal');document.body.classList.toggle('ohana-in-movie',inMovie);if(inMovie)window.OHANA_VOICE?.stop();if(p==='/final-transmission')return movie(false);if(p==='/legacy-finale-rehearsal')return movie(true);
+ const p=url();const inMovie=p==='/legacy-finale-rehearsal';document.body.classList.toggle('ohana-in-movie',inMovie);if(inMovie)window.OHANA_VOICE?.stop();if(p==='/legacy-finale-rehearsal')return movie(true);
  movieStarted=false;unmountLiveFinale();
  if(role()==='admin'){
   if(p==='/admin'||p==='/dashboard'||p==='/')return admin();
@@ -203,7 +229,8 @@ function render(){
  if(m)return evidencePage(Number(m[1]),m[2]);go('/dashboard');
 }
 
-async function submit(form){if(form.id==='login-form'){selected=form.elements.agent.value;const email=selected==='admin'?cfg.adminEmail:cfg.playerEmail,password=form.elements.pass.value;if(!email)throw Error('Your existing login email alias is not configured.');const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;snapshot=await rpc('ohana_state');if(snapshot.role!==selected){await client.auth.signOut();snapshot=null;throw Error('This account does not match the selected role.')}worldCache={};miniSession=null;configureLiveShare(client,url);if(selected!=='admin'||url()!=='/finale-rehearsal')go(selected==='admin'?'/admin':'/dashboard');render();window.OHANA_VOICE?.route(url());return}
+async function submit(form){if(form.id==='login-form'){selected=form.elements.agent.value;const email=selected==='admin'?cfg.adminEmail:cfg.playerEmail,password=form.elements.pass.value;if(!email)throw Error('Your existing login email alias is not configured.');const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;snapshot=await rpc('ohana_state');if(snapshot.role!==selected){await client.auth.signOut();snapshot=null;throw Error('This account does not match the selected role.')}worldCache={};miniSession=null;configureLiveShare(client,url);const next=eventSignInTarget(url())??(eventRole(url())==='admin'?url():null);
+ go(next&&eventRole(next)===selected?next:selected==='admin'?'/admin':'/dashboard');render();window.OHANA_VOICE?.route(url());return}
  if(form.id==='bolt-form'){if(!prepared())throw Error('The 20-day Supabase migration needs to be run first.');const d=Number(form.dataset.day),g=Number(form.dataset.gate),v=form.elements.guess.value;const latest=await rpc('ohana_state');if(latest.bolt_difficulty!==snapshot?.bolt_difficulty){snapshot=latest;alertMsg('The portal puzzle changed difficulty. Try this updated version!');render();return;}const res=await rpc('ohana_door',{p_day:d,p_gate:g,p_guess:v});alertMsg(res.correct?(res.day_complete?'STORY SPARK '+pad(d)+' RESTORED! ♡':'ARCHIVE SEAL '+g+' RESTORED!'):(['Stitch says: Oopsie! Try another answer, Bunny!','Not quite! Simba says to follow your heart and try again.','The band says: Almost! Pick another answer.','That door is being stubborn. Try another choice.','The portal flickers… you can do this, Bunny!'][Math.floor((d-1)/4)])+' '+(res.attempts?'Attempt '+res.attempts+'.':''),!res.correct);await refresh();if(role()==='player'){const stem='D'+pad(d)+'_';window.OHANA_VOICE?.playSequence(res.correct?(res.day_complete?[stem+'SEAL_'+g+'_SUCCESS',stem+'COMPLETE',stem+'NEXT']:[stem+'SEAL_'+g+'_SUCCESS',stem+'SEAL_'+(g+1)+'_START']):[stem+'SEAL_WRONG']);}return}
  if(form.id==='final-letter-form'){
   if(role()!=='admin')throw Error('Director permission required.');
@@ -244,7 +271,14 @@ async function submit(form){if(form.id==='login-form'){selected=form.elements.ag
  if(form.id==='vault-form'){if(!prepared())throw Error('Supabase migration required.');const res=await rpc('ohana_vault',{p_key:form.elements.key.value});if(!res.ok){alertMsg(res.message||'Incorrect memory phrase.',true);render();return}vaultContent=res.content;snapshot.profile.vault_unlocked=true;alertMsg('VAULT UNSEALED — THE FINAL EVENT IS READY. ♡');render();return}
 }
 async function click(btn){const action=btn.dataset.act;if(action==='logout'){window.OHANA_VOICE?.stop();await shutdownLiveShare();await client?.auth.signOut();snapshot=null;worldCache={};miniSession=null;go('/dashboard');login();return}
- if(action==='movie-begin'){if(role()==='player'&&!vaultContent){const r=await rpc('ohana_vault',{p_key:''});if(r?.ok)vaultContent=r.content;}movieStarted=true;render();return}
+ if(action==='movie-begin'){
+  const path=url();
+  const preview=path==='/legacy-finale-rehearsal';
+  if(!preview&&path!=='/everlasting/original-film')return;
+  if(!preview&&!vaultContent){const r=await rpc('ohana_vault',{p_key:''});if(r?.ok)vaultContent=r.content;}
+  if(url()!==path)return;
+  movieStarted=true;movie(preview);return;
+ }
  if(action==='edit-story'){const d=Number(document.getElementById('director-day')?.value||1);go('/world-editor/'+d);return}
  if(action==='world-choice'){
   if(role()!=='player'||!prepared())throw Error('Player story access requires the private Supabase migration.');

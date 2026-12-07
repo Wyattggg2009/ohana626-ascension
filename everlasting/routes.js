@@ -1,13 +1,14 @@
-import { mountTeaser } from './teaser.js?v=premiere-launch';
-import { mountRun, noticePage } from './event.js?v=premiere-launch';
-import { mountDirector } from './director.js?v=premiere-launch';
+import { eventSignIn } from './entry.js';
+import { mountTeaser } from './teaser.js?v=event-entry-fixes';
+import { mountRun, noticePage } from './event.js?v=event-entry-fixes';
+import { mountDirector } from './director.js?v=event-entry-fixes';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
 import { practiceScenes, practiceStartAt } from './practice.js';
-import { mountMuseum } from './museum.js?v=premiere-launch';
+import { mountMuseum } from './museum.js?v=event-entry-fixes';
 
-export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
-  const signIn = '<a class="ev-button ev-primary" href="#/login">Secure sign in ↗</a>';
+export function mountEverlasting(host, route, { client, role, rpc, chapters, openOriginal }) {
+  const signIn = '<a class="ev-button ev-primary" href="'+eventSignIn(route)+'">Secure sign in ↗</a>';
   const exit = '<a class="ev-button ev-secondary" href="#/everlasting">Return to station</a>';
   const request = (action, data = {}) => rpc('everlasting_call',{ p_action:action,p_data:data });
   const bucket = () => client.storage.from('ohana-everlasting');
@@ -67,6 +68,19 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   if (preview && role === 'admin') return mountRun(host,{
     request,asset,mode:'preview',previewPosition:preview[1] === undefined ? undefined : Number(preview[1])
   });
+  if (route === '/everlasting/original-film' && role === 'player') {
+    let active=true;
+    const archive='<a class="ev-button ev-secondary" href="#/everlasting/archive">Return to archive ↗</a>';
+    noticePage(host,'Opening the original film','Checking your Memory Archive access.');
+    request('availability').then(access=>{
+      if (!active) return;
+      if (access?.completed) openOriginal();
+      else noticePage(host,'Original film sealed','Complete the live event to unlock the original film.',exit);
+    }).catch(()=>{
+      if (active) noticePage(host,'Archive unavailable','The connection could not confirm your access. Try again from the archive.',archive);
+    });
+    return ()=>{ active=false; };
+  }
   if (route === '/everlasting/play' && role === 'player') return mountRun(host,{ request,asset,mode:'live' });
   if (['/everlasting/archive','/everlasting/world'].includes(route) && role === 'player') return mountMuseum(host,{ request,asset,chapters });
   const replay = route.match(/^\/everlasting\/replay\/(\d{1,3})$/);

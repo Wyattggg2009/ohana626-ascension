@@ -1,6 +1,6 @@
 import { calendar, downloadCertificate, sceneObjects } from './presentation.js';
 import { html, stationHeader } from './ui.js';
-import { downloadReport, noticePage } from './event.js?v=premiere-launch';
+import { downloadReport, noticePage } from './event.js?v=event-entry-fixes';
 
 export function mountMuseum(host,{ request, asset, chapters }) {
   const stop = new AbortController();
@@ -29,7 +29,7 @@ export function mountMuseum(host,{ request, asset, chapters }) {
         ? `<a class="ev-button ev-primary" href="#/everlasting/replay/${Number(lookout.position)}">Visit the 3D lookout ↗</a>` : ''}
       <a class="ev-button ev-secondary" href="#/cases">All 20 investigation days ↗</a>
       <a class="ev-button ev-secondary" href="#/board">Recovered evidence ↗</a>
-      <a class="ev-button ev-secondary" href="#/final-transmission">Original film ↗</a>
+      <a class="ev-button ev-secondary" href="#/everlasting/original-film">Original film ↗</a>
       <button class="ev-button ev-secondary" type="button" data-report>Download investigation report</button></div>
       <p class="ev-command-result" role="status"></p>
       ${home?.objects ? sceneObjects(home.objects) : ''}
@@ -195,14 +195,19 @@ export function mountMuseum(host,{ request, asset, chapters }) {
     }
   },{ signal });
   noticePage(host,'Opening the archive','Checking your completion record.');
+  const sealed = () => noticePage(host,'Archive sealed','Complete the final transmission to open the archive.',
+    '<a class="ev-button ev-primary" href="#/everlasting/play">Return to the event ↗</a>');
   request('museum').then(value => {
     if (signal.aborted) return;
-    if (!value.scenes) throw Error('Archive sealed.');
+    if (value?.sealed) { sealed(); return; }
+    if (!Array.isArray(value?.scenes)) throw Error('Archive data unavailable.');
     collection = value;
     render();
-  }).catch(() => {
-    if (!signal.aborted) noticePage(host,'Archive sealed','Complete the final transmission to open the archive.',
-      '<a class="ev-button ev-primary" href="#/everlasting/play">Return to the event ↗</a>');
+  }).catch(error => {
+    if (signal.aborted) return;
+    if (error.code === '42501') sealed();
+    else noticePage(host,'Archive unavailable','Could not load the archive. Reopen it from the premiere station after reconnecting.',
+      '<a class="ev-button ev-primary" href="#/everlasting">Return to the premiere station ↗</a>');
   });
   return () => { stop.abort(); host.querySelector('audio')?.pause(); };
 }
