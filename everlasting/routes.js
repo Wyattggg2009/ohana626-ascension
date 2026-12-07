@@ -1,10 +1,10 @@
-import { mountTeaser } from './teaser.js?v=camera-cuts';
-import { mountRun, noticePage } from './event.js?v=camera-cuts';
-import { mountDirector } from './director.js?v=camera-cuts';
+import { mountTeaser } from './teaser.js?v=premiere-launch';
+import { mountRun, noticePage } from './event.js?v=premiere-launch';
+import { mountDirector } from './director.js?v=premiere-launch';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
 import { practiceScenes, practiceStartAt } from './practice.js';
-import { mountMuseum } from './museum.js?v=camera-cuts';
+import { mountMuseum } from './museum.js?v=premiere-launch';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
   const signIn = '<a class="ev-button ev-primary" href="#/login">Secure sign in ↗</a>';
@@ -30,7 +30,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
     });
     return url;
   };
-  if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
+  if (route === '/' || route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
   const practice = route.match(/^\/everlasting\/practice(?:\/([^/]+))?$/);
   if (practice) {
     const id = practice[1];

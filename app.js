@@ -11,7 +11,7 @@ const pad=n=>String(n).padStart(2,'0');
 const types=[['dispatch','✉','DISPATCH'],['registry','♙','REGISTRY'],['surveillance','◉','SURVEILLANCE'],['laboratory','◇','LABORATORY'],['annex','✦','ANNEX']];
 const typeName=k=>types.find(x=>x[0]===k)?.[2]||k;
 const one=d=>MISSIONS.find(x=>x.id===Number(d));
-const url=()=>{try{return decodeURIComponent((location.hash||'#/dashboard').slice(1))}catch{return '/dashboard'}};
+const url=()=>{try{return decodeURIComponent((location.hash||'#/').slice(1))}catch{return '/dashboard'}};
 const isEverlasting=p=>p==='/finale-rehearsal'||p==='/everlasting'||p.startsWith('/everlasting/');
 const go=p=>{if(location.hash!=='#'+p)location.hash='#'+p;else render()};
 const START=Date.UTC(2026,10,25,5); // 00:00 November 25 EST; automatic daily unlock.
@@ -171,14 +171,14 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=camera-cuts').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=premiere-launch').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
 }
 function render(){
  const path=url();
- if(isEverlasting(path)){
+ if(path==='/'||isEverlasting(path)){
   if(path==='/finale-rehearsal'&&!snapshot){login();return}
   renderEverlasting(path);return;
  }
@@ -294,7 +294,7 @@ window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlastin
 async function boot(){
  const publicEvent=()=>{
   const path=url();
-  return path==='/everlasting'||path==='/everlasting/practice'||path.startsWith('/everlasting/practice/');
+  return path==='/'||path==='/everlasting'||path==='/everlasting/practice'||path.startsWith('/everlasting/practice/');
  };
  if(publicEvent())render();
  if(!cfg.url||!cfg.publishableKey||!cfg.adminEmail||!cfg.playerEmail){
