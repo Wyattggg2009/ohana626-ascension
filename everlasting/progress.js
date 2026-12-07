@@ -1,4 +1,4 @@
-import { html, stationHeader } from './ui.js';
+import { html, stationHeader } from './ui.js?v=admin-signout-1';
 import { EASY_BOLTS } from '../easy-bolts.js';
 import { BOLT_LEVELS, makeBolt } from '../bolt-difficulty.js';
 
@@ -24,7 +24,7 @@ export function mountProgress(host,{rpc}){
   const current=rows.find(x=>x.done<3);
   const matching=answers?.difficulty===level;
   host.innerHTML=`<main class="ev ev-command">
-    ${stationHeader('#/everlasting/command','Finale command',false)}
+    ${stationHeader('#/everlasting/command','Finale command',false,true)}
     <section class="ev-workspace"><p class="ev-small ev-purple">DIRECTOR ONLY · PUZZLE SUPPORT</p><h1>Bella’s progress &amp; answer key</h1>
     <p>Check her game milestones and find the correct answers to help her with a clue. No progress is changed here.</p>
     <div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/command">Back to new finale</a><button class="ev-button ev-secondary" data-progress="refresh" ${loading?'disabled':''}>Refresh progress</button><button class="ev-button ev-secondary" data-act="logout">Sign out</button></div>
