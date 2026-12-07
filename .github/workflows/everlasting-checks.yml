@@ -12,7 +12,7 @@ jobs:
   verify:
     name: Validate code and event assets
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -27,6 +27,10 @@ jobs:
           done < <(git ls-files -z -- '*.js' '*.mjs')
       - name: Run Everlasting tests
         run: node --test scripts/everlasting.test.mjs
+      - name: Validate every recorded narrator clip
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          python3 scripts/check-narrator-audio.py
       - name: Check GitHub Pages asset budget
         shell: bash
         run: |
