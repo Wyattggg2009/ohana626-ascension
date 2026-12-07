@@ -1,7 +1,7 @@
-import { mountAnniversary } from './anniversary.js?v=ui-polish';
+import { mountAnniversary } from './anniversary.js?v=voice-studio-2';
 import { mountAdventure } from './adventure.js?v=storybook-1';
 import { eventSignIn } from './entry.js?v=secret-1';
-import { mountTeaser } from './teaser.js?v=ui-polish';
+import { mountTeaser } from './teaser.js?v=voice-studio-2';
 import { mountRun, noticePage } from './event.js?v=storybook-1';
 import { mountDirector } from './director.js?v=secret-1';
 import { mountProgress } from './progress.js?v=admin-signout-1';
