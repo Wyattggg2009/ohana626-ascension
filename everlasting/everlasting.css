@@ -519,3 +519,6 @@ body:has(.ev) #app { min-height:100vh; }
   .ev-teaser .ev-header .ev-button { min-height:40px; padding-inline:8px; gap:5px; font-size:11px; }
   .ev-teaser .ev-hero h1 { font-size:clamp(40px,13vw,50px); }
 }
+
+.sheet .ev-countdown { width:min(100%,470px); max-width:none; margin-top:16px; padding:12px; border:1px solid #7563a8; border-radius:9px; background:#14162f; color:#efe7ff; }
+.sheet .ev-countdown .ev-launch-time { font-size:12px; }

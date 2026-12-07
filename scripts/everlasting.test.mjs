@@ -168,3 +168,18 @@ test('the shipped event films contain at least 400 MB with a lighter option for 
   assert(total>=400_000_000,`Event films only total ${total} bytes`);
   context.diagnostic('Event films: ' + (total/1_000_000).toFixed(2) + ' MB');
 });
+
+test('event deep links return to the requested player or Director route after sign-in', async () => {
+  const { eventRole, eventSignIn, eventSignInTarget } = await import('../everlasting/entry.js');
+  for (const [path,role] of [
+    ['/everlasting/play','player'], ['/everlasting/archive','player'], ['/everlasting/replay/23','player'],
+    ['/everlasting/original-film','player'], ['/everlasting/command','admin'], ['/everlasting/rehearse/2','admin'],
+    ['/legacy-finale-rehearsal','admin']
+  ]) {
+    assert.equal(eventRole(path),role);
+    assert.equal(eventSignInTarget(decodeURIComponent(eventSignIn(path).slice(1))),path);
+  }
+  for (const invalid of ['//example.com','/everlasting/practice','/admin','/everlasting/play/other']) {
+    assert.equal(eventSignInTarget('/login?next='+encodeURIComponent(invalid)),null);
+  }
+});

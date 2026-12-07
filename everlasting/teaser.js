@@ -1,4 +1,5 @@
-import { easternTime, html, icon, launchDefault, preferences, savePreferences, stationHeader } from './ui.js';
+import { countdownMarkup, mountCountdown } from './countdown.js';
+import { html, icon, preferences, savePreferences, stationHeader } from './ui.js';
 
 const stations = [
   { id: 'sound', symbol: '≋', title: 'Audio check', body: 'Play a short signal to set your volume.', button: 'Play test' },
@@ -18,12 +19,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
         <p class="ev-pretitle">OHANA <span aria-hidden="true">/</span> A LIVE CINEMATIC EVENT</p>
         <h1 id="ev-title">THE FINAL<br><em>TRANSMISSION.</em></h1>
         <p class="ev-lede">Twenty days. One investigation. One final truth.<br>Everything changes December 14.</p>
-        <section class="ev-countdown" aria-label="Premiere countdown">
-          <div class="ev-count-heading"><span class="ev-light"></span><span data-count-state>Premiere countdown</span><span class="ev-count-line"></span></div>
-          <div class="ev-digits" role="timer">${['Days', 'Hours', 'Minutes', 'Seconds'].map((label,index) => `<div><strong data-remaining="${index}">––</strong><small>${label}</small></div>`).join('')}</div>
-          <div class="ev-count-sweep" aria-hidden="true"></div>
-          <p class="ev-launch-time"><time id="ev-launch-time"></time><span data-count-source></span></p>
-        </section>
+        ${countdownMarkup()}
         <div class="ev-actions">
           <a class="ev-button ev-primary" id="ev-entry" href="${signedIn && !director ? '#/everlasting/play' : accountLink}">${signedIn && !director ? 'Check event access' : accountLabel} <span aria-hidden="true">↗</span></a>
           <a class="ev-button ev-secondary" href="#/everlasting/practice/scenes">Explore the rehearsal <span aria-hidden="true">↗</span></a>
@@ -50,69 +46,21 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
     <footer class="ev-footer"><span>OHANA-626 <b> / </b> THE FINAL TRANSMISSION</span><span>DECEMBER 14, 2026</span></footer>
   </main>`;
   const status = host.querySelector('#ev-network');
-  const countdown = [...host.querySelectorAll('[data-remaining]')];
-  const launchTime = host.querySelector('#ev-launch-time');
-  const panel = host.querySelector('.ev-countdown');
-  const countState = panel.querySelector('[data-count-state]');
-  const countSource = panel.querySelector('[data-count-source]');
-  let target = Date.parse(launchDefault);
-  let offset = Date.now() - performance.now();
-  let onAir = false;
+  const entry = host.querySelector('#ev-entry');
+  const stopCountdown = mountCountdown(host.querySelector('[data-premiere-countdown]'),getStatus,onAir=>{
+    status.textContent = onAir === null ? 'Premiere signal unavailable'
+      : onAir ? 'Authorization available' : 'Awaiting premiere authorization';
+    status.parentElement.classList.toggle('ev-online',onAir === true);
+    if (signedIn && !director) {
+      entry.firstChild.textContent = (onAir ? 'Enter final transmission' : 'Check event access') + ' ';
+    }
+  });
   let live = true;
   let checkingInput = false;
   let audio;
-  let syncing = false;
   const settings = preferences();
-  const setLaunch = () => {
-    launchTime.dateTime = new Date(target).toISOString();
-    launchTime.textContent = easternTime(target);
-  };
-  const tick = () => {
-    const remaining = Math.max(0,target - performance.now() - offset);
-    const seconds = Math.ceil(remaining/1000);
-    const units = [Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
-    countdown.forEach((cell,index)=>{
-      const digits = String(units[index]).padStart(2,'0');
-      if (cell.textContent !== digits) cell.textContent = digits;
-    });
-    const phase = onAir ? 'live' : seconds ? 'counting' : 'standby';
-    if (panel.dataset.phase !== phase) {
-      panel.dataset.phase = phase;
-      countState.textContent = onAir ? 'Transmission live' : seconds ? 'Premiere countdown' : 'Awaiting premiere authorization';
-    }
-    panel.style.setProperty('--count-progress',remaining ? (1-remaining%60000/60000) : 1);
-  };
-  async function sync() {
-    if (syncing) return;
-    syncing = true;
-    try {
-      const requestedAt = performance.now();
-      const state = await getStatus();
-      if (!live) return;
-      const server = Date.parse(state.server_time);
-      const scheduled = Date.parse(state.premiere_at);
-      if (!Number.isFinite(server) || !Number.isFinite(scheduled)) throw Error('Invalid premiere signal');
-      offset = server - (requestedAt + performance.now())/2;
-      target = scheduled;
-      onAir = state.on_air === true;
-      setLaunch();
-      countSource.textContent = 'Server time synced';
-      status.textContent = onAir ? 'Authorization available' : 'Awaiting premiere authorization';
-      status.parentElement.classList.toggle('ev-online',onAir);
-      const entry = host.querySelector('#ev-entry');
-      if (signedIn && !director) entry.innerHTML = (onAir ? 'Enter final transmission' : 'Check event access') + ' <span aria-hidden="true">↗</span>';
-      tick();
-    } catch {
-      if (live) {
-        countSource.textContent = 'Premiere signal unavailable';
-        status.textContent = 'Premiere signal unavailable';
-      }
-    } finally {
-      syncing = false;
-    }
-  }
   function report(name, text) {
-    host.querySelector('#ev-result-' + name).textContent = text;
+    if (live) host.querySelector('#ev-result-' + name).textContent = text;
   }
   function completeInput(event) {
     if (!checkingInput || (event.type === 'keydown' && !['Enter', ' ', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'w', 'a', 's', 'd'].includes(event.key))) return;
@@ -162,18 +110,12 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
       }
     }
   }
-  setLaunch();
-  tick();
-  sync();
-  const clock = setInterval(tick, 250);
-  const timer = setInterval(sync, 30000);
   host.addEventListener('click', action);
   host.addEventListener('pointerdown', completeInput);
   window.addEventListener('keydown', completeInput);
   return () => {
     live = false;
-    clearInterval(clock);
-    clearInterval(timer);
+    stopCountdown();
     host.removeEventListener('click', action);
     host.removeEventListener('pointerdown', completeInput);
     window.removeEventListener('keydown', completeInput);

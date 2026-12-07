@@ -13,6 +13,7 @@ The integration branch starts at Ascension commit `4e5fd40`. The release include
 | `#/finale-rehearsal` and `#/everlasting/rehearse` | Isolated Director session |
 | `#/legacy-finale-rehearsal` | Original Director rehearsal |
 | `#/everlasting/archive` | Players with a completed event |
+| `#/everlasting/original-film` | Original film for players with a completed event |
 
 ## Cinematic cut
 

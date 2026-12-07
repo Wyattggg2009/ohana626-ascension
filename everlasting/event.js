@@ -109,8 +109,11 @@ class EventRun {
           : 'The Director can prepare the event in OHANA Director Command.';
         this.state = null;
         this.world?.destroy();
+        this.world = undefined;
         this.cinema?.destroy();
+        this.cinema = undefined;
         this.sound.stopVoice();
+        this.sound.pause(true);
         noticePage(this.host, state?.sealed ? 'Transmission sealed' : 'Transmission on standby', msg,
           `<a class="ev-button ev-primary" href="#/${this.mode === 'preview' ? 'everlasting/command' : 'everlasting'}">Return to station</a>
             ${this.mode === 'live' ? '<a class="ev-button ev-secondary" href="#/vault">Open Storybook ↗</a>' : ''}`);
@@ -130,6 +133,11 @@ class EventRun {
       }
     } catch (error) {
       if (this.closed) return;
+      if (!this.scene && this.isReplay && error.code === '42501') {
+        noticePage(this.host,'Replay sealed','Complete the final transmission before replaying scenes.',
+          '<a class="ev-button ev-primary" href="#/everlasting/play">Return to the event ↗</a>');
+        return;
+      }
       if (!this.scene && this.mode === 'preview' && ['PGRST202','42883'].includes(error.code)) {
         clearInterval(this.poll);
         noticePage(this.host, 'Everlasting rehearsal setup pending',
