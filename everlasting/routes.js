@@ -1,8 +1,9 @@
+import { mountAnniversary } from './anniversary.js?v=secret-1';
 import { mountAdventure } from './adventure.js?v=storybook-1';
-import { eventSignIn } from './entry.js?v=progress-2';
-import { mountTeaser } from './teaser.js?v=storybook-1';
+import { eventSignIn } from './entry.js?v=secret-1';
+import { mountTeaser } from './teaser.js?v=secret-1';
 import { mountRun, noticePage } from './event.js?v=storybook-1';
-import { mountDirector } from './director.js?v=admin-signout-1';
+import { mountDirector } from './director.js?v=secret-1';
 import { mountProgress } from './progress.js?v=admin-signout-1';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
@@ -59,6 +60,7 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters, ope
     noticePage(host,'OHANA clearance required','Sign in with your existing agent name and password.',signIn + exit);
     return () => {};
   }
+  if ((route === '/everlasting/anniversary' && role === 'player') || (route === '/everlasting/anniversary-preview' && role === 'admin')) return mountAnniversary(host,{client,role});
   if (route === '/everlasting/progress' && role === 'admin') return mountProgress(host,{rpc});
   if (route === '/everlasting/progress' && role !== 'admin') {
     noticePage(host,'Director sign-in required','This page contains private answers. Sign out of the player account and sign in as Wyatt / Director.', '<button type="button" class="ev-button ev-primary" data-act="logout">Sign out and switch account</button> '+exit);
