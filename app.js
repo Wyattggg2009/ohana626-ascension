@@ -180,6 +180,7 @@ function worldEditor(day){
 function movie(preview){
  if(preview&&role()!=='admin'){go('/dashboard');return}
  if(!preview&&!profile().vault_unlocked){shell('<div class="page-title"><h1>THE MOVIE <span class="accent">IS STILL SEALED.</span></h1><p>Restore twenty Story Sparks and unlock the final storybook first.</p><a class="cta" href="#/vault">BACK TO THE STORYBOOK ↗</a></div>');return}
+ document.body.classList.add('ohana-in-movie');
  if(!movieStarted){
   root.innerHTML='<section class="movie-prelude"><div><span class="chapter-eyebrow">DECEMBER 14 / A MOVIE MADE FOR BELLA</span><span class="movie-icon">🌌</span><h1>THE LAST<br><span class="accent">STORY SPARK.</span></h1><p>Twenty adventures. Five worlds. One story worth saving. Stitch, Simba, Nala, and all the worlds are waiting. Wyatt made this final chapter for Bella. ♡</p><div class="hero-actions" style="justify-content:center"><button class="cta" data-act="movie-begin">▶ BEGIN THE INTERACTIVE MOVIE</button><a class="secondary" href="#/'+(preview?'admin':'everlasting/archive')+'">← BACK</a></div></div></section>';return;
  }
