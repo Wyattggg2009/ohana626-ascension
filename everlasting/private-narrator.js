@@ -1,7 +1,30 @@
+import {voiceFiles} from './voice-ready.js?v=george-complete-1';
 // Shared private narration engine. No private text is transmitted to an external TTS API.
 // Browser voices marked non-local may use a network service; prefer verified local voices.
 export const SAMPLE_LINE='The narrator has been given a microphone. This was a mistake.';
 export const SAMPLE_FILE='reaction-2576db07667c00991ec1.mp3';
+
+// Reuse original, already recorded George reactions when a device has no UK speech voice.
+// These are commentary, not a substitute for the full private caption.
+const georgeReactions={
+ story:'A fascinating decision. I shall pretend I expected it.',
+ keypad:'Correct! Finally, a question about my qualifications.',
+ radio:'Space traffic control. You could not just wave, could you?',
+ matrix:'Congratulations. You have discovered a button that does absolutely nothing with tremendous confidence.',
+ constellation:'Stars. Beautiful. Someone cue the affordable orchestra.',
+ portal:'The hill! My wind machine lives to see another day.',
+ time:'Rewind? I can barely remember the current act.',
+ command:'Customer service. A devastating promotion.',
+ patience:'Still deciding? Wonderful. I shall simply stand here, narrating the passage of time.',
+ memory:'No more jokes for a moment. This part matters.',
+ general:'I thought we had established a boundary.'
+};
+export function georgeReactionFile(category='story'){
+ const c=String(category).toLowerCase();
+ const k=c.includes('personal')||c.includes('final')?'memory':c.includes('keypad')?'keypad':c.includes('radio')||c.includes('frequency')?'radio':c.includes('matrix')||c.includes('wire')?'matrix':c.includes('constellation')?'constellation':c.includes('portal')?'portal':c.includes('time')||c.includes('chronology')?'time':c.includes('command')?'command':c.includes('patience')?'patience':c==='story'?'story':'general';
+ return voiceFiles[georgeReactions[k]]||SAMPLE_FILE;
+}
+
 export function chooseBritishVoice(voices=[],allowNetwork=false){
  const eligible=voices.filter(v=>/^en[-_]GB$/i.test(v.lang||'')&&(allowNetwork||v.localService===true));
  const score=v=>(v.localService?100:0)+(/george|daniel|ryan|oliver|arthur|guy/i.test(v.name)?30:0)+(/natural|enhanced|premium/i.test(v.name)?15:0)+(v.default?1:0);
@@ -25,9 +48,9 @@ export class PrivateNarrator{
  refresh(){if(['ready','unavailable','muted'].includes(this.state)){const v=this.voice;this.report(!this.settings.enabled?'muted':v?'ready':'unavailable',!this.settings.enabled?'Narration off. Captions remain available.':v?'Ready: '+v.name+' · British English':'No eligible British voice yet. Try the recorded George test, or enable network voices.');}else this.onStatus(this.snapshot);}
  configure(patch){this.settings={...this.settings,...patch};if(this.audio){this.audio.volume=this.settings.volume;this.audio.playbackRate=this.settings.rate;}try{this.storage?.setItem('ohana-narrator-settings-v1',JSON.stringify(this.settings));}catch{}if(!this.settings.enabled)this.stop('muted','Narration off. Captions remain available.');else if(!['playing','paused','loading'].includes(this.state))this.refresh();else this.onStatus(this.snapshot);}
  stop(state='ready',detail='Narration stopped.'){this.serial++;clearTimeout(this.watchdog);this.watchdog=null;this.current=null;const a=this.audio;this.audio=null;if(a){a.pause();a.removeAttribute('src');a.load();}this.synth?.cancel?.();this.report(state,detail);}
- speak(text,{force=false}={}){
+ speak(text,{force=false,reaction=null}={}){
   const line=String(text??'').trim();if(!line)return false;this.last=line;if(!this.settings.enabled&&!force)return false;
-  this.stop();const voice=this.voice;if(!voice||!this.win?.SpeechSynthesisUtterance){this.report('unavailable','British voice unavailable. Captions are ready; try the recorded test or voice settings.');return false;}
+  this.stop();const voice=this.voice;if(!voice||!this.win?.SpeechSynthesisUtterance){if(reaction!==null&&this.win?.Audio)return this.react(reaction);this.report('unavailable','British voice unavailable. Captions are ready; try the recorded test or voice settings.');return false;}
   const token=this.serial, chunks=splitNarration(line);let i=0;
   const next=()=>{if(token!==this.serial)return;clearTimeout(this.watchdog);if(i>=chunks.length){this.current=null;this.report('ready','Narration complete.');return;}
    const u=new this.win.SpeechSynthesisUtterance(chunks[i++]);this.current=u;u.lang='en-GB';u.voice=voice;u.rate=this.settings.rate;u.volume=this.settings.volume;u.pitch=1;
@@ -38,16 +61,17 @@ export class PrivateNarrator{
    try{this.synth.resume?.();this.synth.speak(u);}catch{fail('Speech unavailable. Captions remain available.');}
   };next();return true;
  }
+ react(category='story'){return this.playRecording(new URL('./world-assets/narration/'+georgeReactionFile(category),import.meta.url).href,'George reaction · read the full caption');}
  recordedTest(){return this.playRecording(new URL('./world-assets/narration/'+SAMPLE_FILE,import.meta.url).href,'recorded AI voice · George');}
  playRecording(url,label='recorded message'){
   this.stop();if(!this.win?.Audio){this.report('unavailable','Recorded audio unavailable.');return false;}const token=this.serial,a=new this.win.Audio(url);this.audio=a;a.volume=this.settings.volume;a.playbackRate=this.settings.rate;a.preload='auto';const fail=()=>{if(token===this.serial&&this.audio===a)this.stop('error','Recorded audio blocked or unavailable. Tap Listen again.');};
-  a.addEventListener('playing',()=>{if(token===this.serial){clearTimeout(this.watchdog);this.report('playing','Playing '+label);}});a.addEventListener('ended',()=>{if(token===this.serial){clearTimeout(this.watchdog);this.audio=null;this.report('ready',label.includes('George')?'Recorded George test completed.':'Personal message completed.');}},{once:true});a.addEventListener('error',fail,{once:true});this.report('loading','Loading '+label+'…');this.watchdog=setTimeout(fail,10000);const blocked=err=>{if(token!==this.serial||this.audio!==a)return;if(err?.name==='NotAllowedError'){clearTimeout(this.watchdog);this.report('blocked','Audio needs a tap. Press Resume audio.');}else fail();};try{Promise.resolve(a.play()).catch(blocked);}catch(err){blocked(err);}return true;
+  a.addEventListener('playing',()=>{if(token===this.serial){clearTimeout(this.watchdog);this.report('playing','Playing '+label);}});a.addEventListener('ended',()=>{if(token===this.serial){clearTimeout(this.watchdog);this.audio=null;this.report('ready',label.includes('George reaction')?'George reaction completed. Full caption remains available.':label.includes('George')?'Recorded George test completed.':'Personal message completed.');}},{once:true});a.addEventListener('error',fail,{once:true});this.report('loading','Loading '+label+'…');this.watchdog=setTimeout(fail,10000);const blocked=err=>{if(token!==this.serial||this.audio!==a)return;if(err?.name==='NotAllowedError'){clearTimeout(this.watchdog);this.report('blocked','Audio needs a tap. Press Resume audio.');}else fail();};try{Promise.resolve(a.play()).catch(blocked);}catch(err){blocked(err);}return true;
  }
  togglePause(){if(this.state==='blocked'&&this.audio){const a=this.audio,token=this.serial;this.report('loading','Starting recorded message…');const fail=()=>{if(token===this.serial&&this.audio===a)this.report('blocked','Tap Resume audio again, or select the message again.');};this.watchdog=setTimeout(fail,10000);try{Promise.resolve(a.play()).catch(()=>{clearTimeout(this.watchdog);fail();});}catch{clearTimeout(this.watchdog);fail();}return;}if(this.state==='paused'){if(this.audio){const token=this.serial;Promise.resolve(this.audio.play()).catch(()=>{if(token===this.serial)this.stop('error','Tap Listen to retry.');});}else this.synth?.resume?.();this.report('playing','Narration resumed.');if(this.current){const token=this.serial;this.watchdog=setTimeout(()=>{if(token===this.serial)this.stop('error','Narration stalled. Tap Listen to retry.');},60000);}}else if(this.state==='playing'){clearTimeout(this.watchdog);if(this.audio)this.audio.pause();else this.synth?.pause?.();this.report('paused','Narration paused.');}}
  destroy(){this.synth?.removeEventListener?.('voiceschanged',this.changed);this.onStatus=()=>{};this.stop();}
 }
 export function narratorMarkup(attr='data-secret'){
- return '<section class="ohana-narrator" aria-label="British narrator controls"><div class="ohana-narrator-heading"><span class="ohana-narrator-icon" aria-hidden="true">◉</span><div><strong>British narrator</strong><p data-narrator-status role="status">Checking voice…</p></div></div><div class="ohana-narrator-actions"><button type="button" '+attr+'="listen">▶ Listen</button><button type="button" '+attr+'="voice-pause">Pause</button><button type="button" '+attr+'="voice-stop">Stop</button><button type="button" '+attr+'="voice-test">Test George</button><button type="button" '+attr+'="voice" aria-pressed="true">Narration on</button></div><details><summary>Voice settings &amp; diagnostics</summary><p data-narrator-info></p><label>Speed <select data-narrator-setting="rate"><option value="0.82">Slow</option><option value="0.92">Normal</option><option value="1.05">Fast</option></select></label><label>Volume <input type="range" min="0" max="1" step=".05" data-narrator-setting="volume"></label><label><input type="checkbox" data-narrator-setting="network"> Allow online browser voices (may send narration text to your device provider)</label><p>George is a prerecorded AI voice sample. Custom story lines use an available British browser voice. Captions are always available.</p></details></section>';
+ return '<section class="ohana-narrator" aria-label="British narrator controls"><div class="ohana-narrator-heading"><span class="ohana-narrator-icon" aria-hidden="true">◉</span><div><strong>British narrator</strong><p data-narrator-status role="status">Checking voice…</p></div></div><div class="ohana-narrator-actions"><button type="button" '+attr+'="listen">▶ Listen</button><button type="button" '+attr+'="voice-pause">Pause</button><button type="button" '+attr+'="voice-stop">Stop</button><button type="button" '+attr+'="voice-test">Test George</button><button type="button" '+attr+'="voice" aria-pressed="true">Narration on</button></div><details><summary>Voice settings &amp; diagnostics</summary><p data-narrator-info></p><label>Speed <select data-narrator-setting="rate"><option value="0.82">Slow</option><option value="0.92">Normal</option><option value="1.05">Fast</option></select></label><label>Volume <input type="range" min="0" max="1" step=".05" data-narrator-setting="volume"></label><label><input type="checkbox" data-narrator-setting="network"> Allow online browser voices (may send narration text to your device provider)</label><p>George is a prerecorded AI voice sample. Custom story lines use an available British browser voice. If none is installed, George can play a recorded reaction; the full caption remains available.</p></details></section>';
 }
 export function updateNarratorUI(root,state){
  for(const e of root.querySelectorAll('[data-narrator-status]'))e.textContent=state.detail;
