@@ -1,5 +1,5 @@
 import {html} from './ui.js';
-import {mountPhysicalStage} from './console-stage.js?v=2';
+import {mountPhysicalStage} from './console-stage.js?v=3';
 
 export function freshPanel(){return {counts:{},panels:{},tool:false,open:false,code:'',dial:0,sequence:[],message:'',ending:null};}
 export function completionCount(found,config){return config.endings.filter(e=>!e.final&&found.has(e.id)).length;}
