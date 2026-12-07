@@ -4,8 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - 'everlasting/**.js'
-      - 'everlasting/**.css'
+      - 'everlasting/**/*.js'
+      - 'everlasting/**/*.css'
+      - 'app.js'
+      - 'index.html'
+      - 'season.css'
+      - 'worlds.css'
       - 'scripts/browser-ui-smoke.mjs'
       - '.github/workflows/browser-ui.yml'
 permissions:
@@ -15,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
