@@ -98,7 +98,7 @@ export function mountPhysicalStage(root,onAction){
    box(4.75,.36,.55,dark,0,1.22,-1.1);box(4.65,2.03,.55,edge,0,2.15,-1.19);box(4.53,1.92,.3,metal,0,2.15,-.94);
    box(4.04,1.75,.14,black,0,2.16,-.75);
    if(!ctx)throw Error('Canvas unavailable');const texture=new T.CanvasTexture(fallback);texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
-   mesh(new T.PlaneGeometry(3.76,1.64),new T.MeshBasicMaterial({map:texture}),0,2.17,-.665);
+   mesh(new T.PlaneGeometry(3.76,1.64),new T.MeshBasicMaterial({map:texture}),0,2.17,-.665,'monitor-view');
    for(let x of [-2.13,2.13])for(let y of [1.33,2.96]){let v=cyl(.055,.055,.035,brass,x,y,-.77);v.rotation.x=Math.PI/2;}
    const light=box(.11,.11,.05,mat(0x91ccab),2.04,1.43,-.64);
    const redBase=cyl(.42,.46,.13,edge,0,1.13,.78,'red');const redButton=cyl(.33,.36,.18,red,0,1.27,.78,'red');
@@ -109,7 +109,7 @@ export function mountPhysicalStage(root,onAction){
    const clock=cyl(.34,.34,.13,brass,1.63,1.16,-.08,'clock');cyl(.28,.28,.14,ivory,1.63,1.18,-.08,'clock');box(.035,.025,.21,black,1.63,1.263,-.04,'clock');box(.13,.025,.03,black,1.69,1.264,-.08,'clock');
    const panel=box(1.3,.095,.95,metal,1.55,1.13,.15,'tab-service');const hatch=panel;for(let i=0;i<3;i++)box(.93,.025,.025,dark,1.55,1.192,-.11+i*.25,'tab-service');
    const lab=box(.72,.09,.5,edge,1.05,1.13,1.05,'tab-labs');lab.userData.serviceOnly=true;lab.visible=false;for(let i=0;i<3;i++){const switchMesh=cyl(.075,.075,.08,brass,.88+i*.17,1.21,1.05,'tab-labs');switchMesh.userData.serviceOnly=true;switchMesh.visible=false;}
-   function textPlane(text,x,z,width,act){const c=document.createElement('canvas');c.width=256;c.height=64;const p=c.getContext('2d');p.fillStyle='#25322f';p.fillRect(0,0,256,64);p.fillStyle='#e1d7ae';p.textAlign='center';p.font='bold 24px monospace';p.fillText(text,128,41);const map=new T.CanvasTexture(c);const o=mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map}),x,1.16,z,act);o.rotation.x=-Math.PI/2;return o;}
+   function textPlane(text,x,z,width,act){const c=document.createElement('canvas');c.width=256;c.height=64;const p=c.getContext('2d');p.fillStyle='#25322f';p.fillRect(0,0,256,64);p.fillStyle='#e1d7ae';p.textAlign='center';p.font='bold 24px monospace';p.fillText(text,128,41);const map=new T.CanvasTexture(c);const o=mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),x,1.205,z,act);o.rotation.x=-Math.PI/2;return o;}
    textPlane('STATION 626',-1.51,-.02,.94,'plate');textPlane('SERVICE',1.55,-.42,1.04,'tab-service');const labLabel=textPlane('EXPERIMENTS',1.05,1.4,.82,'tab-labs');labLabel.userData.serviceOnly=true;labLabel.visible=false;
    for(let i=0;i<6;i++)box(.11,.06,.34,edge,-2.3+i*.17,1.12,-.38);
    // The maintenance face exposes a real number pad and four signal contacts.
@@ -159,6 +159,20 @@ export function mountPhysicalStage(root,onAction){
    cyl(.15,.19,.11,mat(0x507866),-2.21,1.19,.15,'reset');
    textPlane('RESET',-2.21,.40,.46,'reset');
 
+   // Direct manipulation of the frequency receiver and the service documents.
+   const frequencyBase=servicePart(box(.86,.07,.53,edge,-1.0,1.16,-.46,'tab-service'));
+   const knob=servicePart(cyl(.17,.19,.13,brass,-1.22,1.25,-.46,'dial'),1);
+   const decKnob=servicePart(cyl(.11,.13,.1,metal,-.78,1.25,-.47,'dial'),-1);
+   const coarse=servicePart(cyl(.10,.12,.1,metal,-.96,1.25,-.28,'dial'),100);
+   const tune=servicePart(box(.23,.10,.18,mat(0x58836e),-.65,1.24,-.28,'tune'));
+   for(const [label,x,z,w,action,value] of [['+1',-1.22,-.72,.29,'dial',1],['-1',-.78,-.72,.25,'dial',-1],['+100',-.96,-.08,.31,'dial',100],['TUNE',-.65,-.08,.29,'tune']]){
+    servicePart(textPlane(label,x,z,w,action),value);
+   }
+   servicePart(box(.82,.045,.49,ivory,.52,1.17,-.38,'note'));
+   servicePart(textPlane('SERVICE LOG',.52,-.38,.75,'note'));
+   servicePart(box(.47,.04,.2,brass,2.03,1.16,1.37,'credits'));
+   servicePart(textPlane('MK-626',2.03,1.37,.42,'credits'));
+
    // Original note and subtle wear marks make the scene feel like a used workstation.
    function paperNote(lines,x,y,z,w,h,rot,act){
     const c=document.createElement('canvas');c.width=256;c.height=160;const p=c.getContext('2d');
@@ -179,8 +193,8 @@ export function mountPhysicalStage(root,onAction){
    const resize=()=>{const w=Math.max(1,surface.clientWidth),h=Math.max(1,surface.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1.25?62:w/h<1.6?53:45;camera.updateProjectionMatrix();};
    const ro=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;ro?.observe(surface);window.addEventListener('resize',resize);
    const ray=new T.Raycaster(),pointer=new T.Vector2();
-   const pick=ev=>{if(lightweight)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(scene.children.filter(o=>o.visible),true);const nearest=hits.find(hit=>hit.object.visible&&hit.object.parent?.visible!==false);if(!nearest)return;let obj=nearest.object;while(obj&&!obj.userData?.action)obj=obj.parent;return obj&&controls.includes(obj)&&(!info.ending||obj.userData.action==='reset')?obj.userData:undefined;};
-   const hit=ev=>{const a=pick(ev);if(a)onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
+   const pick=ev=>{if(lightweight)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(scene.children.filter(o=>o.visible),true);const nearest=hits.find(hit=>hit.object.visible&&hit.object.parent?.visible!==false);if(!nearest)return;let obj=nearest.object;while(obj&&!obj.userData?.action)obj=obj.parent;return obj&&controls.includes(obj)&&(!info.ending||['reset','monitor-view'].includes(obj.userData.action))?obj.userData:undefined;};
+   const hit=ev=>{const a=pick(ev);if(!a)return;if(a.action==='monitor-view'){desiredZoom=desiredZoom?0:1;root.querySelector('[data-stage="zoom"]').textContent=desiredZoom?'−':'＋';return;}onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
    const lost=ev=>{ev.preventDefault();setLight(true);};renderer.domElement.addEventListener('webglcontextlost',lost);
    three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
    if(destroyed){three.dispose();return;}setLight(false);resize();update(info);
