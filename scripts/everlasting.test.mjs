@@ -479,3 +479,22 @@ test('private voice upload verification is slot-safe and never returns signed UR
  await assert.rejects(uploadDirectorAudio(client,'welcome',{name:'final.mp3',size:2048}),/matching welcome/);await uploadDirectorAudio(client,'welcome',{name:'welcome.mp3',size:2048});assert.deepEqual(calls,['welcome.mp3']);
  const n={serial:0,stop(){this.serial++},report(state){this.state=state},playRecording(){this.played=true;return true;}};assert.equal(await playDirectorAudio(client,n,'welcome'),true);assert(n.played);assert.equal(await playDirectorAudio(client,n,'final'),false);assert.equal(n.state,'unavailable');
 });
+
+
+test('only one current anniversary surprise is routed and all legacy entries are retired',async()=>{
+ const {activeAnniversaryRoute}=await import('../everlasting/routes.js');
+ const {anniversarySignal}=await import('../everlasting/countdown.js');
+ for(const path of ['/final-transmission','/finale-rehearsal','/legacy-finale-rehearsal','/everlasting/play','/everlasting/adventure','/everlasting/practice','/everlasting/practice/scenes','/everlasting/practice/expedition','/everlasting/archive','/everlasting/world','/everlasting/original-film','/everlasting/replay/2','/everlasting/rehearse/0']){
+  assert.equal(activeAnniversaryRoute(path,'player'),'/everlasting');assert.equal(activeAnniversaryRoute(path,'admin'),'/everlasting/command');assert.equal(activeAnniversaryRoute(path,null),'/everlasting');
+ }
+ for(const path of ['/everlasting','/everlasting/anniversary','/everlasting/anniversary-preview','/everlasting/command','/everlasting/progress'])assert.equal(activeAnniversaryRoute(path,'admin'),path);
+ const before=await anniversarySignal(async()=>({server_time:'2026-12-14T23:59:59Z',premiere_at:'2020-01-01T00:00:00Z',on_air:true}));
+ assert.equal(before.premiere_at,'2026-12-15T00:00:00Z');assert.equal(before.on_air,false);
+ const after=await anniversarySignal(async()=>({server_time:'2026-12-15T00:00:00Z',on_air:false}));assert.equal(after.on_air,true);
+ const teaser=await readFile(new URL('../everlasting/teaser.js',import.meta.url),'utf8');
+ assert.equal((teaser.match(/class="ev-button ev-primary"/g)||[]).length,1);
+ assert.doesNotMatch(teaser,/everlasting\/(?:practice|adventure|play|archive)/);
+ const director=await readFile(new URL('../everlasting/anniversary-command.js',import.meta.url),'utf8');
+ assert.match(director,/everlasting\/anniversary-preview/);assert.match(director,/everlasting\/progress/);
+ assert.doesNotMatch(director,/everlasting\/(?:rehearse|adventure|practice)/);
+});
