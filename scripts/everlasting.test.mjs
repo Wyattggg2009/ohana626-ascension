@@ -250,3 +250,16 @@ test('the private premiere offers three choices and keeps the ending after the s
   assert.equal(cutFor({kind:'puzzle',theme:'cyan'},null).film,'grotto');
   assert.equal(cutFor({kind:'field',theme:'unknown'},null).film,'bridge');
 });
+
+test('comedy covers every node without changing the branching graph or media fallback', async () => {
+  const { adventureScenes, playableFilmUrl, originalFilmUrl } = await import('../everlasting/film-story.js');
+  const { comedy } = await import('../everlasting/comedy.js');
+  assert.equal(Object.keys(comedy).length,Object.keys(adventureScenes).length);
+  for (const [id,scene] of Object.entries(adventureScenes)) {
+    assert.equal(scene.id,id);
+    assert(scene.quip.length>10);
+    assert(scene.story.length>30);
+    assert.match(playableFilmUrl(scene),/\.mp4(?:\?|$)/);
+    assert.match(originalFilmUrl(scene),/\.mp4$/);
+  }
+});

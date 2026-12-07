@@ -559,3 +559,5 @@ body:has(.ev) #app { min-height:100vh; }
 .ev-path-choice .ev-actions { margin-top:12px; }
 .ev-path-choice .ev-button { white-space:normal; text-align:left; padding-block:8px; }
 .ev-branch-caption { margin-top:8px !important; }
+
+.ev-comic-quip{margin:.6rem 0;padding:.7rem 1rem;border-left:3px solid #e7b96c;background:rgba(231,185,108,.09);color:inherit;font-size:.95rem;line-height:1.5}.ev-adventure-screen video,.ev-scene-video video{width:100%;max-height:65vh;object-fit:contain;background:#080c16}.ev-adventure-screen .ev-actions{flex-wrap:wrap}

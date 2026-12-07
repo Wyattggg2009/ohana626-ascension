@@ -1,4 +1,6 @@
 import { filmUrl } from './event-films.js';
+import { comedy } from './comedy.js';
+import { renderedComics } from './comic-ready.js';
 
 const choice = (label, next) => ({ label,next });
 const endings = {
@@ -93,6 +95,14 @@ export const adventureScenes = {
     [id,{ id,film,title,story,ending:title }]))
 };
 
+// Preserve route IDs and checkpoints; change only the story presentation.
+for (const [id,node] of Object.entries(adventureScenes)) {
+  const [title,story,quip,labels] = comedy[id];
+  Object.assign(node,{id,title,story,quip});
+  if (node.ending) node.ending=title;
+  if (labels) node.choices=node.choices.map((option,index)=>({...option,label:labels[index]}));
+}
+
 export const endingCount = Object.keys(endings).length;
 
 export function validTrail(value) {
@@ -118,3 +128,12 @@ export function storyFilmUrl(node) {
 }
 
 export const clipPoster = id => new URL('./world-assets/films/'+id+'-poster.webp',import.meta.url).href;
+
+export function playableFilmUrl(node) {
+  if (node.id && renderedComics.includes(node.id)) {
+    return new URL('./world-assets/films/comedy/'+node.id+'.mp4',import.meta.url).href;
+  }
+  const url=storyFilmUrl(node);
+  return node.id ? url+'?scene='+encodeURIComponent(node.id) : url;
+}
+export function originalFilmUrl(node) { return storyFilmUrl(node); }

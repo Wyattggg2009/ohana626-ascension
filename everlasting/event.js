@@ -1,4 +1,5 @@
 import { cutFor, cutMarkup, pathMarkup } from './event-cut.js';
+import { comedy, anniversaryNote } from './comedy.js';
 import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js';
 import { premiereAccess } from './entry.js';
 import { eventFilms, sceneFilm, showFilm } from './event-films.js';
@@ -253,6 +254,7 @@ class EventRun {
     const videoFirst = this.eventVideo && (!this.explore3d || !canExplore);
     const branch = this.filmStory && this.trail.length>1 ? adventureScenes[this.trail.at(-1)] : null;
     const cut = videoFirst ? cutFor(scene,branch,this.branchCutPosition===this.state.position) : null;
+    const quip = cut?.quip ?? comedy[cut?.film ?? 'bridge']?.[2];
     const hasWorld = !videoFirst && canExplore;
     const hasBridge = hasWorld && this.gesture && Boolean(scene.world.relays?.length);
     const hasLocation = hasBridge || hasWorld && Array.isArray(scene.world.points) && scene.world.points.length>0;
@@ -268,7 +270,7 @@ class EventRun {
         ${this.practiceScenes ? expeditionPostcards() : ''}
         ${cut ? cutMarkup(cut,this.isPaused) : ''}
         ${this.pathChoice ? pathMarkup(this.pathChoice) : branch?.ending ? `<section class="ev-path-ending">
-          <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p>${buttons('rechoose-path','Try a different ending')}</section>` : ''}
+          <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p><p>${html(anniversaryNote)}</p>${buttons('rechoose-path','Try a different ending')}</section>` : ''}
         <section class="ev-end-films" aria-labelledby="ev-end-films-title">
           <h2 id="ev-end-films-title">Event cinematics</h2>
           <a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the interactive video ↗</a>
@@ -319,6 +321,7 @@ class EventRun {
           ${scene.world.light ? buttons('cast-light','Send a light') : ''}
         </div>` : ''}
         ${cut ? cutMarkup(cut,this.isPaused) : ''}
+        ${quip && !cut?.quip ? `<p class="ev-comic-quip">${html(quip)}</p>` : ''}
         ${this.isPaused ? '' : pathMarkup(this.pathChoice)}
         <div class="ev-stage-layout ${this.field ? 'ev-field-layout' : ''} ${film && scene.kind === 'story' && !scene.timeline ? 'ev-film-dialogue' : ''}" ${this.isPaused ? 'inert' : ''}>
           <div class="ev-briefing">
@@ -389,7 +392,8 @@ class EventRun {
     const retry=this.host.querySelector('[data-run="retry-cut"]');
     const status=this.host.querySelector('[data-cut-status]');
     const playable=()=>!this.closed&&this.cut===video;
-    video.muted=previous?.muted ?? this.videoMuted ?? true;
+    video.muted=previous?.muted ?? this.videoMuted ?? false;
+    let fallback=false;
     video.addEventListener('volumechange',()=>{ if (playable()) this.videoMuted=video.muted; });
     video.addEventListener('play',()=>{
       if (!playable() || this.isPaused) { video.pause(); return; }
@@ -399,9 +403,14 @@ class EventRun {
       if (start && this.scene.kind!=='end') this.playVoice();
       this.showCaption(this.beat);
     });
+    video.addEventListener('playing',()=>{if(playable()) status.textContent='';});
+    video.addEventListener('waiting',()=>{if(playable()) status.textContent='Buffering movie… scene controls remain available.';});
     video.addEventListener('ended',()=>{ if (playable()) this.scheduleCaption(); });
     video.addEventListener('error',()=>{
       if (!playable()) return;
+      if (!fallback && video.dataset.originalSrc && video.src!==video.dataset.originalSrc) {
+        fallback=true; video.src=video.dataset.originalSrc; video.play().catch(()=>{status.textContent='Tap Play movie to continue.';}); return;
+      }
       status.textContent='This clip could not load. The captions and scene controls are available below.';
       retry.hidden=false;
       this.scheduleCaption();
@@ -409,7 +418,7 @@ class EventRun {
     if (resume?.time>0) video.addEventListener('loadedmetadata',()=>{
       if (playable() && resume.time<video.duration) video.currentTime=resume.time;
     },{once:true});
-    if (!this.isPaused && !document.hidden && (resume?.playing ?? this.videoStarted)) video.play().catch(()=>{});
+    if (!this.isPaused && !document.hidden && (resume?.playing ?? this.videoStarted)) video.play().catch(()=>{if(playable())status.textContent='Tap Play movie to start with sound.';});
   }
   updateSceneSound() {
     const {scene}=this.state;
@@ -765,6 +774,7 @@ class EventRun {
       if (this.isPaused || this.busy || !this.pathChoice?.choices.some(option=>option.next===target.dataset.next)) return;
       this.trail.push(target.dataset.next);
       this.branchCutPosition=this.state.position;
+      this.videoStarted=true;
       this.saveFilmPath();
       this.render();
       const focus=this.host.querySelector('.ev-path-choice button,[data-scene-video]');
@@ -782,6 +792,10 @@ class EventRun {
       this.explore3d=!this.explore3d;
       this.render();
       this.host.querySelector('[data-run="toggle-explore"]')?.focus();
+      return;
+    }
+    if (action === 'play-cut' && this.cut && !this.isPaused) {
+      this.cut.play().catch(()=>{ const status=this.host.querySelector('[data-cut-status]'); if(status)status.textContent='Use the video controls to play, or retry the clip.'; });
       return;
     }
     if (action === 'retry-cut' && this.cut) {
