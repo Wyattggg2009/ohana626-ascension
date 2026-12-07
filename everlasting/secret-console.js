@@ -1,8 +1,9 @@
 import {html} from './ui.js';
-import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=voice-studio-2';
+import {mountPhysicalStage,cycleExperimentValue} from './console-stage.js?v=director-audio';
 
-import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=1';
+import {PrivateNarrator,narratorMarkup,updateNarratorUI,narratorSetting} from './private-narrator.js?v=2';
 
+import {playDirectorAudio} from './director-audio.js?v=1';
 export function freshPanel(){return {counts:{},panels:{},tool:false,open:false,code:'',dial:0,sequence:[],message:'',ending:null};}
 export function completionCount(found,config){return config.endings.filter(e=>!e.final&&found.has(e.id)).length;}
 export function finalReady(found,config){const others=config.endings.filter(e=>!e.final);return others.length===625&&others.every(e=>found.has(e.id));}
@@ -72,9 +73,9 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
   const outcomeArt=e?'<div class="oc-outcome-art" data-theme="'+html(categoryOf(e).toLowerCase().replace(/[^a-z]+/g,'-'))+'" aria-hidden="true"><div class="oc-orbit"></div><div class="oc-orbit oc-orbit-two"></div><div class="oc-star">✦</div><span>'+String(foundIndex).padStart(3,'0')+'</span></div>':'<div class="oc-wave" aria-hidden="true">'+Array.from({length:24},(_,i)=>'<i style="--n:'+((i*7)%13+2)+';--delay:'+i+'"></i>').join('')+'</div>';
   host.innerHTML='<main class="ev ev-command oc-page oc-game-mode '+(inspectOpen?'oc-inspect-open':'')+'">'+header()+'<section class="oc-room"><div class="oc-top"><div><p class="oc-label">OHANA-626 / EXPERIMENTAL STATION</p><h1>'+html(config.title)+'</h1><p class="oc-subtitle">Operator: '+(role==='admin'?'Director rehearsal':'Bunny')+'</p></div><div class="oc-count"><span>DISCOVERIES</span><strong>'+found.size+' <small>/ '+config.endings.length+'</small></strong><progress max="'+config.endings.length+'" value="'+found.size+'" aria-label="Total discoveries"></progress></div></div><div data-oc-stage-slot></div>'+tabNav+'<div class="oc-workbench"><aside class="oc-sidebar"><div class="oc-monitor '+(e?'oc-ending':'')+'" id="oc-monitor"><span class="oc-led"></span><p class="oc-label">'+(e?'OUTCOME '+String(foundIndex).padStart(3,'0'):'FEDERATION STATUS MONITOR')+'</p>'+outcomeArt+'<h2 tabindex="-1">'+html(e?e.title:state.open?'Maintenance mode':'System nominal')+'</h2><p role="status">'+html(e?e.text:state.message||config.intro)+'</p>'+(e?'<div class="oc-actions">'+button('Reset & discover again','reset','', 'oc-primary')+(e.final?button('Continue anniversary story','finish'):'')+'</div>':'')+'</div><div class="oc-side-info"><div><span>TOOL</span><b>'+ (state.tool?'ACQUIRED':'NOT FOUND')+'</b></div><div><span>SERVICE BAY</span><b>'+(state.open?'OPEN':'SEALED')+'</b></div><div><span>FINAL LOCK</span><b>'+completionCount(found,config)+'/625</b></div></div><div class="oc-actions oc-desktop-tools">'+button('Reset panel','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read monitor','read-monitor')+button('Return to story','exit')+'</div><p class="oc-sync">'+html(cloudStatus)+' Reset keeps your discoveries.</p></aside><div class="oc-main-panel">'+(tab==='archive'?archive():tab==='memories'?memoryDossier():equipment)+'</div></div><nav class="oc-mobile-tools" aria-label="Quick controls">'+button('Monitor','jump-monitor')+button('Reset','reset')+button(muted?'Sound off':'Sound on','mute')+button('Read','read-monitor')+button('Exit','exit')+'</nav></section></main>';
   const slot=host.querySelector('[data-oc-stage-slot]');
-  if(!stageRoot){stageRoot=document.createElement('section');stageRoot.className='oc-physical-stage';stageRoot.setAttribute('aria-label','Interactive 3D control room');slot.append(stageRoot);stage=mountPhysicalStage(stageRoot,(a,v)=>{act(a,v);if(a.startsWith('tab-')&&!state.ending)host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});});stageRoot.insertAdjacentHTML('beforeend',narratorMarkup('data-oc').replace('data-oc="listen"','data-oc="read-monitor"'));}else{slot.append(stageRoot);}
+  if(!stageRoot){stageRoot=document.createElement('section');stageRoot.className='oc-physical-stage';stageRoot.setAttribute('aria-label','Interactive 3D control room');slot.append(stageRoot);stage=mountPhysicalStage(stageRoot,(a,v)=>{act(a,v);if(a.startsWith('tab-')&&!state.ending)host.querySelector('.oc-tabs')?.scrollIntoView({block:'start'});});stageRoot.insertAdjacentHTML('beforeend',narratorMarkup('data-oc').replace('data-oc="listen"','data-oc="read-monitor"')+'<div class="oc-personal-voice"><button type="button" class="oc-button" data-oc="director-welcome">♡ Message from Wyatt</button><button type="button" class="oc-button oc-primary" data-oc="director-final" hidden>♡ Listen to the final message</button></div>');}else{slot.append(stageRoot);}
   stage?.update({ending:e,category:e?categoryOf(e):'',number:foundIndex,message:state.message||config.intro,tool:state.tool,open:state.open,redCount:state.counts.red||0,tab,code:state.code,dial:state.dial,sequence:state.sequence,inspectOpen,muted,found:found.size,total:config.endings.length,labs:config.controls.filter(c=>c.kind==='selector'),panels:state.panels,decoration:config.decoration,completed:completionCount(found,config)});
-  updateNarratorUI(host,narrator.snapshot);
+  updateNarratorUI(host,narrator.snapshot);const voiceFinal=stageRoot?.querySelector('[data-oc="director-final"]');if(voiceFinal)voiceFinal.hidden=!e?.final;
   if(stageHadFocus&&focused?.isConnected)focused.focus({preventScroll:true});
   if(focusAttrs.length){const replacement=[...host.querySelectorAll('button,select')].find(el=>focusAttrs.every(([k,v])=>el.getAttribute(k)===v));replacement?.focus({preventScroll:true});}
 
@@ -95,6 +96,8 @@ export function mountConsole(host,{config,header,role,client,narrator:sharedNarr
   if(a==='voice-pause'){narrator.togglePause();return;}
   if(a==='voice-stop'){narrator.stop();return;}
   if(a==='voice-test'){narrator.recordedTest();return;}
+  if(a==='director-welcome'){playDirectorAudio(client,narrator,'welcome');return;}
+  if(a==='director-final'){if(state.ending?.final)playDirectorAudio(client,narrator,'final');return;}
   if(a==='finish'&&!state.ending?.final)return;
   if(a==='exit'||a==='finish'){destroy();(a==='finish'?onFinish:onExit)();return}
   if(a==='mute'){muted=!muted;if(muted)stopSpeech();render();return}
