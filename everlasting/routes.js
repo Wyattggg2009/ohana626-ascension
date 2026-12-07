@@ -1,9 +1,9 @@
 import { mountAdventure } from './adventure.js?v=finale-admin-1';
-import { eventSignIn } from './entry.js';
+import { eventSignIn } from './entry.js?v=progress-2';
 import { mountTeaser } from './teaser.js?v=narrator-3';
 import { mountRun, noticePage } from './event.js?v=narrator-3';
-import { mountDirector } from './director.js?v=progress-1';
-import { mountProgress } from './progress.js?v=progress-1';
+import { mountDirector } from './director.js?v=progress-2';
+import { mountProgress } from './progress.js?v=progress-2';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
 import { practiceScenes, practiceStartAt } from './practice.js';
@@ -60,6 +60,10 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters, ope
     return () => {};
   }
   if (route === '/everlasting/progress' && role === 'admin') return mountProgress(host,{rpc});
+  if (route === '/everlasting/progress' && role !== 'admin') {
+    noticePage(host,'Director sign-in required','This page contains private answers. Sign out of the player account and sign in as Wyatt / Director.', '<button type="button" class="ev-button ev-primary" data-act="logout">Sign out and switch account</button> '+exit);
+    return () => {};
+  }
   if (route === '/everlasting/command' && role === 'admin') return mountDirector(host,{
     request,
     upload:async ({path,file,type}, replace) => {

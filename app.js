@@ -1,5 +1,5 @@
 import { countdownMarkup, mountCountdown } from './everlasting/countdown.js';
-import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=progress-1';
+import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=progress-2';
 import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
 import { EASY_BOLTS } from './easy-bolts.js';
@@ -195,7 +195,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=progress-1').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=progress-2').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -209,7 +209,7 @@ function render(){
  if(snapshot&&resume&&eventRole(resume)===role()){go(resume);return}
  if(path==='/final-transmission'){go('/everlasting/play');return}
  if(isEverlasting(path)){
-  if(path==='/finale-rehearsal'&&!snapshot){eventUnmount?.();eventUnmount=null;eventRoute='';login();return}
+  if(eventRole(path)==='admin'&&!snapshot){eventUnmount?.();eventUnmount=null;eventRoute='';login();return}
   renderEverlasting(path);return;
  }
  eventUnmount?.();eventUnmount=null;eventRoute='';
