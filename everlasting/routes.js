@@ -1,8 +1,8 @@
-import { mountAdventure } from './adventure.js?v=narrator-3';
+import { mountAdventure } from './adventure.js?v=finale-admin-1';
 import { eventSignIn } from './entry.js';
 import { mountTeaser } from './teaser.js?v=narrator-3';
 import { mountRun, noticePage } from './event.js?v=narrator-3';
-import { mountDirector } from './director.js?v=narrator-3';
+import { mountDirector } from './director.js?v=finale-admin-1';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
 import { practiceScenes, practiceStartAt } from './practice.js';

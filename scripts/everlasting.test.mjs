@@ -306,3 +306,12 @@ const {quizQuestions,answerQuiz,propNames,propLines}=await import('../everlastin
 assert.equal(propNames.length,3);assert.equal(propLines.length,3);assert.equal(answerQuiz(0,0,-1),null);assert.equal(answerQuiz(3,0,0),null);
 assert.equal(answerQuiz(0,0,quizQuestions[0].correct).score,1);assert.equal(answerQuiz(0,0,0).score,0);assert.equal(answerQuiz(0,0,0).index,1);
 });
+
+test('signed-in admins land on the finale only, while player routes stay untouched',async()=>{
+ const {adminFinaleRoute}=await import('../everlasting/admin-finale.js');
+ for(const p of ['/','/admin','/dashboard','/world-editor/20','/director/1','/director/evidence/1/dispatch','/legacy-finale-rehearsal']){
+  assert.equal(adminFinaleRoute(p,'admin'),'/everlasting/command');assert.equal(adminFinaleRoute(p,'player'),p);
+ }
+ for(const p of ['/everlasting/command','/everlasting/rehearse/0','/everlasting/adventure','/everlasting'])assert.equal(adminFinaleRoute(p,'admin'),p);
+ assert.equal(adminFinaleRoute('/admin',undefined),'/admin');
+});

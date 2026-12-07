@@ -1,5 +1,6 @@
 import { countdownMarkup, mountCountdown } from './everlasting/countdown.js';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js';
+import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
 import { EASY_BOLTS } from './easy-bolts.js';
 import { BOLT_LEVELS, makeBolt } from './bolt-difficulty.js';
@@ -194,7 +195,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=narrator-3').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=finale-admin-1').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -202,6 +203,8 @@ function renderEverlasting(path){
 function render(){
  stopPremiereCard?.();stopPremiereCard=null;
  const path=url();
+ const destination=adminFinaleRoute(path,snapshot?.role);
+ if(destination!==path){go(destination);return}
  const resume=eventSignInTarget(path);
  if(snapshot&&resume&&eventRole(resume)===role()){go(resume);return}
  if(path==='/final-transmission'){go('/everlasting/play');return}
@@ -211,15 +214,9 @@ function render(){
  }
  eventUnmount?.();eventUnmount=null;eventRoute='';
  if(!snapshot){login();return}
- const p=url();const inMovie=p==='/legacy-finale-rehearsal';document.body.classList.toggle('ohana-in-movie',inMovie);if(inMovie)window.OHANA_VOICE?.stop();if(p==='/legacy-finale-rehearsal')return movie(true);
+ const p=url();const inMovie=p==='/legacy-finale-rehearsal';document.body.classList.toggle('ohana-in-movie',inMovie);if(inMovie)window.OHANA_VOICE?.stop();if(p==='/legacy-finale-rehearsal'){go('/dashboard');return}
  movieStarted=false;unmountLiveFinale();
- if(role()==='admin'){
-  if(p==='/admin'||p==='/dashboard'||p==='/')return admin();
-  let m=p.match(/^\/world-editor\/(\d+)$/);if(m)return worldEditor(Number(m[1]));
-  m=p.match(/^\/director\/(\d+)$/);if(m)return casePage(Number(m[1]),true);
-  m=p.match(/^\/director\/evidence\/(\d+)\/(dispatch|registry|surveillance|laboratory|annex)$/);if(m)return evidencePage(Number(m[1]),m[2],true);
-  return admin();
- }
+ if(role()==='admin'){go('/everlasting/command');return}
  if(p==='/dashboard'||p==='/')return home();
  if(p==='/worlds')return worldsPage();
  if(p==='/cases')return allCases();
@@ -231,7 +228,7 @@ function render(){
 }
 
 async function submit(form){if(form.id==='login-form'){selected=form.elements.agent.value;const email=selected==='admin'?cfg.adminEmail:cfg.playerEmail,password=form.elements.pass.value;if(!email)throw Error('Your existing login email alias is not configured.');const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;snapshot=await rpc('ohana_state');if(snapshot.role!==selected){await client.auth.signOut();snapshot=null;throw Error('This account does not match the selected role.')}worldCache={};miniSession=null;configureLiveShare(client,url);const next=eventSignInTarget(url())??(eventRole(url())==='admin'?url():null);
- go(next&&eventRole(next)===selected?next:selected==='admin'?'/admin':'/dashboard');render();window.OHANA_VOICE?.route(url());return}
+ go(next&&eventRole(next)===selected?next:selected==='admin'?'/everlasting/command':'/dashboard');render();window.OHANA_VOICE?.route(url());return}
  if(form.id==='bolt-form'){if(!prepared())throw Error('The 20-day Supabase migration needs to be run first.');const d=Number(form.dataset.day),g=Number(form.dataset.gate),v=form.elements.guess.value;const latest=await rpc('ohana_state');if(latest.bolt_difficulty!==snapshot?.bolt_difficulty){snapshot=latest;alertMsg('The portal puzzle changed difficulty. Try this updated version!');render();return;}const res=await rpc('ohana_door',{p_day:d,p_gate:g,p_guess:v});alertMsg(res.correct?(res.day_complete?'STORY SPARK '+pad(d)+' RESTORED! ♡':'ARCHIVE SEAL '+g+' RESTORED!'):(['Stitch says: Oopsie! Try another answer, Bunny!','Not quite! Simba says to follow your heart and try again.','The band says: Almost! Pick another answer.','That door is being stubborn. Try another choice.','The portal flickers… you can do this, Bunny!'][Math.floor((d-1)/4)])+' '+(res.attempts?'Attempt '+res.attempts+'.':''),!res.correct);await refresh();if(role()==='player'){const stem='D'+pad(d)+'_';window.OHANA_VOICE?.playSequence(res.correct?(res.day_complete?[stem+'SEAL_'+g+'_SUCCESS',stem+'COMPLETE',stem+'NEXT']:[stem+'SEAL_'+g+'_SUCCESS',stem+'SEAL_'+(g+1)+'_START']):[stem+'SEAL_WRONG']);}return}
  if(form.id==='final-letter-form'){
   if(role()!=='admin')throw Error('Director permission required.');

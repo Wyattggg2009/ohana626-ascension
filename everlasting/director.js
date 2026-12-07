@@ -1,6 +1,7 @@
 import { difficulties, easternTime, html, stationHeader } from './ui.js';
 import { appendExpeditionScenes, sceneryPresets } from './practice.js';
 import { acceptedMedia, draftMedia, uploadPlan } from './private-media.js';
+import { adventureScenes, endingCount } from './film-story.js?v=finale-admin-1';
 import { downloadReport, noticePage } from './event.js?v=full-film';
 
 function action(command, name, extra = '') {
@@ -50,14 +51,15 @@ export function mountDirector(host, { request, upload, checkMedia }) {
       !['restart_scene','advance','narration'].includes(key));
     selected = sessions.some(row => row.owner === selected) ? selected : sessions[0]?.owner;
     host.innerHTML = `<main class="ev ev-command">
-      ${stationHeader('#/admin','Director deck',false)}
+      ${stationHeader('#/everlasting/command','Finale command',false)}
       <div class="ev-workspace"><div class="ev-small ev-purple">OHANA–626 / DIRECTOR CLEARANCE</div>
-      <h1>Director Command</h1>
-      <p>Configure the premiere, publish scenes from your private draft, and rehearse in an isolated session.</p>
+      <h1>Finale Director Command</h1>
+      <p>December 14 · The latest interactive anniversary finale. Manage the premiere and rehearse without changing player progress.</p>
+      <section class="ev-desk-card"><p class="ev-small ev-purple">CURRENT FINALE</p><h2>The Narrator Has Officially Lost the Plot</h2><p>${Object.keys(adventureScenes).length} movie scenes · ${endingCount} endings · 4 acts</p><div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/adventure">▶ Test the new interactive movie</a><a class="ev-button ev-secondary" href="#/everlasting/rehearse/0">Private premiere rehearsal ↗</a><button type="button" class="ev-button ev-secondary" data-act="logout">Sign out</button></div></section>
       <div class="ev-actions"><a class="ev-button ev-primary" href="#/everlasting/rehearse">Resume rehearsal ↗</a>
         <a class="ev-button ev-secondary" href="#/everlasting/rehearse/0">Start at the opening ↗</a>
         <a class="ev-button ev-secondary" href="#/everlasting">Open teaser ↗</a>
-        <a class="ev-button ev-secondary" href="#/everlasting/practice">Test 3D on this device ↗</a>${action('refresh','Refresh status')}</div>
+        ${action('refresh','Refresh status')}</div>
       ${scenes.length ? `<div class="ev-actions"><label for="ev-preview-target">Rehearse a scene</label>
         <select id="ev-preview-target">${scenes.filter(item => item.kind !== 'end').map(item => `<option value="${item.position}">${item.chapter} / ${html(item.title)}</option>`).join('')}</select>
         ${action('preview_jump','Open scene ↗')}</div>` : ''}
@@ -338,7 +340,7 @@ export function mountDirector(host, { request, upload, checkMedia }) {
     } catch (error) {
       if (!signal.aborted && !quiet) noticePage(host,'Director Command on standby',
         error.code === 'PGRST202' ? 'Apply the additive Project Everlasting migration to an isolated staging project, then return here.'
-          : error.message, '<a class="ev-button ev-secondary" href="#/admin">Return to Director deck</a>');
+          : error.message, '<a class="ev-button ev-secondary" href="#/everlasting/command">Return to Finale Command</a>');
     }
   }
   async function mutate(name,payload,success) {
