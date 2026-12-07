@@ -1,12 +1,12 @@
-import { mountAdventure } from './adventure.js?v=narrator-2';
+import { mountAdventure } from './adventure.js?v=narrator-3';
 import { eventSignIn } from './entry.js';
-import { mountTeaser } from './teaser.js?v=narrator-2';
-import { mountRun, noticePage } from './event.js?v=narrator-2';
-import { mountDirector } from './director.js?v=narrator-2';
+import { mountTeaser } from './teaser.js?v=narrator-3';
+import { mountRun, noticePage } from './event.js?v=narrator-3';
+import { mountDirector } from './director.js?v=narrator-3';
 import { checkPrivateMedia } from './private-media.js';
 import { html, stationHeader } from './ui.js';
 import { practiceScenes, practiceStartAt } from './practice.js';
-import { mountMuseum } from './museum.js?v=narrator-2';
+import { mountMuseum } from './museum.js?v=narrator-3';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters, openOriginal }) {
   const signIn = '<a class="ev-button ev-primary" href="'+eventSignIn(route)+'">Secure sign in ↗</a>';

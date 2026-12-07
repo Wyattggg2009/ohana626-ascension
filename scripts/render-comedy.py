@@ -13,6 +13,7 @@ SOURCE=(ROOT/'everlasting/comedy.js').read_text()
 DATA=json.loads(SOURCE.split('export const comedy = ',1)[1].split(';\nexport const anniversaryNote',1)[0])
 FILMS={'bridge':'bridge','portal':'portal','grotto':'grotto','courtyard':'courtyard','lookout':'lookout','observatory':'observatory','sanctuary':'courtyard','relay':'bridge'}
 BONUS={"office":"bridge","audition":"courtyard","kitchen":"grotto","court":"observatory","secret":"portal","bureaucracy":"bridge","refund":"bridge","director":"portal","fishstar":"grotto","alarm":"observatory","review":"courtyard","cake":"courtyard","pizza":"grotto","dishes":"bridge","guilty":"observatory","innocent":"observatory","apology":"grotto"}
+BONUS.update({"studio":"bridge","bloopers":"portal","gameshow":"observatory","credits":"courtyard","outtake":"bridge","pause":"lookout","fishcut":"grotto","prize":"portal","quiz":"observatory","biscuit":"courtyard","creditloop":"portal","producer":"bridge","anniversary":"lookout"})
 # Reuse the existing rendered files except for the newly authored scenes.
 READY=ROOT/'everlasting/narrator-ready.js'
 PREVIOUS=set(json.loads(READY.read_text().split('=',1)[1].strip().rstrip(';')))
@@ -47,13 +48,13 @@ for id, (title, story, quip, *_) in DATA.items():
         call('espeak-ng','-v','en-gb','-s','150','-p','43','-w',joke,quip)
         n=duration(narration); q=duration(joke)
         total=2+n+0.5+q+2
-        srt(tmp/'caption.srt',[(0,2,title),*timed_lines(2,2+n,story),*timed_lines(2+n+.5,2+n+.5+q,quip),(total-1.5,total,'Choose what happens next!' if len(DATA[id])==4 else 'THE END • Happy anniversary!')])
-        music=ROOT/'everlasting/score/comic.mp3'
+        srt(tmp/'caption.srt',[(0,2,title),*timed_lines(2,2+n,story),*timed_lines(2+n+.5,2+n+.5+q,quip),(total-1.5,total,'Choose what happens next!' if len(DATA[id])==4 else 'Happy anniversary • Thank you for playing!' if id=='anniversary' else 'THE END • Happy anniversary!')])
+        music=ROOT/'everlasting/score'/('piano.mp3' if id=='anniversary' else 'comic.mp3')
         # Loop the moving source only as long as the narrated scene; preserve its composition.
         vf="scale=960:540:force_original_aspect_ratio=decrease,pad=960:540:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,subtitles="+str(tmp/'caption.srt')+":force_style='FontName=DejaVu Sans,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00101A24,BorderStyle=3,Outline=2,Shadow=0,MarginV=20'"
         af=f"[1:a]adelay=2000:all=1[v];[2:a]adelay={round((2+n+.5)*1000)}:all=1[j];[3:a]volume=0.12[m];[v][j][m]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.9[a]"
         dest=OUT/f'{id}.mp4'
-        call('ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-stream_loop','-1','-i',src,'-i',narration,'-i',joke,'-stream_loop','-1','-i',music,'-vf',vf,'-filter_complex',af,'-map','0:v:0','-map','[a]','-t',str(total),'-c:v','libx264','-preset','veryfast','-crf','27','-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart',dest)
+        call('ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-stream_loop','-1','-i',src,'-i',narration,'-i',joke,'-stream_loop','-1','-i',music,'-vf',vf,'-filter_complex',af,'-map','0:v:0','-map','[a]','-t',str(total),'-c:v','libx264','-preset','veryfast','-crf','27','-maxrate','1000k','-bufsize','2000k','-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart',dest)
         probe=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(dest)]))
         assert {s['codec_type'] for s in probe['streams']} >= {'video','audio'}
         assert 0<dest.stat().st_size<20_000_000

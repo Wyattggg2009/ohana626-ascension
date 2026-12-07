@@ -1,6 +1,6 @@
 import { filmUrl } from './event-films.js';
-import { comedy } from './comedy.js?v=narrator-2';
-import { narratorMovies } from './narrator-ready.js?v=narrator-2';
+import { comedy } from './comedy.js?v=narrator-3';
+import { narratorMovies } from './narrator-ready.js?v=narrator-3';
 
 const choice = (label, next) => ({ label,next });
 const endings = {
@@ -252,6 +252,149 @@ const extraChoices = {
   ]
 };
 for (const [id,[label,next]] of Object.entries(extraChoices)) adventureScenes[id].choices.push({label,next});
+const thirdActScenes = {
+  "studio": {
+    "film": "bridge",
+    "act": 3,
+    "choices": [
+      {
+        "next": "bloopers"
+      },
+      {
+        "next": "gameshow"
+      },
+      {
+        "next": "credits"
+      },
+      {
+        "next": "anniversary"
+      }
+    ]
+  },
+  "bloopers": {
+    "film": "portal",
+    "act": 3,
+    "choices": [
+      {
+        "next": "outtake"
+      },
+      {
+        "next": "pause"
+      },
+      {
+        "next": "fishcut"
+      }
+    ]
+  },
+  "gameshow": {
+    "film": "observatory",
+    "act": 3,
+    "choices": [
+      {
+        "next": "prize"
+      },
+      {
+        "next": "quiz"
+      },
+      {
+        "next": "biscuit"
+      }
+    ]
+  },
+  "credits": {
+    "film": "courtyard",
+    "act": 3,
+    "choices": [
+      {
+        "next": "creditloop"
+      },
+      {
+        "next": "producer"
+      },
+      {
+        "next": "anniversary"
+      }
+    ]
+  },
+  "outtake": {
+    "film": "bridge",
+    "act": 3,
+    "ending": "Ending: Take 627",
+    "bonus": true
+  },
+  "pause": {
+    "film": "lookout",
+    "act": 3,
+    "ending": "Ending: The Longest Dramatic Pause",
+    "bonus": true
+  },
+  "fishcut": {
+    "film": "grotto",
+    "act": 3,
+    "ending": "Ending: The Fish Cut",
+    "bonus": true
+  },
+  "prize": {
+    "film": "portal",
+    "act": 3,
+    "ending": "Ending: A Brand New Nothing",
+    "bonus": true
+  },
+  "quiz": {
+    "film": "observatory",
+    "act": 3,
+    "ending": "Ending: The Narrator Loses His Own Quiz",
+    "bonus": true
+  },
+  "biscuit": {
+    "film": "courtyard",
+    "act": 3,
+    "ending": "Ending: The Biscuit Heist",
+    "bonus": true
+  },
+  "creditloop": {
+    "film": "portal",
+    "act": 3,
+    "ending": "Ending: Executive Credits Forever",
+    "bonus": true
+  },
+  "producer": {
+    "film": "bridge",
+    "act": 3,
+    "ending": "Ending: The Producer Is a Button",
+    "bonus": true
+  },
+  "anniversary": {
+    "film": "lookout",
+    "act": 3,
+    "ending": "The real ending: The Story Was Never Mine",
+    "bonus": true
+  }
+};
+Object.assign(adventureScenes,thirdActScenes);
+const thirdActChoices = {
+  "secret": [
+    "Find the unauthorized film studio",
+    "studio"
+  ],
+  "office": [
+    "Send the complaint to the credits department",
+    "credits"
+  ],
+  "audition": [
+    "Make a blooper reel instead",
+    "bloopers"
+  ],
+  "kitchen": [
+    "Turn the cooking show into a game show",
+    "gameshow"
+  ],
+  "court": [
+    "Sentence the narrator to read the credits",
+    "credits"
+  ]
+};
+for (const [id,[label,next]] of Object.entries(thirdActChoices)) adventureScenes[id].choices.push({label,next});
 // Preserve route IDs and checkpoints; change only the story presentation.
 for (const [id,node] of Object.entries(adventureScenes)) {
   const [title,story,quip,labels] = comedy[id];
@@ -275,7 +418,7 @@ export function validTrail(value) {
 export function nextFilmChoice(trail,position,total,finished=false) {
   const node=adventureScenes[trail.at(-1)];
   if (!node?.choices) return undefined;
-  const threshold=[0,Math.floor((total-1)/3),Math.floor((total-1)*2/3),Math.floor((total-1)*5/6)][Math.min(trail.length-1,3)];
+  const threshold=[0,Math.floor((total-1)/3),Math.floor((total-1)*2/3),Math.floor((total-1)*5/6),Math.floor((total-1)*11/12)][Math.min(trail.length-1,4)];
   return finished || position>=threshold ? node : undefined;
 }
 

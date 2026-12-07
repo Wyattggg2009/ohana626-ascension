@@ -1,7 +1,7 @@
-import { cutFor, cutMarkup, pathMarkup } from './event-cut.js?v=narrator-2';
-import { comedy, anniversaryNote } from './comedy.js?v=narrator-2';
-import { choiceReaction,restartReaction } from './narrator.js?v=narrator-2';
-import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js?v=narrator-2';
+import { cutFor, cutMarkup, pathMarkup } from './event-cut.js?v=narrator-3';
+import { comedy, anniversaryNote } from './comedy.js?v=narrator-3';
+import { choiceReaction,restartReaction } from './narrator.js?v=narrator-3';
+import { adventureScenes, nextFilmChoice, validTrail } from './film-story.js?v=narrator-3';
 import { premiereAccess } from './entry.js';
 import { eventFilms, sceneFilm, showFilm } from './event-films.js';
 import { expeditionArt, expeditionImage } from './expedition-media.js';
@@ -273,7 +273,7 @@ class EventRun {
         ${this.practiceScenes ? expeditionPostcards() : ''}
         ${narratorReply}${cut ? cutMarkup(cut,this.isPaused) : ''}
         ${this.pathChoice ? pathMarkup(this.pathChoice) : branch?.ending ? `<section class="ev-path-ending">
-          <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p><p>${html(anniversaryNote)}</p>${buttons('rechoose-path','Try a different ending')}</section>` : ''}
+          <h2>${html(branch.ending)}</h2><p>${html(branch.story)}</p><p>${html(anniversaryNote)}</p>${buttons('rechoose-path','Try a different ending')}${branch.id!=='anniversary'?buttons('anniversary-cut','Watch the real anniversary finale'):''}</section>` : ''}
         <section class="ev-end-films" aria-labelledby="ev-end-films-title">
           <h2 id="ev-end-films-title">Event cinematics</h2>
           <a class="ev-button ev-secondary" href="#/everlasting/adventure">Play the interactive video ↗</a>
@@ -785,6 +785,12 @@ class EventRun {
       const focus=this.host.querySelector('.ev-path-choice button,[data-scene-video]');
       focus?.focus();
       return;
+    }
+    if (action === 'anniversary-cut' && this.filmStory && this.scene.kind==='end' && !this.isPaused) {
+      this.trail=['bridge','secret','studio','anniversary'];
+      this.narratorReply='No more jokes for a moment. This part matters.';
+      this.videoStarted=true;
+      this.saveFilmPath();this.render();this.host.querySelector('[data-scene-video]')?.focus();return;
     }
     if (action === 'rechoose-path' && this.filmStory && this.scene.kind==='end') {
       this.trail=['bridge'];

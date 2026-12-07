@@ -1,8 +1,8 @@
-import { anniversaryNote } from './comedy.js?v=narrator-2';
-import { choiceReaction,restartReaction,buttonReaction,idleLine,skipLine,backLine } from './narrator.js?v=narrator-2';
+import { anniversaryNote } from './comedy.js?v=narrator-3';
+import { choiceReaction,restartReaction,buttonReaction,idleLine,skipLine,backLine } from './narrator.js?v=narrator-3';
 import { html, stationHeader } from './ui.js';
 
-import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js?v=narrator-2';
+import { adventureScenes, clipPoster, endingCount, playableFilmUrl, originalFilmUrl } from './film-story.js?v=narrator-3';
 
 export function mountAdventure(host) {
   const stop = new AbortController();
@@ -48,7 +48,7 @@ export function mountAdventure(host) {
       ${stationHeader('#/everlasting','Premiere station',false)}
       <section class="ev-workspace">
         <header class="ev-adventure-head">
-          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">The Narrator Has a Bigger Problem</h1><p class="ev-small">${scene.id==='secret'||scene.bonus||['office','audition','kitchen','court'].includes(scene.id)?'ACT II · THE UNAUTHORIZED SEQUEL':'ACT I · THE PLAN THAT FAILED'} · Scene ${trail.length}</p></div>
+          <div><p class="ev-small ev-purple">INTERACTIVE VIDEO</p><h1 tabindex="-1">The Narrator Has Lost the Plot</h1><p class="ev-small">${scene.act===3?'ACT III · THE CREDITS STRIKE BACK':scene.id==='secret'||scene.bonus||['office','audition','kitchen','court'].includes(scene.id)?'ACT II · THE UNAUTHORIZED SEQUEL':'ACT I · THE PLAN THAT FAILED'} · Scene ${trail.length}</p></div>
           <div class="ev-actions">
             ${trail.length>1?'<button type="button" class="ev-button ev-secondary" data-adventure="back">Back one choice</button>':''}
             <button type="button" class="ev-button ev-secondary" data-adventure="restart">Restart adventure</button>
@@ -84,7 +84,7 @@ export function mountAdventure(host) {
         found.add(scene.id);
         try{localStorage.setItem(discoveryKey,JSON.stringify([...found]));}catch{}
         host.querySelector('[data-adventure-total]').textContent=found.size+' / '+endingCount;
-        choice.innerHTML=`<p class="ev-adventure-ending">${html(scene.ending)}</p><p>${html(anniversaryNote)}</p><button type="button" class="ev-button ev-primary" data-adventure="restart">Watch another ridiculous ending</button><button type="button" class="ev-button ev-secondary" data-adventure="bonus">Continue to the unauthorized sequel</button><details class="ev-ending-gallery"><summary>Ending collection (${found.size} / ${endingCount})</summary><ul>${Object.values(adventureScenes).filter(s=>s.ending).map(s=>`<li>${found.has(s.id)?html(s.title):'??? — undiscovered'}</li>`).join('')}</ul></details>`;
+        choice.innerHTML=`<p class="ev-adventure-ending">${html(scene.ending)}</p><p>${html(anniversaryNote)}</p><button type="button" class="ev-button ev-primary" data-adventure="restart">Watch another ridiculous ending</button><button type="button" class="ev-button ev-secondary" data-adventure="bonus">Continue to the unauthorized sequel</button>${scene.id!=='anniversary'?'<button type="button" class="ev-button ev-secondary" data-adventure="studio">Wait… there is a post-credits scene?</button><button type="button" class="ev-button ev-secondary" data-adventure="anniversary">Watch the real anniversary finale</button>':''}<details class="ev-ending-gallery"><summary>Ending collection (${found.size} / ${endingCount})</summary><ul>${Object.values(adventureScenes).filter(s=>s.ending).map(s=>`<li>${found.has(s.id)?html(s.title):'??? — undiscovered'}</li>`).join('')}</ul></details>`;
       } else {
         choice.innerHTML=`<h3>Disobey the narrator?</h3>${scene.choices.map(option=>
           `<button type="button" class="ev-button ev-primary" data-adventure="choose" data-next="${option.next}">${html(option.label)}</button>`).join('')}`;
@@ -154,6 +154,12 @@ export function mountAdventure(host) {
       return;
     }
     if(button.dataset.adventure==='bonus') {trail.splice(1,trail.length-1,'secret');reaction='A sequel? I had just started the credits.';render({focus:true,play:!voiceEnabled});if(voiceEnabled)say(reaction);return;}
+    if(button.dataset.adventure==='studio'||button.dataset.adventure==='anniversary') {
+      const target=button.dataset.adventure;
+      trail.splice(1,trail.length-1,'secret','studio',...(target==='anniversary'?['anniversary']:[]));
+      reaction=target==='studio'?'The credits have been interrupted. I shall be filing a complaint.':'No more jokes for a moment. This part matters.';
+      render({focus:true,play:!voiceEnabled}); if(voiceEnabled)say(reaction);return;
+    }
     if (button.dataset.adventure==='back') {
       trail.pop(); reaction=backLine;
       render({focus:true}); say(reaction);

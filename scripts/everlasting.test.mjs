@@ -195,7 +195,7 @@ test('premiere status distinguishes the schedule, standby, and Storybook access'
   assert.equal(premiereAccess({on_air:true}).title,'Transmission sealed');
 });
 
-test('the interactive video has 63 routes and 24 endings', async () => {
+test('the interactive video has 109 routes and 33 endings', async () => {
   const { adventureScenes, endingCount, storyFilmUrl } = await import('../everlasting/film-story.js');
   const visited = new Set();
   const endings = new Set();
@@ -217,8 +217,8 @@ test('the interactive video has 63 routes and 24 endings', async () => {
   visit('bridge',[]);
   assert.equal(visited.size,Object.keys(adventureScenes).length);
   assert.equal(endings.size,endingCount);
-  assert.equal(endingCount,24);
-  assert.equal(paths,63);
+  assert.equal(endingCount,33);
+  assert.equal(paths,109);
   const clips=new Set(Object.values(adventureScenes).map(scene=>scene.film));
   assert.deepEqual([...clips].sort(),Object.keys(eventFilms).sort());
   for (const id of clips) {
@@ -286,4 +286,11 @@ test('all original trails stay valid and the longer second act resolves before o
   assert.equal(nextFilmChoice(sequel,30,38),adventureScenes.kitchen);
   assert.equal(nextFilmChoice(sequel,37,38,true),adventureScenes.kitchen);
   assert.deepEqual(validTrail(['bridge','secret','office','refund']),['bridge','secret','office','refund']);
+});
+
+test('third act branches and heartfelt finale are reachable',async()=>{
+const {adventureScenes,validTrail,nextFilmChoice}=await import('../everlasting/film-story.js');
+const full=['bridge','secret','studio','credits','anniversary'];
+assert.deepEqual(validTrail(full),full);assert.equal(adventureScenes.anniversary.act,3);assert(adventureScenes.anniversary.ending);
+const long=['bridge','portal','relay','kitchen','gameshow'];assert.deepEqual(validTrail(long),long);assert.equal(nextFilmChoice(long,33,38,true),adventureScenes.gameshow);
 });

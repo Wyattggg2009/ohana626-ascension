@@ -151,7 +151,8 @@ export const comedy = {
     [
       "Promote the narrator to customer service",
       "Demand a refund for the free game",
-      "Fire the narrator and take over"
+      "Fire the narrator and take over",
+      "Send the complaint to the credits department"
     ]
   ],
   "audition": [
@@ -161,7 +162,8 @@ export const comedy = {
     [
       "Hire the fish",
       "Hire an alarm clock instead",
-      "Keep the narrator, but give him a performance review"
+      "Keep the narrator, but give him a performance review",
+      "Make a blooper reel instead"
     ]
   ],
   "kitchen": [
@@ -171,7 +173,8 @@ export const comedy = {
     [
       "Attempt to make an anniversary cake",
       "Order imaginary pizza",
-      "Make the narrator wash the dishes"
+      "Make the narrator wash the dishes",
+      "Turn the cooking show into a game show"
     ]
   ],
   "court": [
@@ -181,7 +184,8 @@ export const comedy = {
     [
       "Find him guilty of being dramatic",
       "Find him innocent, somehow",
-      "Make him apologize to the fish"
+      "Make him apologize to the fish",
+      "Sentence the narrator to read the credits"
     ]
   ],
   "secret": [
@@ -191,7 +195,8 @@ export const comedy = {
     [
       "Visit the complaints office",
       "Audition a replacement narrator",
-      "Walk into the forbidden kitchen"
+      "Walk into the forbidden kitchen",
+      "Find the unauthorized film studio"
     ]
   ],
   "bureaucracy": [
@@ -253,6 +258,92 @@ export const comedy = {
     "Ending: The Great Fish Apology",
     "The narrator apologized to the fish for every rude comment he had made. The fish accepted by blowing a bubble. The narrator interpreted this as a touching speech about forgiveness. It was probably just breathing.",
     "A friendship was restored. An anniversary was celebrated. The fish remains unimpressed."
+  ],
+  "studio": [
+    "Act III: The Film Studio Has Run Out of Film",
+    "Welcome to the film studio. The director has disappeared behind a very large clipboard. The narrator was promised a dignified ending and instead received three more departments and an invoice for wind. Apparently the credits are being held hostage by accounting.",
+    "We are now making a movie about making a movie. Please keep your expectations at floor level.",
+    [
+      "Investigate the blooper department",
+      "Enter the game show",
+      "Go to the credits department",
+      "End the nonsense with the real anniversary finale"
+    ]
+  ],
+  "bloopers": [
+    "Act III: The Bloopers Nobody Approved",
+    "The portal opens backwards. The dramatic wind machine blows the script into a pond. A fish appears wearing an imaginary director's hat. Everything you are witnessing was supposed to be deleted. Apparently the delete button was also a prop.",
+    "I request that all of this be forgotten immediately. Which is why we are filming it.",
+    [
+      "Watch the disastrous first take",
+      "Demand the world's longest dramatic pause",
+      "Let the fish edit the movie"
+    ]
+  ],
+  "gameshow": [
+    "Act III: A Game Show With No Prize Budget",
+    "Welcome to the intergalactic game show. I am your host, against my better judgment. Today's prizes are an imaginary car, a certificate declaring you better at narration than me, and a single biscuit that has been sitting here since the first act.",
+    "The points mean absolutely nothing. Except to me. I am deeply competitive.",
+    [
+      "Choose the mystery prize",
+      "Challenge the narrator to a quiz",
+      "Take the biscuit and leave"
+    ]
+  ],
+  "credits": [
+    "Act III: The Credits Refuse to End",
+    "At last, the credits. We must thank the lighting department, the portal department, the fish department, the emergency backup fish department, and the wind machine's emotional support wind machine. Wait. There is another page. There cannot possibly be another page.",
+    "The credits are becoming a full-length feature film. This is an administrative problem.",
+    [
+      "Roll the credits again",
+      "Investigate the fake executive producer",
+      "Ask for the real anniversary ending"
+    ]
+  ],
+  "outtake": [
+    "Ending: Take 627",
+    "Take six hundred and twenty-seven. The narrator finally delivers his magnificent opening line. A portal opens in the wrong direction. The fish enters two seconds early. The wind machine takes a bow. Everyone agrees to use the first take.",
+    "There is a reason movie sets have a blooper reel. This entire film is the reason."
+  ],
+  "pause": [
+    "Ending: The Longest Dramatic Pause",
+    "Our heroine demanded a dramatic pause. The narrator paused. Then paused some more. A nearby planet completed an orbit. The credits department sent a reminder. The narrator finally spoke. He had forgotten what he was going to say.",
+    "And the award for best silence goes to... oh, never mind."
+  ],
+  "fishcut": [
+    "Ending: The Fish Cut",
+    "The fish edited the film. It removed every scene without a fish. The final movie was approximately three seconds long and somehow received excellent reviews. The narrator demanded a director's cut. The fish ignored him.",
+    "Best picture. Best fish. Worst employment prospects for a narrator."
+  ],
+  "prize": [
+    "Ending: A Brand New Nothing",
+    "The grand prize was revealed. It was a beautifully wrapped box containing a smaller box. Inside was a note saying congratulations on discovering packaging. The actual prize budget had been spent on one dramatic cloud.",
+    "You have won absolutely nothing. Except bragging rights. And those are priceless."
+  ],
+  "quiz": [
+    "Ending: The Narrator Loses His Own Quiz",
+    "The narrator asked himself the first question. He got it wrong. The second question was his own name. He objected that the question was too personal. The heroine won by simply existing. The narrator demanded a rematch with easier questions.",
+    "Final score: one excellent player, zero qualified game show hosts."
+  ],
+  "biscuit": [
+    "Ending: The Biscuit Heist",
+    "The heroine took the biscuit. The narrator had been saving it since the first act. He delivered an emotional speech about loss, betrayal, and crumbs. Then he discovered a second biscuit. The crisis was immediately forgotten.",
+    "This anniversary was brought to you by snacks and extremely unnecessary drama."
+  ],
+  "creditloop": [
+    "Ending: Executive Credits Forever",
+    "The credits rolled. Then they rolled again, now thanking the credits for their contribution to the credits. The narrator was credited as himself, his own assistant, and assistant to his own assistant. He finally pulled the imaginary plug.",
+    "This film is over. The credits have been placed under adult supervision."
+  ],
+  "producer": [
+    "Ending: The Producer Is a Button",
+    "The mysterious executive producer was revealed to be the forbidden button. It had been making all the important decisions from the beginning. Its first instruction was to give the narrator a raise of exactly zero imaginary dollars.",
+    "Congratulations to the button. Please do not give it a sequel."
+  ],
+  "anniversary": [
+    "The real ending: The Story Was Never Mine",
+    "You know, I have spent this entire adventure trying to control a story that was never really mine. Every ridiculous decision, every unexpected turn, every time someone pressed the wrong button, made it better. Because this was never a film about following instructions. It was a gift made to bring someone a smile. To celebrate the little things, the adventures, the laughter, and the people we choose to share them with. Happy anniversary. Thank you for being the reason this absurd little universe exists.",
+    "And now, for the first time in three acts, I shall say something sensible. The love is real. The fish is fictional. Please enjoy the rest of your day."
   ]
 };
 export const anniversaryNote = 'There was never a wrong ending. The whole ridiculous adventure was made for someone worth celebrating. Happy anniversary! Now please let the narrator have a snack.';

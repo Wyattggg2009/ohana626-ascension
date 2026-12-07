@@ -66,6 +66,30 @@ Object.assign(reactions,{
     "Apologize to the fish? Very well. Where is my scuba gear?"
   ]
 });
+Object.assign(reactions,{
+  "studio": [
+    "You want the footage that was supposed to be deleted. Naturally.",
+    "A game show. I have no qualifications for this either.",
+    "Credits. Wonderful. We might actually finish.",
+    "Oh. Yes. The real ending. For once, I agree."
+  ],
+  "bloopers": [
+    "Take one? My lawyer would advise against that.",
+    "A dramatic pause. Finally, a request within my skill set.",
+    "The fish is editing the movie now? I shall be in my trailer."
+  ],
+  "gameshow": [
+    "Mystery prize! I must warn you that the budget was imaginary.",
+    "You are challenging me? I wrote the questions. This can only end badly.",
+    "The biscuit! That was mine. Technically."
+  ],
+  "credits": [
+    "Again? They were not interesting the first time.",
+    "The executive producer? I have never met them, which is worrying.",
+    "Yes. Let's end this properly. No more paperwork."
+  ]
+});
+for(const [id,line] of Object.entries({"secret":"A film studio? I have been tricked into another act.","office":"The credits department will not be pleased. Neither am I.","audition":"The bloopers? That footage was supposed to be destroyed.","kitchen":"A game show. I knew the kitchen was a mistake.","court":"Sentenced to read the credits? That is cruel and unusually boring."}))reactions[id].push(line);
 export function choiceReaction(id,index){return reactions[id]?.[index] ?? 'A fascinating decision. I shall pretend I expected it.';}
 export function restartReaction(count){return count===1?'Again? I had just put away the script.':count===2?'A third adventure. The narrator requests overtime.':'I live here now, apparently. Welcome back.';}
 export const forbiddenLines=[
