@@ -28,14 +28,14 @@ export function savePreferences(settings) {
   try { localStorage.setItem('everlasting-preferences', JSON.stringify(settings)); } catch {}
 }
 
-export function stationHeader(link, label, readiness = true) {
+export function stationHeader(link, label, readiness = true, signOut = false) {
   return `<header class="ev-header">
     <a href="#/everlasting" class="ev-brand"><span class="ev-mark" aria-hidden="true"><i></i></span>
       <span><strong>OHANA<span class="ev-brand-accent">–626</span></strong><small>PROJECT EVERLASTING</small></span>
     </a>
     <div class="ev-header-center"><span></span> FEDERATION NETWORK <span></span></div>
     <div class="ev-top-actions">${readiness ? '<button type="button" class="ev-top-link" data-ev="readiness">Readiness</button>' : ''}
-      <a class="ev-button ev-button-small ev-secondary" href="${html(link)}">${html(label)} <span aria-hidden="true">↗</span></a></div>
+      <a class="ev-button ev-button-small ev-secondary" href="${html(link)}">${html(label)} <span aria-hidden="true">↗</span></a>${signOut ? '<button type="button" class="ev-button ev-button-small ev-secondary" data-act="logout">Sign out</button>' : ''}</div>
   </header>`;
 }
 
