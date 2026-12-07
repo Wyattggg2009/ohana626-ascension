@@ -55,20 +55,20 @@ function paint(ctx,w,h,info,t){
  for(let y=0;y<h;y+=3)box(0,y,w,1,'#07110e20');
 }
 export function mountPhysicalStage(root,onAction){
- root.innerHTML='<div class="oc-stage-bar"><div><strong>REALITY CONTROL TERMINAL</strong><span data-oc-stage-label>EXTERNAL CAMERA • ONLINE</span></div><div class="oc-stage-view"><button type="button" data-stage="left" aria-label="Rotate console left">◀</button><button type="button" data-stage="center" aria-label="Center console">◎</button><button type="button" data-stage="right" aria-label="Rotate console right">▶</button><button type="button" data-stage="quality" aria-label="Switch between 3D and lightweight view">3D</button></div></div><div class="oc-stage-window"><canvas class="oc-stage-fallback" width="320" height="180" aria-label="Animated external camera monitor"></canvas><div class="oc-stage-webgl" aria-hidden="true"></div><p class="oc-stage-help">Loading interactive console…</p></div><p class="oc-stage-caption">Click or tap the physical controls. Use the accessible controls below for precise input.</p>';
- const fallback=root.querySelector('.oc-stage-fallback'),ctx=fallback.getContext('2d'),surface=root.querySelector('.oc-stage-webgl'),help=root.querySelector('.oc-stage-help'),label=root.querySelector('[data-oc-stage-label]');
+ root.innerHTML='<div class="oc-stage-bar"><div><strong>REALITY CONTROL TERMINAL</strong><span data-oc-stage-label>EXTERNAL CAMERA • ONLINE</span></div><div class="oc-stage-view"><button type="button" data-stage="left" aria-label="Rotate console left">◀</button><button type="button" data-stage="center" aria-label="Center console">◎</button><button type="button" data-stage="right" aria-label="Rotate console right">▶</button><button type="button" data-stage="quality" aria-label="Switch between 3D and lightweight view">3D</button></div></div><div class="oc-stage-window"><canvas class="oc-stage-fallback" width="320" height="180" aria-label="Animated external camera monitor"></canvas><div class="oc-stage-webgl" aria-hidden="true"></div><p class="oc-stage-help">Loading interactive console…</p></div><p class="oc-stage-transcript" data-stage-transcript hidden></p><div class="oc-stage-actions"><button class="oc-button" type="button" data-oc="reset">Reset machine</button><button class="oc-button" type="button" data-oc="read-monitor">Read transmission</button><button class="oc-button" type="button" data-oc="tab-archive">Discovery archive</button></div><p class="oc-stage-caption">Click or tap the physical controls. Use the accessible controls below for precise input.</p>';
+ const fallback=root.querySelector('.oc-stage-fallback'),ctx=fallback.getContext('2d'),surface=root.querySelector('.oc-stage-webgl'),help=root.querySelector('.oc-stage-help'),label=root.querySelector('[data-oc-stage-label]'),transcript=root.querySelector('[data-stage-transcript]');
  let info={},destroyed=false,visible=true,raf=0,last=0,epoch=performance.now(),signature='',three=null,lightweight=false,angle=0,desired=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const renderFrame=now=>{
   if(destroyed)return;raf=requestAnimationFrame(renderFrame);
   if(!visible||document.hidden||now-last<(reduced?1000:42))return;last=now;
-  const t=reduced?0:(now-epoch)/1000;paint(ctx,320,180,info,t);
+  const t=reduced?0:(now-epoch)/1000;if(ctx)paint(ctx,320,180,info,t);
   if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*.15;three.camera.position.set(Math.sin(angle)*8,4.5,Math.cos(angle)*8);three.camera.lookAt(0,1.25,0);three.renderer.render(three.scene,three.camera);}
  };
  function update(next){
   const sig=next.ending?.id||'idle';if(sig!==signature){epoch=performance.now();signature=sig;}
-  info=next;label.textContent=next.ending?'EVENT '+String(next.number).padStart(3,'0')+' • SIGNAL CAPTURED':'EXTERNAL CAMERA • '+(next.open?'SERVICE MODE':'ONLINE');
-  if(three){three.screw.visible=Boolean(next.tool);three.red.position.y=next.redCount?1.16:1.22;three.drawer.position.z=next.tool?1.92:1.66;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)});}
+  info=next;transcript.textContent=next.ending?next.ending.title+' — '+next.ending.text:next.message||'';transcript.hidden=!transcript.textContent;label.textContent=next.ending?'EVENT '+String(next.number).padStart(3,'0')+' • SIGNAL CAPTURED':'EXTERNAL CAMERA • '+(next.open?'SERVICE MODE':'ONLINE');
+  if(three){three.screw.visible=Boolean(next.tool);three.red.position.y=next.redCount?1.16:1.22;three.drawer.position.z=next.tool?1.92:1.66;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open);});}
   if(ctx)paint(ctx,320,180,info,0);
  }
  const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;}):null;observer?.observe(root);
@@ -91,8 +91,8 @@ export function mountPhysicalStage(root,onAction){
    box(5.6,.48,3.2,edge,0,.28,.08);box(5.45,.66,3.04,dark,0,.65,.08);box(5.36,.14,2.98,metal,0,1.03,.08);box(5.53,.12,3.12,brass,0,.45,.08);
    box(4.75,.36,.55,dark,0,1.22,-1.1);box(4.65,2.03,.55,edge,0,2.15,-1.19);box(4.53,1.92,.3,metal,0,2.15,-.94);
    box(3.92,1.64,.14,black,0,2.16,-.75);
-   const texture=new T.CanvasTexture(fallback);texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
-   mesh(new T.PlaneGeometry(3.73,1.47),new T.MeshBasicMaterial({map:texture}),0,2.17,-.665);
+   if(!ctx)throw Error('Canvas unavailable');const texture=new T.CanvasTexture(fallback);texture.minFilter=T.NearestFilter;texture.magFilter=T.NearestFilter;if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
+   mesh(new T.PlaneGeometry(3.02,1.58),new T.MeshBasicMaterial({map:texture}),0,2.17,-.665);
    for(let x of [-2.13,2.13])for(let y of [1.33,2.96]){let v=cyl(.055,.055,.035,brass,x,y,-.77);v.rotation.x=Math.PI/2;}
    const light=box(.11,.11,.05,mat(0x91ccab),2.04,1.43,-.64);
    const redBase=cyl(.55,.58,.13,edge,-1.52,1.13,.75,'red');const redButton=cyl(.43,.49,.18,red,-1.52,1.27,.75,'red');
@@ -106,11 +106,29 @@ export function mountPhysicalStage(root,onAction){
    function textPlane(text,x,z,width,act){const c=document.createElement('canvas');c.width=256;c.height=64;const p=c.getContext('2d');p.fillStyle='#25322f';p.fillRect(0,0,256,64);p.fillStyle='#e1d7ae';p.textAlign='center';p.font='bold 24px monospace';p.fillText(text,128,41);const map=new T.CanvasTexture(c);const o=mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map}),x,1.16,z,act);o.rotation.x=-Math.PI/2;return o;}
    textPlane('DO NOT PRESS',-1.52,1.44,1.25,'red');textPlane('MODEL 626',-1.51,-.02,.94,'plate');textPlane('SERVICE',.2,-.44,1.04,'tab-service');textPlane('EXPERIMENTS',1.05,1.4,.82,'tab-labs');
    for(let i=0;i<6;i++)box(.11,.06,.34,edge,-2.3+i*.17,1.12,-.38);
-   const resize=()=>{const w=Math.max(1,surface.clientWidth),h=Math.max(1,surface.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1.25?54:39;camera.updateProjectionMatrix();};
+   // The maintenance face exposes a real number pad and four signal contacts.
+   // Every mesh invokes the same authorized game action as its native equivalent.
+   const servicePart=(o,value)=>{o.userData.serviceOnly=true;if(value!==undefined)o.userData.value=String(value);o.visible=false;return o;};
+   const serviceBackdrop=box(1.36,.46,.095,dark,-1.52,.68,1.68);serviceBackdrop.userData.serviceOnly=true;controls.push(serviceBackdrop);serviceBackdrop.userData.action='tab-service';serviceBackdrop.visible=false;
+   function frontLabel(text,x,y,z,width,height,action,value){
+    const c=document.createElement('canvas');c.width=128;c.height=64;const p=c.getContext('2d');p.fillStyle='#263735';p.fillRect(0,0,128,64);p.fillStyle='#e2e7cc';p.textAlign='center';p.font='bold 38px monospace';p.fillText(text,64,45);const map=new T.CanvasTexture(c);return servicePart(mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map}),x,y,z,action),value);
+   }
+   [1,2,3,4,5,6,7,8,9,'CLR',0,'↵'].forEach((n,i)=>{
+     const x=-2.02+(i%4)*.31,y=.83-Math.floor(i/4)*.145,a=n==='CLR'?'clear':n==='↵'?'submit':'digit';
+     servicePart(box(.28,.12,.075,metal,x,y,1.76,a),n);
+     frontLabel(String(n),x,y,1.802,.255,.11,a,n);
+   });
+   [['gold',0xe5bf63],['blue',0x70b7f4],['green',0x71d68e],['pink',0xec9ac7]].forEach(([value,color],i)=>{
+     const o=cyl(.09,.09,.075,mat(color),.94+i*.29,.72,1.72,'wire');o.rotation.x=Math.PI/2;servicePart(o,value);
+   });
+   servicePart(box(.36,.16,.09,brass,2.23,.72,1.71,'key'));
+   frontLabel('KEY',2.23,.72,1.765,.33,.14,'key');
+
+   const resize=()=>{const w=Math.max(1,surface.clientWidth),h=Math.max(1,surface.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1.25?54:w/h<1.6?45:39;camera.updateProjectionMatrix();};
    const ro=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;ro?.observe(surface);window.addEventListener('resize',resize);
    const ray=new T.Raycaster(),pointer=new T.Vector2();
-   const pick=ev=>{if(lightweight||info.ending)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(controls.filter(o=>o.visible),false);return hits[0]?.object?.userData.action;};
-   const hit=ev=>{const a=pick(ev);if(a)onAction(a);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
+   const pick=ev=>{if(lightweight||info.ending)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(controls.filter(o=>o.visible),false);return hits[0]?.object?.userData;};
+   const hit=ev=>{const a=pick(ev);if(a)onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
    const lost=ev=>{ev.preventDefault();setLight(true);};renderer.domElement.addEventListener('webglcontextlost',lost);
    three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,light,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
    if(destroyed){three.dispose();return;}setLight(false);resize();update(info);
