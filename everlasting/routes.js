@@ -1,4 +1,4 @@
-import { mountAnniversary } from './anniversary.js?v=626-endings';
+import { mountAnniversary } from './anniversary.js?v=626-endings-sync';
 import { mountAdventure } from './adventure.js?v=storybook-1';
 import { eventSignIn } from './entry.js?v=secret-1';
 import { mountTeaser } from './teaser.js?v=secret-1';
