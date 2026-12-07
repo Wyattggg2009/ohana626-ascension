@@ -1,4 +1,4 @@
-import {mountConsole} from './secret-console.js?v=626-endings';
+import {mountConsole} from './secret-console.js?v=626-endings-sync';
 import { html, stationHeader } from './ui.js?v=admin-signout-1';
 
 export function mountAnniversary(host,{client,role}) {
