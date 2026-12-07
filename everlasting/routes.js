@@ -1,6 +1,8 @@
-import { mountTeaser } from './teaser.js?v=locations';
-import { mountRun, noticePage } from './event.js?v=locations';
-import { mountDirector } from './director.js?v=locations';
+import { mountTeaser } from './teaser.js?v=premiere-prep';
+import { mountRun, noticePage } from './event.js?v=premiere-prep';
+import { mountDirector } from './director.js?v=premiere-prep';
+import { checkPrivateMedia } from './private-media.js';
+import { practiceScenes } from './practice.js';
 import { mountMuseum } from './museum.js?v=locations';
 
 export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
@@ -28,19 +30,18 @@ export function mountEverlasting(host, route, { client, role, rpc, chapters }) {
     return url;
   };
   if (route === '/everlasting') return mountTeaser(host,{ getStatus:() => rpc('everlasting_signal'), signedIn:Boolean(role), director:role==='admin' });
+  if (route === '/everlasting/practice') return mountRun(host,{ mode:'practice',practiceScenes });
   if (!role) {
     noticePage(host,'OHANA clearance required','Sign in with your existing agent name and password.',signIn + exit);
     return () => {};
   }
   if (route === '/everlasting/command' && role === 'admin') return mountDirector(host,{
-    request, upload:async (path,file) => {
-      if (!file || !file.size || file.size > 25000000) throw Error('Choose a media file under 25 MB.');
-      const extensions = {mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
-      const type = extensions[path.split('.').at(-1)];
-      if (!type || !/^[A-Za-z0-9/_-]+[.][a-z0-9]+$/.test(path)) throw Error('Choose a valid private asset path.');
-      const { error } = await bucket().upload(path,file,{ upsert:true, cacheControl:'0',contentType:type });
+    request,
+    upload:async ({path,file,type}, replace) => {
+      const { error } = await bucket().upload(path,file,{ upsert:replace,cacheControl:'0',contentType:type });
       if (error) throw error;
-    }
+    },
+    checkMedia:(paths, signal) => checkPrivateMedia(bucket(),paths,request,signal)
   });
   const preview = route === '/finale-rehearsal' ? [route] : route.match(/^\/everlasting\/rehearse(?:\/(\d{1,3}))?$/);
   if (preview && role === 'admin') return mountRun(host,{

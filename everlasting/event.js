@@ -39,11 +39,27 @@ class EventRun {
       this.scheduleCaption();
       if (!document.hidden) this.reload(true);
     }, { signal });
+    if (this.practiceScenes) {
+      this.takePractice(0);
+      return;
+    }
     this.poll = setInterval(() => {
       if (!document.hidden && !this.busy) this.reload(true);
     }, 8000);
     this.clock = setInterval(() => this.refreshCounter(), 15000);
     this.reload();
+  }
+  takePractice(position) {
+    this.take({
+      scene:this.practiceScenes[position], position, revision:position,
+      total:this.practiceScenes.length, difficulty:0, modern:true
+    });
+  }
+  get station() {
+    return this.mode === 'preview' ? '#/everlasting/command' : this.isReplay ? '#/everlasting/archive' : '#/everlasting';
+  }
+  get statusLabel() {
+    return this.practiceScenes ? 'Device practice' : this.isReplay ? 'Replay' : 'Checkpoint linked';
   }
   get closed() { return this.abort.signal.aborted; }
   get isPaused() { return this.paused || this.state?.paused; }
@@ -60,7 +76,7 @@ class EventRun {
     return result;
   }
   async reload(quiet = false) {
-    if (this.closed || this.loading || this.busy || (quiet && this.isReplay)) return;
+    if (this.practiceScenes || this.closed || this.loading || this.busy || (quiet && this.isReplay)) return;
     this.loading = true;
     try {
       if (this.pending && !this.isReplay) {
@@ -120,7 +136,7 @@ class EventRun {
   link(offline, message = '') {
     const status = this.host.querySelector('[data-link-state]');
     if (status) {
-      status.textContent = offline ? message : this.isReplay ? 'Replay' : 'Checkpoint linked';
+      status.textContent = offline ? message : this.statusLabel;
       status.classList.toggle('ev-offline', offline);
     }
   }
@@ -167,11 +183,12 @@ class EventRun {
     this.updateSceneSound();
     this.sound.pause(this.isPaused);
     if (scene.kind === 'end') {
-      const archive = this.mode === 'preview' ? 'command' : 'archive';
-      const label = this.mode === 'preview' ? 'Return to Director Command' : 'Open the private collection';
+      const destination = this.mode === 'live' ? '#/everlasting/archive' : this.station;
+      const label = this.practiceScenes ? 'Return to premiere station'
+        : this.mode === 'preview' ? 'Return to Director Command' : 'Open the private collection';
       this.host.innerHTML = `<main class="ev ev-end" data-reduced="${this.settings.reduced}" data-scene-title tabindex="-1">
         <h1>${html(scene.title)}</h1>${(scene.beats ?? []).map(paragraph).join('')}
-        <a class="ev-button ev-primary" href="#/everlasting/${archive}">${label} ↗</a>
+        <a class="ev-button ev-primary" href="${destination}">${label} ↗</a>
       </main>`;
       if (focus) focusTitle(this.host);
       return;
@@ -185,8 +202,8 @@ class EventRun {
     const note = cues[Math.min(this.beat, cues.length - 1)] ?? '';
     const previousOption = this.settingsOpen;
     this.host.innerHTML = `<main class="ev ev-run ${film ? 'ev-film' : ''} ${this.gesture ? 'ev-gesture' : ''}" data-framing="${html(scene.pace?.layout ?? '')}" data-theme="${theme}" data-reduced="${this.settings.reduced}" data-quality="${html(this.quality)}">
-      <header class="ev-run-bar"><a class="ev-run-exit" href="#/${this.mode === 'preview' ? 'everlasting/command' : this.isReplay ? 'everlasting/archive' : 'everlasting'}">← Exit</a>
-      <span class="ev-small">OHANA–626 <span aria-hidden="true">/</span> ${this.mode === 'preview' ? 'DIRECTOR REHEARSAL' : 'PROJECT EVERLASTING'}</span>
+      <header class="ev-run-bar"><a class="ev-run-exit" href="${this.station}">← Exit</a>
+      <span class="ev-small">OHANA–626 <span aria-hidden="true">/</span> ${this.practiceScenes ? 'DEVICE PRACTICE' : this.mode === 'preview' ? 'DIRECTOR REHEARSAL' : 'PROJECT EVERLASTING'}</span>
       <div class="ev-run-tools">${buttons('pause', this.paused ? 'Resume' : 'Pause')}${buttons('settings', 'Settings', false, 'aria-controls="ev-settings" aria-expanded="' + Boolean(previousOption) + '"')}
       <button type="button" class="ev-run-full" data-run="fullscreen" aria-label="Toggle fullscreen" ${document.fullscreenEnabled ? '' : 'hidden'}>⛶</button></div></header>
       <section class="ev-stage${hasLocation?' ev-location-stage':''}${hasBridge?' ev-bridge-stage':''}" ${this.gesture ? 'style="--settled:' + (this.selected.length/Math.max(1,this.options.length)) + '"' : ''}>
@@ -198,7 +215,7 @@ class EventRun {
         ${film || this.gesture ? '<div class="ev-film-shade" aria-hidden="true"></div>' : ''}
         <div class="ev-stage-top">
           <div class="ev-small ev-purple">CHAPTER ${pad(chapter)}${this.state.modern ? '' : ' / 10'} ${scene.section ? ' <span aria-hidden="true">·</span> ' + html(scene.section) : ''}</div>
-          <span class="ev-connection" data-link-state>${this.isReplay ? 'Replay' : 'Checkpoint linked'}</span>
+          <span class="ev-connection" data-link-state>${this.statusLabel}</span>
         </div>
         ${hasWorld ? `<div class="ev-world-controls" data-world-controls hidden ${this.isPaused ? 'inert' : ''}>
           ${this.entered ? '' : buttons('world-play','Play with sound',true)}
@@ -225,7 +242,7 @@ class EventRun {
         <footer class="ev-stage-foot"><progress aria-label="Event progress" value="${this.state.position}" max="${Math.max(1,this.state.total-1)}"></progress>
           <span class="ev-scene-index">${pad(this.state.position+1)} / ${pad(this.state.total)}</span>
           ${this.state.fragments?.length ? '<span class="ev-inventory" aria-label="Recovered fragments">' + this.state.fragments.map(html).join(' · ') + '</span>' : ''}
-          <span class="ev-run-difficulty">${difficulties[this.state.difficulty]}</span></footer>
+          ${this.practiceScenes ? '' : '<span class="ev-run-difficulty">' + difficulties[this.state.difficulty] + '</span>'}</footer>
         ${this.isPaused ? `<div class="ev-pause"><div><h2>${this.state.paused ? 'Transmission paused' : 'Playback paused'}</h2>
           ${this.state.paused ? '<p>Waiting for the Director to resume the event.</p>' +
             (this.state.modern ? buttons('solo','Continue in standalone mode') : '') : buttons('pause','Resume playback',true)}</div></div>` : ''}
@@ -552,7 +569,7 @@ class EventRun {
     }
     if (event.target?.closest?.('input,textarea,select,button,a')) return;
     if (event.key === 'Escape' && this.scene?.kind === 'end') {
-      location.hash = this.mode === 'preview' ? '#/everlasting/command' : '#/everlasting/archive';
+      location.hash = this.mode === 'live' ? '#/everlasting/archive' : this.station;
       return;
     }
     if (!this.field || this.isPaused) return;
@@ -790,11 +807,15 @@ class EventRun {
     if (pref === 'quality' || pref === 'reduced' || pref === 'cinema3d') {
       this.render();
       this.host.querySelector('[data-pref="' + pref + '"]')?.focus();
-      if (!this.isReplay) this.api('telemetry',{ quality:this.quality }).catch(() => {});
+      if (!this.isReplay && !this.practiceScenes) this.api('telemetry',{ quality:this.quality }).catch(() => {});
     }
   }
   async act(answer) {
     if (this.busy || this.pending || this.isPaused) return;
+    if (this.practiceScenes) {
+      if (this.state.position < this.practiceScenes.length-1) this.takePractice(this.state.position+1);
+      return;
+    }
     if (this.isReplay) {
       this.busy = true;
       try {
@@ -870,7 +891,7 @@ export function downloadReport(filename, content) {
 }
 
 export function mountRun(host, options) {
-  noticePage(host,'Acquiring transmission','Verifying event authorization and checking your last checkpoint.');
+  if (!options.practiceScenes) noticePage(host,'Acquiring transmission','Verifying event authorization and checking your last checkpoint.');
   const run = new EventRun(host, options);
   return () => run.destroy();
 }

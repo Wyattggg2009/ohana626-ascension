@@ -444,3 +444,5 @@ body:has(.ev) #app { min-height:100vh; }
   .ev-run .ev-location-stage.ev-has-3d .ev-stage-layout { padding-top:19px; }
   .ev-location-markers button { padding-inline:7px; font-size:10px; }
 }
+
+.ev-media-results { margin:8px 0 0; padding-inline-start:21px; font-size:13px; color:var(--ev-sub); overflow-wrap:anywhere; }

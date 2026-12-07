@@ -40,6 +40,7 @@ export function mountTeaser(host, { getStatus, signedIn, director }) {
         ${icon(station.symbol)}<div><h3>${station.title}</h3><p>${station.body}</p>
         <button type="button" class="ev-text-button" data-ev="${station.id}">${station.button} <span aria-hidden="true">↗</span></button>
         <p class="ev-check-result" id="ev-result-${station.id}" role="status"></p></div></article>`).join('')}</div>
+      <div class="ev-actions"><a class="ev-button ev-secondary" href="#/everlasting/practice">Play the 3D device rehearsal ↗</a></div>
     </section>
     <footer class="ev-footer"><span>OHANA-626 <b> / </b> THE FINAL TRANSMISSION</span><span>DECEMBER 14, 2026</span></footer>
   </main>`;

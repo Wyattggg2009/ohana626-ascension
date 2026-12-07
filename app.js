@@ -171,7 +171,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=locations').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=premiere-prep').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -291,5 +291,29 @@ async function click(btn){const action=btn.dataset.act;if(action==='logout'){win
 root.addEventListener('submit',async ev=>{const form=ev.target.closest('form');if(!form||form.closest('.ev'))return;ev.preventDefault();if(busy)return;busy=true;const submitButton=form.querySelector('[type=submit]');if(submitButton)submitButton.disabled=true;try{await submit(form)}catch(err){console.error(err);if(!snapshot){loginError=err.message||String(err);login()}else{alertMsg(err.message||String(err),true);render()}}finally{busy=false;if(submitButton?.isConnected)submitButton.disabled=false}});
 root.addEventListener('click',async ev=>{const shareBtn=ev.target.closest('[data-share]');if(shareBtn){await handleLiveShare(shareBtn.dataset.share);return}const btn=ev.target.closest('[data-act]');if(!btn||busy)return;busy=true;try{await click(btn)}catch(err){console.warn(err);alertMsg(err.message||String(err),true);render()}finally{busy=false}});
 window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlasting(url()))window.OHANA_VOICE?.route(url());if(!isEverlasting(url()))notifyLiveRoute(url());if(role()==='player'&&prepared()&&!isEverlasting(url()))rpc('ohana_track',{p_page:url()}).catch(()=>{})}});
-async function boot(){if(url()==='/everlasting')render();if(!cfg.url||!cfg.publishableKey||!cfg.adminEmail||!cfg.playerEmail){configError('Your existing config.js is missing a valid Supabase URL, publishable key, or login aliases.');return}if(!window.supabase?.createClient){configError('The Supabase browser library did not load.');return}try{client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});initVoicePlayer(client,()=>({role:role(),stage,allow,completed:count(),vaultUnlocked:!!profile().vault_unlocked}));configureLiveShare(client,url);const {data,error}=await client.auth.getSession();if(error)throw error;if(data?.session)snapshot=await rpc('ohana_state');render();if(!isEverlasting(url()))window.OHANA_VOICE?.route(url())}catch(err){console.error('OHANA startup',err);if(url()==='/everlasting')return;configError('Supabase connection failed: '+(err.message||err))}}
+async function boot(){
+ const publicEvent=()=>['/everlasting','/everlasting/practice'].includes(url());
+ if(publicEvent())render();
+ if(!cfg.url||!cfg.publishableKey||!cfg.adminEmail||!cfg.playerEmail){
+  if(!publicEvent())configError('Your existing config.js is missing a valid Supabase URL, publishable key, or login aliases.');
+  return;
+ }
+ if(!window.supabase?.createClient){
+  if(!publicEvent())configError('The Supabase browser library did not load.');
+  return;
+ }
+ try{
+  client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  initVoicePlayer(client,()=>({role:role(),stage,allow,completed:count(),vaultUnlocked:!!profile().vault_unlocked}));
+  configureLiveShare(client,url);
+  const {data,error}=await client.auth.getSession();
+  if(error)throw error;
+  if(data?.session)snapshot=await rpc('ohana_state');
+  render();
+  if(!isEverlasting(url()))window.OHANA_VOICE?.route(url());
+ }catch(err){
+  console.error('OHANA startup',err);
+  if(!publicEvent())configError('Supabase connection failed: '+(err.message||err));
+ }
+}
 boot();
