@@ -26,6 +26,9 @@ function paint(ctx,w,h,info,t){
  if(mode==='city'||mode==='reality'||mode==='incident'){
   circle(247,43,17,mode==='incident'?'#eea26e':'#d6dfae');circle(253,39,15,'#142e34');
   for(let i=0;i<24;i++){let x=i*14-8,b=18+r()*65,y=h-24-b;box(x,y,12,b,'#173331');for(let j=0;j<Math.floor(b/7);j++)if(r()>.35)box(x+3,y+4+j*7,2,3,(Math.floor(t/2+i+j)%9===0)?'#819c83':'#b4c18b');}
+  // Layered skyline, street signals and slowly drifting cloud banks.
+  for(let i=0;i<3;i++){const x=((t*4+i*121)%390)-35;box(x,32+i*10,39,3,'#819e8b30');box(x+9,29+i*10,22,3,'#a6b9a32b');}
+  for(let i=0;i<9;i++){const x=i*40;line(x,h-24,x,h-43,'#789284',1);box(x-3,h-45,7,2,'#d3c58b');}
   box(0,h-24,w,24,'#10251f');line(0,h-23,w,h-23,'#67866a');
   for(let i=0;i<3;i++){const x=((t*(14+i*3)+i*107)%360)-20;box(x,h-16-i*3,10,3,i===1?'#eba776':'#c1ddab');}
   if(mode==='reality'){for(let i=0;i<4;i++)box((i*83+t*19)%w,28+i*11,18,12,'hsl('+((hue+i*50)%360)+' 55% 63%)');}
@@ -48,6 +51,9 @@ function paint(ctx,w,h,info,t){
  }else{
   for(let i=0;i<8;i++){let width=35+r()*205;box(21,31+i*12,width,5,'#213c37');box(21,31+i*12,width*(.25+.65*(.5+.5*Math.sin(t+i))),3,'hsl('+((hue+i*12)%360)+' 49% 65%)');}
  }
+ // Small telemetry overlay responds to real console state, not a pre-rendered video.
+ if(!info.ending&&info.open){box(7,20,112,18,'#091b1cbb');label('CODE '+String(info.code||'----').padEnd(4,'-')+'  FREQ '+String(info.dial||0).padStart(3,'0'),11,32,'#b8e6aa',8);}
+ if(info.ending&&t<2){const p=Math.min(1,t/1.4);box(0,15,w,3,'#d7c08a25');box(0,15,w*p,3,'#d7c08a');label('SIGNAL ACQUIRED',7,26,'#e5d8ae',8);}
  box(0,0,w,15,'#091b1ce8');box(0,h-17,w,17,'#091b1ce8');
  label('OHANA / '+(mode==='city'?'EXTERNAL CAMERA':mode.toUpperCase()+' FEED'),7,10);
  label(info.ending?'EVENT '+String(info.number||0).padStart(3,'0'):'STATION '+(info.open?'SERVICE':'STANDBY'),7,h-5);
@@ -55,25 +61,25 @@ function paint(ctx,w,h,info,t){
  for(let y=0;y<h;y+=3)box(0,y,w,1,'#07110e20');
 }
 export function mountPhysicalStage(root,onAction){
- root.innerHTML='<div class="oc-stage-bar"><div><strong>REALITY CONTROL TERMINAL</strong><span data-oc-stage-label>EXTERNAL CAMERA • ONLINE</span></div><div class="oc-stage-view"><button type="button" data-stage="left" aria-label="Rotate console left">◀</button><button type="button" data-stage="center" aria-label="Center console">◎</button><button type="button" data-stage="right" aria-label="Rotate console right">▶</button><button type="button" data-stage="quality" aria-label="Switch between 3D and lightweight view">3D</button></div></div><div class="oc-stage-window"><canvas class="oc-stage-fallback" width="320" height="180" aria-label="Animated external camera monitor"></canvas><div class="oc-stage-webgl" aria-hidden="true"></div><p class="oc-stage-help">Loading interactive console…</p></div><p class="oc-stage-transcript" data-stage-transcript hidden></p><div class="oc-stage-actions"><button class="oc-button" type="button" data-oc="reset">Reset machine</button><button class="oc-button" type="button" data-oc="read-monitor">Read transmission</button><button class="oc-button" type="button" data-oc="tab-archive">Discovery archive</button></div><p class="oc-stage-caption">Click or tap the physical controls. Use the accessible controls below for precise input.</p>';
+ root.innerHTML='<div class="oc-stage-bar"><div><strong>REALITY CONTROL TERMINAL</strong><span data-oc-stage-label>EXTERNAL CAMERA • ONLINE</span></div><div class="oc-stage-view"><button type="button" data-stage="left" aria-label="Rotate console left">◀</button><button type="button" data-stage="center" aria-label="Center console">◎</button><button type="button" data-stage="right" aria-label="Rotate console right">▶</button><button type="button" data-stage="zoom" aria-label="Toggle close-up view">＋</button><button type="button" data-stage="quality" aria-label="Switch between 3D and lightweight view">3D</button></div></div><div class="oc-stage-window"><canvas class="oc-stage-fallback" width="320" height="180" aria-label="Animated external camera monitor"></canvas><div class="oc-stage-webgl" aria-hidden="true"></div><p class="oc-stage-help">Loading interactive console…</p></div><p class="oc-stage-transcript" data-stage-transcript hidden></p><div class="oc-stage-actions"><button class="oc-button" type="button" data-oc="reset">Reset machine</button><button class="oc-button" type="button" data-oc="read-monitor">Read transmission</button><button class="oc-button" type="button" data-oc="tab-archive">Discovery archive</button></div><p class="oc-stage-caption">Click or tap the physical controls. Use the accessible controls below for precise input.</p>';
  const fallback=root.querySelector('.oc-stage-fallback'),ctx=fallback.getContext('2d'),surface=root.querySelector('.oc-stage-webgl'),help=root.querySelector('.oc-stage-help'),label=root.querySelector('[data-oc-stage-label]'),transcript=root.querySelector('[data-stage-transcript]');
- let info={},destroyed=false,visible=true,raf=0,last=0,epoch=performance.now(),signature='',three=null,lightweight=false,angle=0,desired=0;
+ let info={},destroyed=false,visible=true,raf=0,last=0,epoch=performance.now(),signature='',three=null,lightweight=false,angle=0,desired=0,zoom=0,desiredZoom=0,pressAt=-100,previousRed=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const renderFrame=now=>{
   if(destroyed)return;raf=requestAnimationFrame(renderFrame);
   if(!visible||document.hidden||now-last<(reduced?1000:42))return;last=now;
   const t=reduced?0:(now-epoch)/1000;if(ctx)paint(ctx,320,180,info,t);
-  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*.15;three.camera.position.set(Math.sin(angle)*8,4.5,Math.cos(angle)*8);three.camera.lookAt(0,1.25,0);three.renderer.render(three.scene,three.camera);}
+  if(three&&!lightweight){three.texture.needsUpdate=true;angle+=(desired-angle)*(reduced?1:.15);zoom+=(desiredZoom-zoom)*(reduced?1:.12);const distance=8-zoom*2.25;three.camera.position.set(Math.sin(angle)*distance,4.5-zoom*.65,Math.cos(angle)*distance);three.camera.lookAt(0,1.25+zoom*.15,0);three.red.position.y=1.27-(reduced?0:Math.max(0,1-(now-pressAt)/250)*.12);three.needle.rotation.z=-.78+Math.min(1,(info.dial||0)/999)*1.56+(reduced?0:Math.sin(t*2)*.035);three.beacon.material.emissiveIntensity=info.ending?1.0+(reduced?0:Math.sin(t*1.8)*.2):.28;three.fan.rotation.z=reduced?0:t*2;three.renderer.render(three.scene,three.camera);}
  };
  function update(next){
   const sig=next.ending?.id||'idle';if(sig!==signature){epoch=performance.now();signature=sig;}
-  info=next;transcript.textContent=next.ending?next.ending.title+' — '+next.ending.text:next.message||'';transcript.hidden=!transcript.textContent;label.textContent=next.ending?'EVENT '+String(next.number).padStart(3,'0')+' • SIGNAL CAPTURED':'EXTERNAL CAMERA • '+(next.open?'SERVICE MODE':'ONLINE');
-  if(three){three.screw.visible=Boolean(next.tool);three.red.position.y=next.redCount?1.16:1.22;three.drawer.position.z=next.tool?1.92:1.66;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open);});}
+  if((next.redCount||0)>previousRed)pressAt=performance.now();previousRed=next.redCount||0;info=next;transcript.textContent=next.ending?next.ending.title+' — '+next.ending.text:next.message||'';transcript.hidden=!transcript.textContent;label.textContent=next.ending?'EVENT '+String(next.number).padStart(3,'0')+' • SIGNAL CAPTURED':'EXTERNAL CAMERA • '+(next.open?'SERVICE MODE':'ONLINE');
+  if(three){three.screw.visible=Boolean(next.tool);three.drawer.position.z=next.tool?1.92:1.66;three.drawerHandle.position.z=next.tool?2.07:1.81;three.tool.visible=Boolean(next.tool);three.hatch.rotation.x=next.open?-.72:0;three.light.material.color.set(next.ending?0xffbd68:next.open?0x70e4a1:0x91ccab);three.controls.forEach(o=>{o.visible=!(o.userData.action==='screw'&&!next.tool)&&(!o.userData.serviceOnly||next.open);});}
   if(ctx)paint(ctx,320,180,info,0);
  }
  const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;}):null;observer?.observe(root);
  function setLight(value){lightweight=value;root.classList.toggle('oc-stage-lite',value||!three);root.querySelector('[data-stage="quality"]').textContent=value?'Lite':'3D';help.textContent=value||!three?'Lightweight animated monitor. All controls are available below.':'Drag-free camera • click the equipment or use the arrows.';}
- function action(ev){const b=ev.target.closest('[data-stage]');if(!b)return;const a=b.dataset.stage;if(a==='left')desired=Math.max(-.7,desired-.22);if(a==='right')desired=Math.min(.7,desired+.22);if(a==='center')desired=0;if(a==='quality')setLight(!lightweight);}
+ function action(ev){const b=ev.target.closest('[data-stage]');if(!b)return;const a=b.dataset.stage;if(a==='left')desired=Math.max(-.7,desired-.22);if(a==='right')desired=Math.min(.7,desired+.22);if(a==='center'){desired=0;desiredZoom=0;}if(a==='zoom'){desiredZoom=desiredZoom?0:1;b.textContent=desiredZoom?'−':'＋';}if(a==='quality')setLight(!lightweight);}
  root.addEventListener('click',action);raf=requestAnimationFrame(renderFrame);root.classList.add('oc-stage-lite');
  async function build(){
   let T,renderer;try{
@@ -97,11 +103,11 @@ export function mountPhysicalStage(root,onAction){
    const light=box(.11,.11,.05,mat(0x91ccab),2.04,1.43,-.64);
    const redBase=cyl(.55,.58,.13,edge,-1.52,1.13,.75,'red');const redButton=cyl(.43,.49,.18,red,-1.52,1.27,.75,'red');
    const plate=box(1.03,.06,.45,brass,-1.51,1.15,-.02,'plate');
-   const drawer=box(1.46,.43,.16,metal,.1,.69,1.66,'drawer');box(.46,.1,.18,edge,.1,.7,1.81,'drawer');
+   const drawer=box(1.46,.43,.16,metal,.1,.69,1.66,'drawer');const drawerHandle=box(.46,.1,.18,edge,.1,.7,1.81,'drawer');
    const screw=cyl(.12,.12,.07,ivory,-.49,1.15,1.13,'screw');
    const cup=cyl(.29,.22,.46,ivory,1.94,1.32,.7,'cup');cyl(.245,.245,.025,mat(0x4d3225),1.94,1.56,.7,'cup');const handle=mesh(new T.TorusGeometry(.15,.055,8,16),ivory,2.23,1.34,.7,'cup');handle.rotation.y=Math.PI/2;
    const clock=cyl(.34,.34,.13,brass,1.63,1.16,-.08,'clock');cyl(.28,.28,.14,ivory,1.63,1.18,-.08,'clock');box(.035,.025,.21,black,1.63,1.263,-.04,'clock');box(.13,.025,.03,black,1.69,1.264,-.08,'clock');
-   const panel=box(1.3,.095,.95,dark,.2,1.13,.25,'tab-service');for(let i=0;i<3;i++)box(.93,.035,.09,metal,.2,1.192,-.01+i*.25,'tab-service');
+   const panel=box(1.3,.095,.95,dark,.2,1.13,.25,'tab-service');const hatch=panel;for(let i=0;i<3;i++)box(.93,.035,.09,metal,.2,1.192,-.01+i*.25,'tab-service');
    const lab=box(.72,.09,.5,edge,1.05,1.13,1.05,'tab-labs');for(let i=0;i<3;i++)cyl(.075,.075,.08,brass,.88+i*.17,1.21,1.05,'tab-labs');
    function textPlane(text,x,z,width,act){const c=document.createElement('canvas');c.width=256;c.height=64;const p=c.getContext('2d');p.fillStyle='#25322f';p.fillRect(0,0,256,64);p.fillStyle='#e1d7ae';p.textAlign='center';p.font='bold 24px monospace';p.fillText(text,128,41);const map=new T.CanvasTexture(c);const o=mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map}),x,1.16,z,act);o.rotation.x=-Math.PI/2;return o;}
    textPlane('DO NOT PRESS',-1.52,1.44,1.25,'red');textPlane('MODEL 626',-1.51,-.02,.94,'plate');textPlane('SERVICE',.2,-.44,1.04,'tab-service');textPlane('EXPERIMENTS',1.05,1.4,.82,'tab-labs');
@@ -124,13 +130,42 @@ export function mountPhysicalStage(root,onAction){
    servicePart(box(.36,.16,.09,brass,2.23,.72,1.71,'key'));
    frontLabel('KEY',2.23,.72,1.765,.33,.14,'key');
 
+   // Physical station scenery: a grounded cabinet, support legs, instrument rails,
+   // conduit, fasteners, indicator lamps and an analogue meter.
+   const wood=mat(0x594d40,.02),wall=mat(0x293d40,.05),rubber=mat(0x141d1f),steel=mat(0x9da79d,.65);
+   box(7.9,.22,4.4,wood,0,-.04,.15);
+   for(const x of [-3.4,3.4])for(const z of [-1.5,1.7])box(.3,1.1,.3,edge,x,-.65,z);
+   box(13,5,.18,wall,0,2.4,-3.4);box(.16,4.8,4.8,wall,-4.8,2.3,-1.0);box(.16,4.8,4.8,wall,4.8,2.3,-1.0);
+   for(let x=-4;x<=4;x+=2){box(.035,4.5,.045,edge,x,2.1,-3.28);for(let y of [.3,3.8])box(.12,.12,.07,steel,x,y,-3.25);}
+   box(9,.1,.13,edge,0,3.72,-3.22);box(8.8,.08,.08,brass,0,3.61,-3.16);
+   for(const x of [-2.35,2.35]){box(.18,.23,.22,rubber,x,.12,1.2);box(.18,.23,.22,rubber,x,.12,-1.2);}
+   for(const x of [-2.53,2.53])for(const z of [-1.22,1.39]){const fastener=cyl(.07,.07,.036,steel,x,1.13,z);box(.095,.018,.018,edge,x,1.156,z);}
+   for(let i=0;i<7;i++){box(.12,.055,.27,edge,-2.39+i*.15,1.125,-.86);box(.12,.055,.27,edge,1.46+i*.14,1.125,-.86);}
+   for(let i=0;i<5;i++)box(.035,.25,.13,edge,2.738,.68,-.68+i*.22);
+   const beaconMat=new T.MeshStandardMaterial({color:0xd9a454,emissive:0xb67f25,emissiveIntensity:.35,roughness:.32});
+   cyl(.22,.24,.08,edge,2.0,3.24,-1.05);const beacon=cyl(.14,.19,.24,beaconMat,2,3.4,-1.05);
+   for(let i=0;i<3;i++){const a=i*Math.PI*2/3;box(.035,.26,.035,steel,2+Math.cos(a)*.17,3.39,-1.05+Math.sin(a)*.17);}
+   const tool=box(.42,.07,.09,steel,-.05,.97,1.75);tool.rotation.y=.35;tool.visible=false;
+   const toolGrip=box(.17,.09,.12,red,-.19,.97,1.8);tool.add(toolGrip);toolGrip.position.set(-.17,0,.035);
+   // A real rotating needle is in front of the analog meter.
+   box(.64,.44,.13,edge,2.02,2.48,-.63);
+   box(.56,.35,.025,ivory,2.02,2.48,-.55);
+   for(let i=0;i<7;i++){let a=(-.85+i*.28);const mark=box(.018,.055,.02,black,2.02+Math.sin(a)*.23,2.38+Math.cos(a)*.20,-.525);mark.rotation.z=-a;}
+   const needle=box(.018,.18,.025,red,2.02,2.46,-.49);const pivot=cyl(.035,.035,.028,brass,2.02,2.42,-.47);pivot.rotation.x=Math.PI/2;
+   const fan=mesh(new T.TorusGeometry(.19,.025,8,20),steel,-2.02,2.68,-.61);
+   for(let i=0;i<4;i++){const a=i*Math.PI/2;const blade=box(.07,.28,.024,dark,0,0,0);fan.add(blade);blade.position.set(Math.sin(a)*.06,Math.cos(a)*.06,0);blade.rotation.z=a;}
+   for(let i=0;i<4;i++){const col=[0x79d5a4,0xe7bd6e,0x72b2ce,0xd76f68][i];const ledmat=new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.45});const o=cyl(.045,.045,.034,ledmat,-2.18+i*.105,1.48,-.60);o.rotation.x=Math.PI/2;}
+   // Reset switch remains usable in an outcome; other physical controls stay locked.
+   cyl(.15,.19,.11,mat(0x507866),-2.21,1.19,.15,'reset');
+   textPlane('RESET',-2.21,.40,.46,'reset');
+
    const resize=()=>{const w=Math.max(1,surface.clientWidth),h=Math.max(1,surface.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1.25?54:w/h<1.6?45:39;camera.updateProjectionMatrix();};
    const ro=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;ro?.observe(surface);window.addEventListener('resize',resize);
    const ray=new T.Raycaster(),pointer=new T.Vector2();
-   const pick=ev=>{if(lightweight||info.ending)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(controls.filter(o=>o.visible),false);return hits[0]?.object?.userData;};
+   const pick=ev=>{if(lightweight)return;const b=renderer.domElement.getBoundingClientRect();if(!b.width||!b.height)return;pointer.set((ev.clientX-b.left)/b.width*2-1,-(ev.clientY-b.top)/b.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(controls.filter(o=>o.visible&&(!info.ending||o.userData.action==='reset')),false);return hits[0]?.object?.userData;};
    const hit=ev=>{const a=pick(ev);if(a)onAction(a.action,a.value);};const hover=ev=>{renderer.domElement.style.cursor=pick(ev)?'pointer':'default';};renderer.domElement.addEventListener('click',hit);renderer.domElement.addEventListener('pointermove',hover);
    const lost=ev=>{ev.preventDefault();setLight(true);};renderer.domElement.addEventListener('webglcontextlost',lost);
-   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,light,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
+   three={scene,camera,renderer,texture,controls,screw,red:redButton,drawer,drawerHandle,tool,hatch,needle,beacon,fan,light,dispose(){ro?.disconnect();window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('click',hit);renderer.domElement.removeEventListener('pointermove',hover);renderer.domElement.removeEventListener('webglcontextlost',lost);const mats=new Set(),geos=new Set(),maps=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);}});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());maps.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();}};
    if(destroyed){three.dispose();return;}setLight(false);resize();update(info);
   }catch(err){renderer?.dispose();surface.replaceChildren();three=null;setLight(true);help.textContent='3D unavailable on this device. The animated monitor and all puzzle controls still work.';}
  }
