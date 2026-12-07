@@ -1,1 +1,1 @@
-export const narratorMovies = [];
+export const narratorMovies = ["bridge", "portal", "grotto", "courtyard", "lookout", "observatory", "sanctuary", "relay", "constellation", "sunrise", "echo", "contact", "orbit", "starlight", "keeper", "garden", "reunion", "beacon", "rescue", "home"];
