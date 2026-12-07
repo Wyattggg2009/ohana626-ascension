@@ -405,3 +405,11 @@ test('physical experiment selectors cycle in either direction without changing p
  assert.deepEqual(outcomeVisual({id:'sample',condition:{type:'panel',panel:'example',value:['A','Y']}}).parts,['A','Y']);
  assert.equal(outcomeVisual({id:'sample',condition:{type:'panel',panel:'example',value:['A','Y']}}).panel,'example');
 });
+
+
+test('daily countdown changes at Eastern midnight and never reveals a future phase',async()=>{
+ const {countdownPhase,dailyCountdownMarkup}=await import('../everlasting/daily-countdown.js');
+ assert.equal(countdownPhase(Date.UTC(2026,11,7,4,59)),0);
+ for(let i=0;i<8;i++){const at=Date.UTC(2026,11,7+i,5);assert.equal(countdownPhase(at),i);assert.match(dailyCountdownMarkup(at),new RegExp('data-daily-phase="'+i+'"'));if(i>0)assert.equal(countdownPhase(at-1),i-1);}
+ assert.equal(countdownPhase(Date.UTC(2026,11,16)),7);
+});
