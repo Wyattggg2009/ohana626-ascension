@@ -2,7 +2,7 @@ import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue } from '../console-stage.js';
 import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
-import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../director-audio.js';
+import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=once-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
@@ -353,8 +353,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (source === 'light') clue = '<p class="er-micro">Operate the rocker switch beneath the lamp.</p>';
     else clue = clue ? '<p class="er-inset">' + html(clue) + '</p>' : '';
     if (source === 'speaker') clue += '<div class="er-actions">' + action('Play George’s introduction', 'voice-opening') +
-      action('Listen to the narrator', 'voice-test') + action('Listen to Wyatt', 'personal', 'data-slot="welcome"') +
-      '</div><p data-er-voice-status role="status">' + html(voiceDetail) + '</p><div data-er-audio></div>';
+      action('Listen to the narrator', 'voice-test') +
+      '</div><p data-er-voice-status role="status">' + html(voiceDetail) + '</p>';
     const artwork = {
       drawer: '<div class="er-object er-drawer-inside"><div class="er-drawer-tray"><button type="button" class="er-tool" data-er="inspect" data-source="screw" aria-label="Examine the service fastener"><i></i><b></b></button><div class="er-spare-screws"><i></i><i></i><i></i></div><span class="er-tool-label">FLATHEAD / TOOL 01</span></div><div class="er-drawer-front"><b></b></div></div>',
       screw: '<div class="er-object er-fastener-art"><i></i><span>SL–04 / SERVICE ACCESS</span></div>',
@@ -457,9 +457,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const notes = config.decoration?.notes || [];
     layer('memories', 'Memory dossier', '<p>Personal archive records are recovered through discoveries.</p>' +
       notes.map(n => Number(n.threshold) <= count()
-        ? '<article class="er-inset"><h3>' + html(n.title) + '</h3><p>' + html(n.body) + '</p>' +
-          (directorMemorySlot(n.threshold) ? action('Listen to Wyatt', 'personal', 'data-slot="' + directorMemorySlot(n.threshold) + '"') : '') + '</article>'
-        : '<p class="er-micro">Sealed · ' + html(n.threshold) + ' discoveries</p>').join('') + '<div data-er-audio></div>' + action('Return to hatch', 'service'));
+        ? '<article class="er-inset"><h3>' + html(n.title) + '</h3><p>' + html(n.body) + '</p></article>'
+        : '<p class="er-micro">Sealed · ' + html(n.threshold) + ' discoveries</p>').join('') + action('Return to hatch', 'service'));
   }
 
   function archiveView(focus = '') {
@@ -500,7 +499,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   async function personal(slot) {
-    if (!client?.storage) return;
+    if (slot !== 'final' || !client?.storage) return;
     stopPersonal();
     narrator.stop();
     sound.update(true);
@@ -514,7 +513,6 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     activeAudio = audio;
     area.textContent = 'Authorizing Wyatt’s recording…';
     try {
-      if (slot.startsWith('memory-')) await save.flush();
       const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath(slot), 90);
       if (!active || serial !== audioSerial || !area.isConnected) return;
       if (error || !data?.signedUrl) throw Error('Unavailable');
@@ -525,7 +523,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         if (currentPanel === 'finale') sound.update(true, 'dawn');
         else sound.update(!save.value.room.power);
       }, { once: true });
-      audio.addEventListener('error', () => { if (area.isConnected) area.textContent = 'Playback failed. Select Wyatt’s recording again to renew access.'; }, { once: true });
+      audio.addEventListener('error', () => { if (area.isConnected) area.textContent = 'Playback failed. Reopen the final transmission from the archive to renew access.'; }, { once: true });
       await audio.play().catch(() => {});
     } catch {
       if (area.isConnected && serial === audioSerial) area.textContent = 'The recording could not be authorized. Reconnect and try again.';
@@ -561,7 +559,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
     body.innerHTML = '<article>' + art + '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3>' + html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
       (gift.content?.text ? '<p>' + html(gift.content.text) + '</p>' : '') +
-      '<div class="er-actions">' + action('Play Wyatt’s final recording', 'personal', 'data-slot="final"', 'er-button--accent') + '</div><div data-er-audio></div>' +
+      '<div data-er-audio></div>' +
       (scene ? '<h3>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' +
         '<div class="er-actions">' + (scene.choices || []).map(([label, id]) => action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
       '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div></article>';
@@ -576,6 +574,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     setReadout('Transmission ready', 'MEMORY ARCHIVE RESTORED · EXPERIMENT 626 COMPLETE');
     setMonitor({final:true,number:626,title:'Final transmission'});
     finalBody(replay);
+    if (replay) void personal('final');
     if (!replay && Array.isArray(gift.narration)) sayOnce(gift.narration, { priority: 10, replace: true, fallbackVoice: true });
   }
 
@@ -658,7 +657,6 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'relay': lastSignal = ''; hintShown = false; relay(); break;
       case 'memories': memories(); break;
       case 'settings': settings(); break;
-      case 'personal': void personal(slot); break;
       case 'voice-opening': narrator.enqueue(opening, { priority: 5, replace: true }); break;
       case 'voice-test': narrator.enqueue('The narrator has been given a microphone. This was a mistake.', { priority: 5, replace: true }); break;
       case 'voice-ending': {
