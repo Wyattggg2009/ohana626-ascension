@@ -4,7 +4,8 @@ import { expandEquipment } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
 import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js?v=parts-1';
-import { RoomNarrator } from './narration.js?v=george-1';
+import { RoomNarrator } from './narration.js?v=recorded-1';
+import { georgeResolver } from './george-recordings.js?v=recorded-1';
 import { roomClient, defaults } from './connection.js';
 import { action, labelled } from './view.js';
 
@@ -17,7 +18,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
   let term = '', category = '', difficulty = '';
   const sound = new RoomNarrator(
     text => { const result = root?.querySelector('[data-director-caption]'); if (result) result.textContent = text; },
-    () => {}, () => defaults);
+    () => {}, () => defaults, georgeResolver(client));
   const header = stationHeader('#/everlasting', 'Premiere station', false, true);
   const notice = (heading, text) => {
     stopCountdown?.();
@@ -160,7 +161,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       if (now - start < 7500 && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(animate);
     };
     if (context) animate(start);
-    sound.enqueue(entry.text, { priority: 3, replace: true });
+    sound.enqueue(entry.text, { priority: 3, replace: true, privateScope: 'ending' });
   }
 
   function click(e) {
