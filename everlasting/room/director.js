@@ -1,6 +1,6 @@
 import { html, easternTime, stationHeader } from '../ui.js';
 import { countdownMarkup, mountCountdown } from '../countdown.js';
-import { paintEndingMonitor } from './ending-monitor.js?v=monitors-1';
+import { paintEndingMonitor } from './ending-monitor.js?v=cinema-1';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
 import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js';
 import { RoomNarrator } from './narration.js?v=george-1';
@@ -155,8 +155,8 @@ export function mountRoomDirector(host, { client, onLegacy }) {
     const start = performance.now();
     const view = { ending: entry, category: entry.legacyCategory, number: entry.number };
     const animate = now => {
-      paintEndingMonitor(context, 640, 360, entry, entry.number, (now - start) / 1000);
-      if (now - start < 6000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(animate);
+      paintEndingMonitor(context, 640, 360, entry, entry.number, matchMedia('(prefers-reduced-motion: reduce)').matches ? 6.5 : (now - start) / 1000);
+      if (now - start < 7500 && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(animate);
     };
     if (context) animate(start);
     sound.enqueue(entry.text, { priority: 3, replace: true });
