@@ -386,3 +386,8 @@
 @media(max-width:650px){.er .er-object-control{gap:8px;font-size:.66rem;padding:7px}.er-control-art{scale:.85}.er-socket-unit{padding:8px 3px}.er-socket i{width:40px}.er-socket b{font-size:.6rem}.er .er-turnable{width:65px}}
 
 .er-radio-dial{display:grid;justify-items:center;gap:14px}.er-radio-wheel{position:relative;width:120px;aspect-ratio:1;border-radius:50%;border:5px solid #a0a78c;background:radial-gradient(circle at 35% 25%,#858e76,#3c493a 62%,#1e2a20 64%);box-shadow:inset 0 0 0 7px #2b3529,0 6px 0 #131c14;transform:rotate(var(--radio-angle,0deg));transition:transform .1s}.er-radio-wheel i{position:absolute;top:7px;left:calc(50% - 3px);width:6px;height:23px;background:#e4d6ac;border-radius:2px}.er .er-radio-dial input{max-width:340px}
+
+/* Ending scenes fill the physical CRT without adding a new menu. */
+.er-monitor-feed{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#08130e;pointer-events:none;image-rendering:auto}
+.er-screen--record .er-monitor-feed{display:block;z-index:1}.er-screen--record>.er-screen-kicker,.er-screen--record>h1,.er-screen--record>.er-readout{opacity:0}.er-screen--record[data-live="false"] .er-monitor-feed{visibility:hidden}
+.er-outcome canvas,.er-final-monitor{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#09140f;border:6px solid #26342b;border-radius:18% 18% 18% 18% / 8% 8% 8% 8%;box-shadow:0 0 0 2px #7d8268,inset 0 0 18px #000;margin:0 auto 1.1rem;max-width:850px}.er-final-monitor{border-color:#786346;box-shadow:0 0 0 2px #bda778,0 0 28px #d6a87333}
