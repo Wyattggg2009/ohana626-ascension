@@ -33,7 +33,7 @@ export function shell(preview) {
           <div class="er-console-top"><span class="er-badge">CONTROL UNIT <em>MK–626</em></span><button type="button" class="er-gear" data-er="settings" aria-label="Settings">${gear}</button></div>
           <div class="er-instruments">
             <div class="er-crt">
-              <div class="er-screen" data-er-screen>
+              <div class="er-screen" data-er-screen><canvas class="er-monitor-feed" data-er-monitor width="640" height="360" role="img" aria-label="Facility monitor"></canvas>
                 <div class="er-screen-kicker" data-er-kicker>OHANA INDUSTRIES / FACILITY 626</div>
                 <h1 data-er-heading>Please do not<br>touch anything.</h1>
                 <p class="er-readout" data-er-readout>PROJECT EVERLASTING<br>SYSTEM STATUS: QUESTIONABLE<br>OPERATOR: BELLA / DIRECTOR: WYATT</p>
