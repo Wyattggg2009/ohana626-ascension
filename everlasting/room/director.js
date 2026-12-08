@@ -1,6 +1,6 @@
 import { html, easternTime, stationHeader } from '../ui.js';
 import { countdownMarkup, mountCountdown } from '../countdown.js';
-import { paint } from '../console-stage.js';
+import { paintEndingMonitor } from './ending-monitor.js?v=monitors-1';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
 import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js';
 import { RoomNarrator } from './narration.js?v=george-1';
@@ -148,14 +148,14 @@ export function mountRoomDirector(host, { client, onLegacy }) {
     if (!entry) return;
     stream?.pause();
     const layer = root.querySelector('dialog');
-    layer.querySelector('[data-director-outcome]').innerHTML = '<article class="er-outcome"><canvas width="320" height="160" aria-hidden="true"></canvas><h3>' +
+    layer.querySelector('[data-director-outcome]').innerHTML = '<article class="er-outcome"><canvas width="640" height="360" role="img" aria-label="Ending monitor"></canvas><h3>' +
       html(entry.title) + '</h3><p>' + html(entry.text) + '</p><p data-director-caption aria-live="polite"></p></article>';
     layer.showModal();
     const context = layer.querySelector('canvas').getContext('2d');
     const start = performance.now();
     const view = { ending: entry, category: entry.legacyCategory, number: entry.number };
     const animate = now => {
-      paint(context, 320, 160, view, (now - start) / 1000);
+      paintEndingMonitor(context, 640, 360, entry, entry.number, (now - start) / 1000);
       if (now - start < 6000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(animate);
     };
     if (context) animate(start);
