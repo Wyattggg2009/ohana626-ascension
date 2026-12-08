@@ -4,7 +4,8 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=once-2';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=recorded-1';
+import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=recorded-1';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=monitors-1';
 
@@ -112,7 +113,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     body = get('[data-er-body]');
     title = get('#er-layer-title');
     caption = get('[data-er-caption]');
-    narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences);
+    narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client));
     sound = new RoomSound(() => preferences);
 
     dialog.addEventListener('close', afterClose);
@@ -311,7 +312,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
     sound.cue('ending');
     // Discoveries speak once; viewing a previously discovered record is silent unless replay is requested.
-    if (!replay) sayOnce(ending.text, { priority: 3, replace: true, fallbackVoice: true });
+    if (!replay) sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
   }
 
   function interact(type, value) {
@@ -575,7 +576,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     setMonitor({final:true,number:626,title:'Final transmission'});
     finalBody(replay);
     if (replay) void personal('final');
-    if (!replay && Array.isArray(gift.narration)) sayOnce(gift.narration, { priority: 10, replace: true, fallbackVoice: true });
+    if (!replay) sayOnce(Array.isArray(gift.narration) && gift.narration.length ? gift.narration : finalGeorgeIntro, { priority: 10, replace: true, privateScope: 'final' });
   }
 
   async function finalReplay() {
@@ -661,7 +662,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'voice-test': narrator.enqueue('The narrator has been given a microphone. This was a mistake.', { priority: 5, replace: true }); break;
       case 'voice-ending': {
         const ending = registry.find(e => e.id === record);
-        if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, fallbackVoice: true });
+        if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, privateScope: 'ending' });
         break;
       }
       case 'relay-digit': {
@@ -718,7 +719,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       }
       case 'final-replay': void finalReplay(); break;
       case 'final-gift': narrator.stop(true); finalBody(true); void personal('final'); break;
-      case 'final-scene': stopPersonal(); finalBody(true, source); break;
+      case 'final-scene': {
+        stopPersonal(); finalBody(true, source);
+        const line = gift?.scenes?.[source]?.narration;
+        if (typeof line === 'string') sayOnce(line, { priority: 9, replace: true, privateScope: 'final' });
+        break;
+      }
       case 'certificate': certificate(registry, found(), path.complete); break;
       case 'fullscreen': void fullscreen(); break;
       case 'reset': reset(); break;
