@@ -138,3 +138,37 @@ test('all 626 monitor scenes are distinct and deterministically render without r
   assert.equal(frames.size,626);
   assert.throws(()=>monitorRecipe({number:626},626));
 });
+
+test('split laboratory preserves record IDs, original order and every puzzle trigger', async () => {
+  const { expandEquipment } = await import('../everlasting/room/equipment.js');
+  const { storyDirection } = await import('../everlasting/room/directed-scenes.js');
+  const definitions = [
+    ['chronology',5,5,5], ['constellation',5,5,5], ['command',10,10], ['portal',10,10]
+  ];
+  const controls=definitions.map(([id,...sizes])=>({id,kind:'selector',label:id,groups:sizes.map((size,i)=>({label:'Group '+i,options:Array.from({length:size},(_,j)=>'Option '+j)}))}));
+  const endings=[];
+  for(const control of controls){
+    const combinations=control.groups.reduce((acc,g)=>acc.flatMap(v=>g.options.map(o=>[...v,o])),[[]]);
+    for(const value of combinations) endings.push({id:'exp-'+endings.length,title:'Experiment '+endings.length,text:'Result '+endings.length,condition:{type:'panel',panel:control.id,value}});
+  }
+  const source={controls,endings};
+  const expanded=expandEquipment(source);
+  assert.equal(expanded.controls.length,30);
+  assert.equal(expanded.endings.length,450);
+  assert.deepEqual(expanded.endings.map(e=>e.id),source.endings.map(e=>e.id));
+  assert.deepEqual(expandEquipment(expanded),expanded);
+  const registry=buildRegistry(expanded);
+  for (const entry of registry){
+    const original=source.endings[entry.number-1];
+    assert.deepEqual(entry.originalCondition,original.condition);
+    assert.deepEqual(storyDirection(entry),storyDirection(original));
+    assert.equal(discover(entry,expanded,registry)?.id,entry.id);
+  }
+  if (realConfig){
+    const expandedReal=expandEquipment(realConfig);
+    assert.deepEqual(validateRegistry(expandedReal),[]);
+    const realRegistry=buildRegistry(expandedReal);
+    assert.deepEqual(realRegistry.map(e=>e.id),buildRegistry(realConfig).map(e=>e.id));
+    for(const entry of realRegistry) assert.equal(discover(entry,expandedReal,realRegistry)?.id,entry.id);
+  }
+});
