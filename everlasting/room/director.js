@@ -1,5 +1,6 @@
 import { html, easternTime, stationHeader } from '../ui.js';
 import { countdownMarkup, mountCountdown } from '../countdown.js';
+import { expandEquipment } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=cinema-1';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
 import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js';
@@ -31,7 +32,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       if (!active) return;
       if (!result?.config) { notice('Director room sealed', 'An authorized Director account and rehearsal record are required.'); return; }
       data = result;
-      registry = buildRegistry(data.config);
+      registry = buildRegistry(expandEquipment(data.config));
       render();
     } catch (err) {
       if (!active) return;
@@ -42,7 +43,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
 
   function render() {
     const release = data.release;
-    const errors = validateRegistry(data.config);
+    const errors = validateRegistry(expandEquipment(data.config));
     const launch = release.opensAt ? easternTime(Date.parse(release.opensAt)) : 'Account release unavailable';
     host.innerHTML = '<main class="ev ev-command">' + header + '<section class="ev-workspace er er-replica">' +
       '<div class="er-layer-body"><p class="er-micro">DECEMBER 14 · AUTHORIZED DIRECTOR</p><h1>Everlasting command</h1>' +
