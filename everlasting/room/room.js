@@ -4,7 +4,7 @@ import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../d
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=once-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
-import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=physical-1';
+import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=immersive-1';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -312,7 +312,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     let clue = path.clues?.[source];
     const placard = config.decoration?.placards?.[source === 'plate' ? 'warning' : source];
     const observation = Array.isArray(placard) ? placard.join(' · ') : '';
-    if (source === 'light') clue = action(save.value.room.power ? 'Cut local power' : 'Restore local power', 'power');
+    if (source === 'light') clue = '<p class="er-micro">Operate the rocker switch beneath the lamp.</p>';
     else clue = clue ? '<p class="er-inset">' + html(clue) + '</p>' : '';
     if (source === 'speaker') clue += '<div class="er-actions">' + action('Play George’s introduction', 'voice-opening') +
       action('Listen to the narrator', 'voice-test') + action('Listen to Wyatt', 'personal', 'data-slot="welcome"') +
@@ -324,7 +324,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       clock: '<div class="er-object er-clock-art"><b>12</b><b>6</b><i></i><i></i><span>OHANA</span></div>',
       speaker: '<div class="er-object er-speaker-art"><i></i><span>GEORGE / VOICE CHANNEL</span></div>',
       monitor: '<div class="er-object er-monitor-art"><div>PHOSPHOR TERMINAL<br>TYPE 06 / MK–626</div></div>',
-      light: '<div class="er-object er-light-art' + (save.value.room.power ? ' is-lit' : '') + '"><i></i><span>EMERGENCY POWER</span></div>',
+      light: '<div class="er-object er-light-art' + (save.value.room.power ? ' is-lit' : '') + '"><i></i><span>EMERGENCY POWER</span><button type="button" class="er-rocker" data-er="power" aria-label="' + (save.value.room.power ? 'Cut local power' : 'Restore local power') + '" aria-pressed="' + save.value.room.power + '"><b>I</b><b>O</b></button></div>',
       plate: '<div class="er-object er-plate-art"><b>!</b><strong>NO UNAUTHORISED<br>CONTACT</strong><span>OPERATIONAL NOTICE 626</span></div>',
       note: '<div class="er-object er-paper-art"><b>MAINTENANCE LOG</b><i></i><i></i><i></i><i></i><span>FACILITY 626</span></div>',
       credits: '<div class="er-object er-plate-art"><b>O</b><strong>OHANA INDUSTRIES</strong><span>DESIGNED BY WYATT</span></div>',
@@ -344,8 +344,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       '</div><p class="er-micro">Recovered experiment modules</p><div class="er-hardware-grid">' +
       config.controls.filter(c => c.kind === 'selector').map(c => hardware(c.label, c.id, 'mechanism')).join('') +
       '</div><p class="er-micro">Transmission circuit</p><div class="er-actions">' +
-      action(path.complete ? 'Revisit transmission' : stageNames[path.stage] || stageNames[3], path.complete ? 'final-replay' : 'relay', '', 'er-button--accent') +
-      action('Memory dossier', 'memories') + '</div></div>');
+      hardware(path.complete ? 'Revisit transmission' : stageNames[path.stage] || stageNames[3], 'relay-unit', path.complete ? 'final-replay' : 'relay') +
+      hardware('Memory dossier', 'dossier', 'memories') + '</div></div>');
     playReaction('service');
   }
 
@@ -363,11 +363,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       markup = '<div class="er-selector-bank">' + control.groups.map((g, i) => {
         const position = g.options.indexOf(selected[i]);
         const degrees = g.options.length > 1 ? -135 + position * 270 / (g.options.length - 1) : 0;
-        const stage = '<span class="er-knob" data-er-detent="' + i + '" style="--detent:' + degrees + 'deg" aria-hidden="true"></span>';
+        const stage = '<button type="button" class="er-knob er-turnable" data-er="rotate" data-index="' + i + '" data-value="1" data-er-detent="' + i + '" style="--detent:' + degrees + 'deg" aria-label="Turn ' + html(g.label) + ' clockwise"></button>';
         const left = action('−', 'rotate', 'data-index="' + i + '" data-value="-1" aria-label="Turn ' + html(g.label) + ' counterclockwise"');
-        const right = action('+', 'rotate', 'data-index="' + i + '" data-value="1" aria-label="Turn ' + html(g.label) + ' clockwise"');
-        const select = labelled(g.label, '<select data-er-selector="' + i + '" aria-label="' + html(g.label) + '">' +
-          g.options.map(option => '<option ' + (selected[i] === option ? 'selected' : '') + '>' + html(option) + '</option>').join('') + '</select>');
+        const right = '<span class="er-engraved-arrow" aria-hidden="true">↻</span>';
+        const select = '<div class="er-dial-label">' + html(g.label) + '</div><output data-er-option="' + i + '" aria-label="' + html(g.label) + '">' + html(selected[i]) + '</output><select hidden data-er-selector="' + i + '" aria-label="' + html(g.label) + '">' + g.options.map(option => '<option ' + (selected[i] === option ? 'selected' : '') + '>' + html(option) + '</option>').join('') + '</select>';
         return '<div class="er-selector-slot"><div class="er-detents">' + left + stage + right + '</div>' + select + '</div>';
       }).join('') + '</div><div class="er-actions">' +
         action(control.submit || 'Activate module', 'commit', 'data-source="' + html(id) + '"', 'er-button--accent') + '</div>';
@@ -386,6 +385,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const knob = body.querySelector('[data-er-detent="' + index + '"]');
     const position = group.options.indexOf(panelValues(save.value.room, control)[index]);
     if (select) select.value = group.options[position];
+    const display = body.querySelector('[data-er-option="' + index + '"]');
+    if (display) display.textContent = group.options[position];
     if (knob) knob.style.setProperty('--detent', (group.options.length > 1 ? -135 + position * 270 / (group.options.length - 1) : 0) + 'deg');
     sound.cue('click');
   }
@@ -398,9 +399,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const hints = ['Read the same numbered notch across all three parts.', 'Read the grate left to right, then compare with the wire order inside the service notes.', 'Compare the date markings in the photograph sleeve with the mark on the back of the clock.', ''];
     let controls = '';
     if (stage === 0 || stage === 2) {
-      controls = labelled(stage === 0 ? 'Relay code' : 'Memory date', '<input type="search" inputmode="numeric" autocomplete="off" maxlength="' + (stage === 0 ? '3' : '4') + '" size="6" data-er-relay-input>');
+      controls = '<div class="er-relay-keyboard">' + labelled(stage === 0 ? 'Relay code' : 'Memory date', '<input type="search" inputmode="numeric" autocomplete="off" maxlength="' + (stage === 0 ? '3' : '4') + '" size="6" data-er-relay-input>') + '<div class="er-keypad">' + [...'123456789','CLR','0','⌫'].map(d => action(d,'relay-digit','data-value="' + d + '"')).join('') + '</div></div>';
     }
-    if (stage === 1) controls = [1,2,3].map(n => labelled('Contact ' + n, '<select data-er-relay-contact><option value="">Choose a wire</option>' + CONTACTS.map(c => '<option value="' + c + '">' + c + '</option>').join('') + '</select>')).join('');
+    if (stage === 1) controls = '<div class="er-socket-bank">' + [1,2,3].map(n => '<section class="er-socket-unit"><span>SOCKET 0' + n + '</span><button type="button" class="er-socket" data-er="relay-socket" data-index="' + (n-1) + '" data-contact="" aria-label="Contact ' + n + ': cycle wire"><i></i><b>EMPTY</b></button><select hidden aria-label="Contact ' + n + '" data-er-relay-contact><option value="">Choose a wire</option>' + CONTACTS.map(c => '<option value="' + c + '">' + c + '</option>').join('') + '</select></section>').join('') + '</div>';
     layer('relay', stageNames[stage], '<div class="er-device er-relay-device"><div class="er-board-rail"><span>TRANSMISSION CIRCUIT</span><i></i><span>RELAY / ' + (stage + 1) + '</span></div><div class="er-relay-bank" aria-hidden="true">' + [0,1,2,3].map(n => '<span class="' + (n < stage ? 'is-connected' : n === stage ? 'is-active' : '') + '"><i></i><b>0' + (n + 1) + '</b></span>').join('') + '</div>' + reminder + '<form data-er-relay-form>' + controls +
       '<div class="er-actions"><button class="er-button er-button--accent" type="submit">' + (stage === 3 ? 'Connect final transmission' : 'Test relay') + '</button>' + action('Return to hatch', 'service') +
       '</div></form><p data-er-relay-status role="status">' + html(lastSignal) + '</p>' +
@@ -603,6 +604,20 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, fallbackVoice: true });
         break;
       }
+      case 'relay-digit': {
+        const input = body.querySelector('[data-er-relay-input]');
+        if (input) input.value = value === 'CLR' ? '' : value === '⌫' ? input.value.slice(0,-1) : (input.value + value).slice(0,input.maxLength);
+        sound.cue('click'); break;
+      }
+      case 'relay-socket': {
+        const field = body.querySelectorAll('[data-er-relay-contact]')[Number(b.dataset.index)];
+        if (!field) break;
+        const choices = ['', ...CONTACTS];
+        field.value = choices[(choices.indexOf(field.value) + 1) % choices.length];
+        b.dataset.contact = field.value;
+        b.querySelector('b').textContent = field.value.toUpperCase() || 'EMPTY';
+        sound.cue('click'); break;
+      }
       case 'keypad': {
         const type = value === 'CLR' ? 'clear' : value === 'ENT' ? 'submit' : 'digit';
         if (!interact(type, value)) {
@@ -634,7 +649,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'cup':
         if (!interact('cup')) setCaption('The cup is still warm.');
         break;
-      case 'power': if (!interact('power')) inspect('light'); break;
+      case 'power': if (!interact('power')) { const lamp = body.querySelector('.er-light-art'); if (lamp) { const on=save.value.room.power; lamp.classList.toggle('is-lit',on); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on ? 'Cut local power' : 'Restore local power'); } } break;
       case 'replay': {
         const ending = registry.find(e => e.id === record);
         if (ending && Object.hasOwn(found(), record)) afterOutcome(ending, true);
