@@ -64,7 +64,7 @@ export const controlCommit = c => c.type === 'code' ? 'submit'
     : c.type === 'panel' ? 'commit:' + c.panel : c.type === 'count' ? c.id : 'idle';
 
 function classification(item) {
-  const c = item.condition;
+  const c = item.originalCondition || item.condition;
   if (item.personal) return 'memory';
   if (c.type === 'idle') return 'narrator';
   if (c.type === 'count') return ['credits', 'monitor'].includes(c.id) ? 'meta' : c.id === 'red' ? 'comedy' : 'secret';
@@ -164,7 +164,7 @@ export function solutionFor(ending) {
     case 'code': return 'Enter ' + c.value + ' on the service keypad and submit.';
     case 'dial': return 'Tune the receiver to ' + numbered(c.value) + '.';
     case 'sequence': return 'Bridge the contacts in order: ' + c.value.join(' → ') + '.';
-    case 'panel': return 'Set ' + c.panel + ' to ' + c.value.join(' / ') + ', then activate.';
+    case 'panel': return 'Set ' + (ending.equipment || c.panel) + ' to ' + c.value.join(' / ') + ', then activate.';
     default: return '';
   }
 }
@@ -177,7 +177,7 @@ export function hintFor(ending) {
   if (c.type === 'code') return 'Examine the number plates and the object captions. Inspect a plate twice if it looks deliberately worn.';
   if (c.type === 'dial') return 'The clock and the receiver share a technician. Try an engraved three-digit number.';
   if (c.type === 'sequence') return 'The service notes show named contacts. The order matters.';
-  return 'Open the service hatch and inspect the experiment racks. Each knob has a separate job.';
+  return ending.equipment ? 'Inspect the ' + ending.equipment + ' in the service hatch.' : 'Open the service hatch and inspect the experiment racks. Each knob has a separate job.';
 }
 
 export function validateRegistry(config) {
