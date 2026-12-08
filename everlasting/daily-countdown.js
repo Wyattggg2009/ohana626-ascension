@@ -1,7 +1,7 @@
 // Spoiler-free countdown art. This is presentation only, not release authorization.
 const phases=[
  ['First light','A new signal has appeared. The sky is beginning to change.','#7498d9','#a7c2f1','star'],
- ['The signal awakens','The station has detected a second light. Return tomorrow to see what follows.','#799fe8','#94eadc','signal'],
+ ['The signal awakens','Two lights are now in sync. Watch the waves travel across the sky; a new signal arrives tomorrow.','#799fe8','#94eadc','signal'],
  ['The northern lights','An unusual ribbon of light is traveling across the horizon.','#6ec6a5','#a6d8ff','aurora'],
  ['A constellation forms','Something in the sky is starting to take shape.','#bca0eb','#e3c5ff','constellation'],
  ['The golden gateway','A distant doorway has begun to glow. The signal is getting stronger.','#d6a761','#f6df9b','gate'],
@@ -17,7 +17,7 @@ function art(i,mode,accent,light){
  const lines=Array.from({length:4},(_,n)=>'<path d="M-20 '+(70+n*12)+' Q90 '+(9+n*10)+' 200 '+(74+n*11)+' T460 '+(41+n*12)+'" stroke="'+accent+'" stroke-width="'+(3+n*2)+'" opacity="'+(.22+n*.09)+'" fill="none"/>').join('');
  let shape='';
  if(mode==='star')shape='<path d="M220 32V104M184 68H256M195 43L245 93M245 43L195 93" stroke="'+light+'" stroke-width="2"/><circle cx="220" cy="68" r="12" fill="'+light+'"/>';
- if(mode==='signal')shape=[18,31,44,57].map(r=>'<circle cx="220" cy="69" r="'+r+'" stroke="'+light+'" fill="none" opacity=".5"/>').join('')+'<circle cx="220" cy="69" r="7" fill="'+light+'"/>';
+ if(mode==='signal')shape='<g class="daily-signal-rings">'+[18,31,44,57].map((r,n)=>'<circle cx="220" cy="69" r="'+r+'" stroke="'+light+'" stroke-width="'+(n===0?2:1)+'" fill="none" opacity="'+(.85-n*.16)+'"/>').join('')+'</g><g class="daily-signal-waves" fill="none" stroke-linecap="round"><path d="M0 69H44L55 60L65 79L77 42L89 96L102 62L115 69H154M286 69H325L337 60L349 79L361 42L373 96L386 62L399 69H440" stroke="'+light+'" stroke-width="1.8"/><path d="M0 95Q55 70 110 95T220 95T330 95T440 95" stroke="'+accent+'" stroke-width="2" opacity=".65"/></g><circle cx="220" cy="69" r="7" fill="'+light+'"/><circle cx="77" cy="42" r="3" fill="'+light+'"/><circle cx="361" cy="42" r="3" fill="'+light+'"/><g fill="'+light+'" font-size="8" font-family="monospace" letter-spacing="1"><text x="18" y="24">SIGNAL A</text><text x="422" y="24" text-anchor="end">SIGNAL B</text><text x="220" y="141" text-anchor="middle">TWO LIGHTS IN SYNC</text></g>';
  if(mode==='aurora')shape=lines;
  if(mode==='constellation')shape='<path d="M118 103L167 50L213 77L249 32L306 78" stroke="'+light+'" stroke-width="1.5" fill="none"/>'+[[118,103],[167,50],[213,77],[249,32],[306,78]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="'+light+'"/>').join('');
  if(mode==='gate')shape='<ellipse cx="220" cy="91" rx="52" ry="70" stroke="'+light+'" stroke-width="4" fill="none"/><ellipse cx="220" cy="91" rx="42" ry="61" stroke="'+accent+'" stroke-width="2" fill="none"/><path d="M179 160L212 102L230 102L268 160Z" fill="'+accent+'" opacity=".2"/>';
@@ -28,7 +28,7 @@ function art(i,mode,accent,light){
 }
 export function dailyCountdownMarkup(now=Date.now()){
  const i=countdownPhase(now),[title,body,accent,light,mode]=phases[i];
- return '<section class="ohana-daily" data-daily-phase="'+i+'" style="--daily-accent:'+accent+';--daily-light:'+light+'"><div class="ohana-daily-art">'+art(i,mode,accent,light)+'</div><div class="ohana-daily-copy"><div class="ohana-daily-kicker"><span class="ohana-live-dot"></span> DAILY SIGNAL '+String(i+1).padStart(2,'0')+' / 08</div><h2>'+escape(title)+'</h2><p>'+escape(body)+'</p><div class="ohana-daily-steps" aria-label="'+(i+1)+' of 8 daily signals">'+phases.map((p,n)=>'<span class="'+(n<i?'past':n===i?'current':'future')+'" title="December '+(n+7)+'"></span>').join('')+'</div><small>'+ (i===7?'DECEMBER 14 · PREMIERE DAY':'DECEMBER '+(i+7)+' · NEXT SIGNAL TOMORROW')+'</small></div></section>';
+ return '<section class="ohana-daily" data-daily-phase="'+i+'" style="--daily-accent:'+accent+';--daily-light:'+light+'"><div class="ohana-daily-art">'+art(i,mode,accent,light)+'</div><div class="ohana-daily-copy"><div class="ohana-daily-kicker"><span class="ohana-live-dot"></span> DAILY SIGNAL '+String(i+1).padStart(2,'0')+' / 08</div><h2>'+escape(title)+'</h2>'+(i===1?'<div class="daily-signal-badge"><span aria-hidden="true">◉</span> DUAL SIGNAL · IN SYNC</div>':'')+'<p>'+escape(body)+'</p><div class="ohana-daily-steps" aria-label="'+(i+1)+' of 8 daily signals">'+phases.map((p,n)=>'<span class="'+(n<i?'past':n===i?'current':'future')+'" title="December '+(n+7)+'"></span>').join('')+'</div><small>'+ (i===7?'DECEMBER 14 · PREMIERE DAY':'DECEMBER '+(i+7)+' · NEXT SIGNAL TOMORROW')+'</small></div></section>';
 }
 export function mountDailyCountdown(host){
  let phase=-1;
