@@ -113,3 +113,28 @@ test('every authored room line has a prerecorded George clip', async () => {
     assert.ok(bytes.length > 1024, filename + ' is empty or incomplete');
   }
 });
+
+test('all 626 monitor scenes are distinct and deterministically render without relying on text labels', async () => {
+  const { monitorRecipe, paintEndingMonitor } = await import('../everlasting/room/ending-monitor.js');
+  const registry = buildRegistry(sample);
+  const records = [...registry, { final:true, number:626, title:'Synthetic final record' }];
+  const signatures = new Set(), frames = new Set();
+  for (const record of records) {
+    const recipe = monitorRecipe(record, record.number);
+    signatures.add(recipe.signature);
+    const ops = [];
+    const ctx = { createLinearGradient() { return { addColorStop() {} }; } };
+    for (const method of ['save','restore','translate','scale','rotate','fillRect','strokeRect','beginPath','arc','fill','stroke','moveTo','lineTo','closePath','bezierCurveTo']) {
+      ctx[method] = (...args) => ops.push([method,...args.map(a=>typeof a==='number'?Number(a.toFixed(3)):a)]);
+    }
+    // Ignore all labels and colors: each record must still have different actual drawing geometry.
+    ctx.fillText = () => {};
+    const actual = paintEndingMonitor(ctx,320,180,record,record.number,0);
+    assert.equal(actual.signature,recipe.signature);
+    assert.ok(ops.length > 40, 'Record '+record.number+' has no substantial animation scene');
+    frames.add(JSON.stringify(ops));
+  }
+  assert.equal(signatures.size,626);
+  assert.equal(frames.size,626);
+  assert.throws(()=>monitorRecipe({number:626},626));
+});
