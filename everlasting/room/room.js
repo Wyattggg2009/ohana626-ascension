@@ -4,7 +4,7 @@ import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../d
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=once-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
-import { action, archiveMarkup, certificate, labelled, shell } from './view.js';
+import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=physical-1';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -318,7 +318,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       action('Listen to the narrator', 'voice-test') + action('Listen to Wyatt', 'personal', 'data-slot="welcome"') +
       '</div><p data-er-voice-status role="status">' + html(voiceDetail) + '</p><div data-er-audio></div>';
     const artwork = {
-      drawer: '<div class="er-object er-drawer-inside"><div class="er-drawer-tray"><div class="er-tool"><i></i><b></b></div><div class="er-spare-screws"><i></i><i></i><i></i></div><span class="er-tool-label">FLATHEAD / TOOL 01</span></div><div class="er-drawer-front"><b></b></div></div>',
+      drawer: '<div class="er-object er-drawer-inside"><div class="er-drawer-tray"><button type="button" class="er-tool" data-er="inspect" data-source="screw" aria-label="Examine the service fastener"><i></i><b></b></button><div class="er-spare-screws"><i></i><i></i><i></i></div><span class="er-tool-label">FLATHEAD / TOOL 01</span></div><div class="er-drawer-front"><b></b></div></div>',
       screw: '<div class="er-object er-fastener-art"><i></i><span>SL–04 / SERVICE ACCESS</span></div>',
       vent: '<div class="er-object er-vent-art"><i></i><i></i><i></i><i></i><i></i></div>',
       clock: '<div class="er-object er-clock-art"><b>12</b><b>6</b><i></i><i></i><span>OHANA</span></div>',
@@ -330,7 +330,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       credits: '<div class="er-object er-plate-art"><b>O</b><strong>OHANA INDUSTRIES</strong><span>DESIGNED BY WYATT</span></div>',
       photo: '<div class="er-object er-photo-art">' + (get('.er-photo svg')?.outerHTML || '') + '<span>FIELD PHOTO / PRIVATE</span></div>'
     }[source] || '';
-    if (source === 'drawer') clue += action('Examine the service fastener', 'inspect', 'data-source="screw"', 'er-button--accent');
+    if (source === 'drawer') clue += '<p class="er-micro">Select the screwdriver to examine the service fastener.</p>';
     layer('prop', words[0], '<div class="er-object-view">' + artwork + '<section class="er-object-info"><p class="er-micro">FACILITY INSPECTION / ' + html(source) + '</p><h3>' + html(words[0]) + '</h3><p>' + html(words[1]) + '</p>' +
       (observation ? '<p class="er-micro">' + html(observation) + '</p>' : '') + clue + '</section></div>', source);
   }
@@ -401,10 +401,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       controls = labelled(stage === 0 ? 'Relay code' : 'Memory date', '<input type="search" inputmode="numeric" autocomplete="off" maxlength="' + (stage === 0 ? '3' : '4') + '" size="6" data-er-relay-input>');
     }
     if (stage === 1) controls = [1,2,3].map(n => labelled('Contact ' + n, '<select data-er-relay-contact><option value="">Choose a wire</option>' + CONTACTS.map(c => '<option value="' + c + '">' + c + '</option>').join('') + '</select>')).join('');
-    layer('relay', stageNames[stage], reminder + '<form data-er-relay-form>' + controls +
+    layer('relay', stageNames[stage], '<div class="er-device er-relay-device"><div class="er-board-rail"><span>TRANSMISSION CIRCUIT</span><i></i><span>RELAY / ' + (stage + 1) + '</span></div><div class="er-relay-bank" aria-hidden="true">' + [0,1,2,3].map(n => '<span class="' + (n < stage ? 'is-connected' : n === stage ? 'is-active' : '') + '"><i></i><b>0' + (n + 1) + '</b></span>').join('') + '</div>' + reminder + '<form data-er-relay-form>' + controls +
       '<div class="er-actions"><button class="er-button er-button--accent" type="submit">' + (stage === 3 ? 'Connect final transmission' : 'Test relay') + '</button>' + action('Return to hatch', 'service') +
       '</div></form><p data-er-relay-status role="status">' + html(lastSignal) + '</p>' +
-      (hints[stage] ? '<details ' + (preferences.hints === 'gentle' || hintShown ? 'open' : '') + '><summary>Relay hint</summary><p>' + html(hints[stage]) + '</p></details>' : ''));
+      (hints[stage] ? '<details ' + (preferences.hints === 'gentle' || hintShown ? 'open' : '') + '><summary>Relay hint</summary><p>' + html(hints[stage]) + '</p></details>' : '') + '</div>');
   }
 
   function memories() {
