@@ -19,7 +19,7 @@ function mountCurrentRoom(host,{client,role},command=false,finalePreview=false){
     const {mountRoomDirector}=await import('./room/director.js?v=george-1');
     if(active)unmount=mountRoomDirector(host,{client});
    }else{
-    const {mountRoom}=await import('./room/room.js?v=physical-1');
+    const {mountRoom}=await import('./room/room.js?v=immersive-1');
     if(active)unmount=mountRoom(host,{client,mode,finalePreview});
    }
   }catch{
