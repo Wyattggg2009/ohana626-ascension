@@ -78,7 +78,7 @@ export class PrivateNarrator{
  prepareGeorge(){
   if(this.georgeWorker||this.georgeFailed||!this.win?.Worker)return Boolean(this.georgeWorker);
   try{
-   const worker=new this.win.Worker(new URL('./george-worker.js?v=1',import.meta.url),{type:'module'});this.georgeWorker=worker;
+   const worker=new this.win.Worker(new URL('./george-worker.js?v=2',import.meta.url),{type:'module'});this.georgeWorker=worker;
    worker.onmessage=({data:d})=>{
     if(d.type==='ready'){this.georgeReady=true;return;}
     if(d.type==='warm-error'){this.georgeFailed=true;this.georgeReady=false;worker.terminate();this.georgeWorker=null;return;}

@@ -23,7 +23,7 @@ function roomOrLegacy(host,{client,role,getStatus},command=false,finalePreview=f
  async function open(){
   try {
    if(command){
-    const {mountRoomDirector}=await import('./room/director.js');
+    const {mountRoomDirector}=await import('./room/director.js?v=george-1');
     if(active)unmount=mountRoomDirector(host,{client,onLegacy:legacy});
     return;
    }
@@ -37,7 +37,7 @@ function roomOrLegacy(host,{client,role,getStatus},command=false,finalePreview=f
     enabled=true;
    }
    if(!enabled){legacy();return;}
-   const {mountRoom}=await import('./room/room.js');
+   const {mountRoom}=await import('./room/room.js?v=george-1');
    if(active)unmount=mountRoom(host,{client,mode,finalePreview});
   }catch{
    if(!active)return;

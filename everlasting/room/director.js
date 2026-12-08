@@ -3,7 +3,7 @@ import { countdownMarkup, mountCountdown } from '../countdown.js';
 import { paint } from '../console-stage.js';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
 import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js';
-import { RoomNarrator } from './narration.js';
+import { RoomNarrator } from './narration.js?v=george-1';
 import { roomClient, defaults } from './connection.js';
 import { action, labelled } from './view.js';
 
@@ -201,7 +201,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
   host.addEventListener('change', upload);
   void load();
   return () => {
-    active = false; stopCountdown?.(); serial++; sound.stop(); stream?.pause(); cancelAnimationFrame(frame);
+    active = false; stopCountdown?.(); serial++; sound.destroy(); stream?.pause(); cancelAnimationFrame(frame);
     host.removeEventListener('click', click); host.removeEventListener('input', filter); host.removeEventListener('change', upload);
   };
 }

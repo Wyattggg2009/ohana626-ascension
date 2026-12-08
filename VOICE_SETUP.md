@@ -2,7 +2,7 @@
 
 This feature supports the 493 Wyatt-voice MP3 recordings for 20 chapters and the 38-scene finale, plus optional interactions.
 
-**The public GitHub repository intentionally contains no MP3 recordings, passwords, private voice samples, final letters, or unreleased script text.** The recordings must be uploaded to a private Supabase Storage bucket named **ohana-voice**.
+George’s narrator clips live in the public repository. Wyatt’s private recordings belong in the **ohana-voice** Supabase Storage bucket.
 
 ## Installation (Director only)
 
@@ -20,3 +20,20 @@ This feature supports the 493 Wyatt-voice MP3 recordings for 20 chapters and the
 - On some mobile browsers, audio won't autoplay until Bella taps the voice button.
 - User-facing scene subtitles in the existing movie represent its original on-screen dialogue. The new fixed voice scripts may not match them word-for-word; the private MP3 integration keeps the scene subtitle instead of showing a misleading line-synced transcript.
 - This feature requires a manual Supabase setup. Merging the PR alone does **not** upload private files.
+
+## Render George’s control room audio
+
+The room plays saved clips for the opening and reactions. It also uses the same Kokoro voice for new lines generated on the device. The first synthesized line may take longer while the browser downloads the voice model. The wall speaker can replay George’s introduction after a tap.
+
+The repository includes ready-to-play clips. To regenerate them after editing dialogue, use Node.js, Python 3.11 or 3.12, and FFmpeg. These commands create a Python environment on Linux. On macOS, install `torch==2.6.0` from PyPI.
+
+```sh
+python3 -m venv .voice-venv
+. .voice-venv/bin/activate
+python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0'
+python -m pip install 'kokoro==0.9.4' 'soundfile==0.13.1' 'espeakng-loader==0.2.4'
+python scripts/kokoro_voice.py --room
+python scripts/check-narrator-audio.py
+```
+
+The generator writes the MP3s to `everlasting/world-assets/narration` and their manifest to `everlasting/room/voice-ready.js`. Wyatt’s personal audio is managed through the private Director console.

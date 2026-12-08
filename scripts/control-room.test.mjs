@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { buildRegistry, CONTACTS, emptySave, freshPuzzle, mergeSaves, OPTIONAL_ENDINGS, step, validateRegistry } from '../everlasting/room/engine.js';
-import { lineFor, opening } from '../everlasting/room/narration.js';
+import { lineFor, opening, roomNarratorLines } from '../everlasting/room/dialogue.js';
+import { roomVoiceFiles } from '../everlasting/room/voice-ready.js';
 import { RoomSave } from '../everlasting/room/connection.js';
 import { sampleConfig } from './room-fixtures.mjs';
 
@@ -101,4 +102,14 @@ test('narration evolves using interaction memory and respects the completed fina
   assert.equal(opening.length, 10);
   assert.notEqual(lineFor('red', 0, 0, false), lineFor('red', 1, 0, false));
   assert.notEqual(lineFor('resume', 0, 200, false), lineFor('resume', 0, 200, true));
+});
+
+
+test('every authored room line has a prerecorded George clip', async () => {
+  assert.deepEqual(Object.keys(roomVoiceFiles).sort(), [...new Set(roomNarratorLines)].sort());
+  for (const filename of Object.values(roomVoiceFiles)) {
+    assert.match(filename, /^room-[a-f0-9]{20}\.mp3$/);
+    const bytes = await readFile(new URL('../everlasting/world-assets/narration/' + filename, import.meta.url));
+    assert.ok(bytes.length > 1024, filename + ' is empty or incomplete');
+  }
 });

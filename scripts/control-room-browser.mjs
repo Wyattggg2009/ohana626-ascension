@@ -4,6 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve, sep, extname } from 'node:path';
 
+import { opening } from '../everlasting/room/dialogue.js';
+import { roomVoiceFiles } from '../everlasting/room/voice-ready.js';
+
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.OHANA_PLAYWRIGHT || 'playwright');
 const root = resolve(process.cwd());
@@ -144,6 +147,53 @@ if (previewOnly) {
         console.log(name + ' passed');
         await context.close();
       }
+      const voicePage = await browser.newPage({ reducedMotion: 'reduce' });
+      await voicePage.addInitScript(() => {
+        window.georgeRequests = [];
+        window.georgeAudio = [];
+        window.systemVoiceCalls = 0;
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+          getVoices: () => [{ lang: 'en-GB', name: 'A different voice', localService: true }],
+          cancel() {},
+          speak() { window.systemVoiceCalls++; },
+        } });
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() {
+          const src = this.src;
+          if (src.includes('/narration/room-') || src.startsWith('blob:')) {
+            this.addEventListener('playing', () => window.georgeAudio.push(src), { once: true });
+          }
+          return play.call(this);
+        };
+        window.Worker = class {
+          postMessage(request) {
+            if (request.type !== 'speak') return;
+            window.georgeRequests.push(request.text);
+            if (!request.text.startsWith('Test red outcome')) {
+              queueMicrotask(() => this.onmessage({ data: { type: 'error', id: request.id } }));
+              return;
+            }
+            fetch('/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3')
+              .then(response => response.blob())
+              .then(wav => this.onmessage({ data: { type: 'audio', id: request.id, wav } }));
+          }
+          terminate() {}
+        };
+      });
+      const firstGeorge = roomVoiceFiles[opening[0]];
+      await voicePage.goto(base);
+      await voicePage.getByRole('button', { name: 'Inspect the speaker', exact: true }).click();
+      await voicePage.getByRole('button', { name: 'Play George’s introduction', exact: true }).click();
+      await voicePage.waitForFunction(filename => window.georgeAudio.some(url => url.endsWith(filename)), firstGeorge);
+      assert.deepEqual(await voicePage.evaluate(() => window.georgeRequests), []);
+      await voicePage.getByRole('button', { name: 'Close panel', exact: true }).click();
+      await voicePage.getByRole('button', { name: 'Press the red button', exact: true }).click();
+      await voicePage.waitForFunction(() => window.georgeAudio.some(url => url.startsWith('blob:')));
+      assert.equal(await voicePage.evaluate(() => window.systemVoiceCalls), 0);
+      assert.match(await voicePage.evaluate(() => window.georgeRequests[0]), /^Test red outcome/);
+      await voicePage.close();
+      console.log('George’s recorded introduction and on-device narration path passed');
+
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
       await sealed.getByRole('heading',{name:'Release sealed'}).waitFor();

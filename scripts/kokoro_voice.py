@@ -1,6 +1,10 @@
 """Generate original British speech with Kokoro; save reusable compressed audio."""
 from pathlib import Path
-import hashlib, json, subprocess
+import argparse
+import hashlib
+import json
+import subprocess
+from tempfile import TemporaryDirectory
 import numpy as np
 import soundfile as sf
 import torch
@@ -48,3 +52,47 @@ def build_reactions():
             mapping[line]=name
     (ROOT/'everlasting/voice-ready.js').write_text('export const voiceFiles = '+json.dumps(mapping,ensure_ascii=False)+';\n')
     print('Saved',len(mapping),'interactive voice lines',flush=True)
+
+
+
+def build_room_reactions():
+    lines = json.loads(subprocess.check_output(
+        ['node', 'scripts/room-narrator-lines.mjs'], cwd=ROOT, text=True
+    ))
+    if not lines:
+        raise RuntimeError('No control room narrator lines found')
+    mapping = {}
+    with TemporaryDirectory(prefix='.george-', dir=VOICE_DIR) as tmp:
+        directory = Path(tmp)
+        wav = directory / 'room.wav'
+        for index, line in enumerate(lines, start=1):
+            digest = hashlib.sha256((ENGINE + ':room:' + line).encode()).hexdigest()[:20]
+            name = 'room-' + digest + '.mp3'
+            dest = VOICE_DIR / name
+            if not dest.exists():
+                speak(line, wav)
+                clip = directory / name
+                save_mp3(wav, clip)
+                clip.replace(dest)
+                print(f'George {index}/{len(lines)}', flush=True)
+            mapping[line] = name
+
+        manifest = directory / 'voice-ready.js'
+        manifest.write_text(
+            'export const roomVoiceFiles = ' + json.dumps(mapping, ensure_ascii=False, indent=2) + ';\n',
+            encoding='utf-8',
+        )
+        manifest.replace(ROOT / 'everlasting/room/voice-ready.js')
+    print(f'Control room George recordings ready: {len(mapping)}', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Render Kokoro George narration')
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--room', action='store_true', help='Render the control room opening and reactions')
+    source.add_argument('--legacy', action='store_true', help='Render original anniversary reactions')
+    args = parser.parse_args()
+    if args.room:
+        build_room_reactions()
+    else:
+        build_reactions()

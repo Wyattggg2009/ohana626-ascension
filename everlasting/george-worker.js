@@ -5,7 +5,8 @@ const MODEL='onnx-community/Kokoro-82M-v1.0-ONNX';
 const VOICE='bm_george';
 async function model(){
  if(!modelPromise)modelPromise=(async()=>{
-  const {KokoroTTS}=await import('https://esm.sh/kokoro-js@1.2.1?bundle');
+  // The browser export loads George’s voice weights over HTTP.
+  const {KokoroTTS}=await import('https://esm.sh/kokoro-js@1.2.1?bundle&conditions=browser');
   return KokoroTTS.from_pretrained(MODEL,{dtype:'q8',device:'wasm'});
  })();
  return modelPromise;

@@ -2,7 +2,7 @@ import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue, paint } from '../console-stage.js';
 import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=george-1';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, labelled, shell } from './view.js';
 
@@ -39,6 +39,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const found = () => save.value.found;
   const count = () => Object.keys(found()).length;
   const status = text => { if (active && room) get('[data-er-save]').textContent = text; };
+  let voiceDetail = '';
+  const voiceStatus = text => {
+    voiceDetail = text;
+    const display = active && body?.querySelector('[data-er-voice-status]');
+    if (display) display.textContent = text;
+  };
   const setCaption = text => {
     captionText = text;
     if (active && caption) {
@@ -103,7 +109,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     body = get('[data-er-body]');
     title = get('#er-layer-title');
     caption = get('[data-er-caption]');
-    narrator = new RoomNarrator(setCaption, status, () => preferences);
+    narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences);
     sound = new RoomSound(() => preferences);
 
     dialog.addEventListener('close', afterClose);
@@ -271,7 +277,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const observation = Array.isArray(placard) ? placard.join(' · ') : '';
     if (source === 'light') clue = action(save.value.room.power ? 'Cut local power' : 'Restore local power', 'power');
     else clue = clue ? '<p class="er-inset">' + html(clue) + '</p>' : '';
-    if (source === 'speaker') clue += action('Listen to the narrator', 'voice-test') + ' ' + action('Listen to Wyatt', 'personal', 'data-slot="welcome"') + '<div data-er-audio></div>';
+    if (source === 'speaker') clue += '<div class="er-actions">' + action('Play George’s introduction', 'voice-opening') +
+      action('Listen to the narrator', 'voice-test') + action('Listen to Wyatt', 'personal', 'data-slot="welcome"') +
+      '</div><p data-er-voice-status role="status">' + html(voiceDetail) + '</p><div data-er-audio></div>';
     if (source === 'drawer') clue += action('Examine the service fastener', 'inspect', 'data-source="screw"');
     layer('prop', words[0], '<p>' + html(words[1]) + '</p>' +
       (observation ? '<p class="er-micro">' + html(observation) + '</p>' : '') + clue, source);
@@ -538,6 +546,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'memories': memories(); break;
       case 'settings': settings(); break;
       case 'personal': void personal(slot); break;
+      case 'voice-opening': narrator.enqueue(opening, { priority: 5, replace: true }); break;
       case 'voice-test': narrator.enqueue('The narrator has been given a microphone. This was a mistake.', { priority: 5, replace: true }); break;
       case 'keypad': {
         const type = value === 'CLR' ? 'clear' : value === 'ENT' ? 'submit' : 'digit';
@@ -628,7 +637,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!active) return;
     active = false;
     cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation();
-    narrator?.stop(true); stopPersonal(); sound?.destroy(); save?.close();
+    narrator?.destroy(); stopPersonal(); sound?.destroy(); save?.close();
     if (document.fullscreenElement === room) document.exitFullscreen?.().catch(() => {});
     dismiss();
     gift = null;
