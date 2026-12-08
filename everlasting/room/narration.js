@@ -23,6 +23,11 @@ export class RoomNarrator {
   }
 
   releasePlayback() {
+    if (this.systemSpeech) {
+      this.systemSpeech.onend = this.systemSpeech.onerror = null;
+      window.speechSynthesis?.cancel();
+      this.systemSpeech = null;
+    }
     this.audio.onended = this.audio.onerror = this.audio.onplaying = null;
     this.audio.pause();
     this.audio.removeAttribute('src');
@@ -51,14 +56,14 @@ export class RoomNarrator {
     this.generated.clear();
   }
 
-  enqueue(lines, { priority = 0, key = '', replace = false } = {}) {
+  enqueue(lines, { priority = 0, key = '', replace = false, fallbackVoice = false } = {}) {
     const content = (Array.isArray(lines) ? lines : [lines]).filter(line => typeof line === 'string' && line.trim());
     if (!content.length) return;
     const now = performance.now();
     if (key && (this.last.get(key) ?? -Infinity) + 900 > now) return;
     if (key) this.last.set(key, now);
     if (replace || (this.current && priority > this.current.priority)) this.stop();
-    this.queue.push(...content.map(text => ({ text, priority })));
+    this.queue.push(...content.map(text => ({ text, priority, fallbackVoice })));
     if (this.queue.length > 20) this.queue.splice(20);
     if (!this.current) this.next();
   }
@@ -86,6 +91,32 @@ export class RoomNarrator {
     };
     if (!settings.voice || !settings.master || !settings.narration) return read();
 
+    // Prefer George's own recordings and synthesis. Only ending playback may
+    // use an available browser English voice if George cannot play.
+    const fallback = () => {
+      if (ticket !== this.token) return;
+      if (!item.fallbackVoice || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function')
+        return read('George is available in the captions.');
+      clearTimeout(this.timer);
+      try {
+        const engine = window.speechSynthesis;
+        const voice = engine.getVoices().find(v => v.lang === 'en-GB' && v.localService)
+          || engine.getVoices().find(v => v.lang.startsWith('en') && v.localService);
+        if (!voice) return read('George is available in the captions.');
+        const utterance = new SpeechSynthesisUtterance(item.text);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.volume = settings.master * settings.narration;
+        utterance.rate = .95;
+        this.systemSpeech = utterance;
+        utterance.onend = end;
+        utterance.onerror = () => read('George is available in the captions.');
+        this.onStatus('Using the device’s English voice because George is unavailable.');
+        this.timer = setTimeout(end, Math.max(30000, item.text.length * 130));
+        engine.speak(utterance);
+      } catch { read('George is available in the captions.'); }
+    };
+
     const play = (source, generated = false) => {
       if (ticket !== this.token) return;
       clearTimeout(this.timer);
@@ -95,7 +126,8 @@ export class RoomNarrator {
         if (ticket !== this.token || failed) return;
         failed = true;
         this.releasePlayback();
-        read(error?.name === 'NotAllowedError' ? 'Tap a speaker button to hear George.' : 'George is available in the captions.');
+        if (item.fallbackVoice) fallback();
+        else read(error?.name === 'NotAllowedError' ? 'Tap a speaker button to hear George.' : 'George is available in the captions.');
       };
       this.audio.onended = end;
       this.audio.onerror = fail;
@@ -118,7 +150,7 @@ export class RoomNarrator {
     const cached = this.generated.get(item.text);
     if (cached) return play(URL.createObjectURL(cached), true);
 
-    const synthesisUnavailable = () => read('George is available in the captions.');
+    const synthesisUnavailable = fallback;
     if (performance.now() < this.retryAt || typeof Worker !== 'function') return synthesisUnavailable();
 
     let worker;
