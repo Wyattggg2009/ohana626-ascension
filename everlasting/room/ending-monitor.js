@@ -1,3 +1,4 @@
+import { drawDirectedScene } from './directed-scenes.js?v=cinema-1';
 // Deterministic lightweight art for the 625 optional records and the authorized final record.
 const worlds=['City','Ocean','Observatory','Forest','Desert','Laboratory','Clockwork','Cavern','Snowfield','Volcano','Railway','Castle','Garden','Satellite','Arcade','Library','Storm','Factory','Mirror room','Mountain','Deep space','Lighthouse','Dreamscape','Signal tower','Impossible corridor'];
 const events=['Eclipse','Comet','Portal','Robot','Bunny','Tea','Heart','Lightning','Hourglass','UFO','Balloon','Crown','Flower','Satellite dish','Crystal','Eye','Key','Rocket','Dice','Fish','Butterfly','Gear','Envelope','Constellation','Anomaly'];
@@ -11,6 +12,12 @@ export function monitorRecipe(ending, number) {
 }
 const TAU=Math.PI*2;
 export function paintEndingMonitor(ctx,w,h,ending,number,t=0) {
+  const recipe=monitorRecipe(ending,number);
+  drawDirectedScene(ctx,w,h,ending,recipe.number,t);
+  return recipe;
+}
+// Retained as a reference/fallback renderer for the original abstract monitor art.
+export function paintAbstractMonitor(ctx,w,h,ending,number,t=0) {
   const p=monitorRecipe(ending,number);
   const n=p.number, wi=p.worldIndex??0, ei=p.eventIndex??0;
   const hue=(wi*47+ei*13+17)%360;
