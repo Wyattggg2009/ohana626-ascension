@@ -1,9 +1,9 @@
 import { html, easternTime, stationHeader } from '../ui.js';
 import { countdownMarkup, mountCountdown } from '../countdown.js';
 import { expandEquipment } from './equipment.js?v=parts-1';
-import { paintEndingMonitor } from './ending-monitor.js?v=cinema-1';
+import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
-import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js';
+import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js?v=parts-1';
 import { RoomNarrator } from './narration.js?v=george-1';
 import { roomClient, defaults } from './connection.js';
 import { action, labelled } from './view.js';
