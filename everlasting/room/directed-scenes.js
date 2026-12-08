@@ -108,6 +108,9 @@ export function drawDirectedScene(ctx,w,h,ending,number,t=0){
  const d=storyDirection(ending),g=stage(ctx),n=number||ending.number||1;
  const {R,D,L,O,P,T,S,H}=g;
  const q=clamp(t/7),entrance=smooth(q*4),effect=smooth((q-.25)*3.5),settle=smooth((q-.7)*3.3);
+ // Unique camera blocking per record, with subtle deterministic depth/parallax.
+ const cameraX=((n-1)%25-12)*.26*(1-settle*.35),cameraY=(Math.floor((n-1)/25)-12)*.18;
+ const zoom=1.06+((n*17)%11)*.005;
  ctx.save();ctx.scale(w/320,h/180);
  if(d.kind==='final'){
   drawSet(ctx,g,'night',t,n);
@@ -115,6 +118,7 @@ export function drawDirectedScene(ctx,w,h,ending,number,t=0){
   const gap=mix(95,21,entrance);for(const a of [-1,1]){const x=160+a*gap;D(x,115,18,a<0?'#9d7750':'#d0ae7b');D(x+a*-9,98,15,a<0?'#875f3e':'#d9b77d');D(x+a*-9,98,10,'#d8b67a');D(x-a*4,95,2,'#47392d');L(x+a*12,119,x+a*26,108,'#b28b60',3)}
   H(160,70,1.2+Math.sin(t)*.07,'#eeb1c1');for(let i=0;i<12;i++)S((i*31+9)%320,30+(i*23)%60,2.5,'#e9d1a2');
  }else{
+  ctx.save();ctx.translate(160+cameraX,80+cameraY);ctx.scale(zoom,zoom);ctx.translate(-160,-80);
   drawSet(ctx,g,d.set,t,n);
   if(d.kind==='stars'){
    const a=d.actors,pts=[[65,84],[160,58],[255,94]];for(let i=0;i<a.length;i++){const [x,y]=pts[i];if(i&&effect>i*.18)L(pts[i-1][0],pts[i-1][1],x,y,'#e7d6a3',2);actor(ctx,g,a[i],x,mix(-30,y,entrance),.83,t);O(x,y,26+Math.sin(t+i)*2,'#b1c6d0')}
@@ -151,7 +155,13 @@ export function drawDirectedScene(ctx,w,h,ending,number,t=0){
    if(enabled(2))actor(ctx,g,'clock',73,92,.9,0);
    for(let i=0;i<5;i++){R(25+i*59,132,46,8,'#172b27');R(27+i*59,134,42,4,enabled(i)?'#a6df94':'#667068')}
   }else if(d.kind==='memory'){
-   actor(ctx,g,d.actors[0],160,94,1.65,t);H(120,56,.55,'#efb6c3');H(200,52,.55,'#efb6c3');
+   const visual=String(d.actors[0]||'').toLowerCase();
+   if(visual==='store'){R(41,67,190,64,'#ada38c');R(36,61,200,11,'#dabb63');T('GENERAL STORE',91,86,11,'#2e3834');for(let i=0;i<3;i++)R(57+i*55,94,43,31,'#45625e');R(244,115,42,19,'#507253');R(240,110,49,7,'#87a178');for(let i=0;i<2;i++){D(208+i*12,121,4,'#d8ba90');R(204+i*12,125,8,13,i?'#d3a5b7':'#8ba9a3')}H(213,110,.45,'#e9a4b8')}
+   else if(visual==='lions'){for(let i=0;i<2;i++){const x=140+i*42;D(x,115,16,i?'#c8ad79':'#a17c50');D(x+(i?-8:8),99,13,i?'#d8b87e':'#85603c');D(x+(i?-8:8),99,9,'#d9b57a');D(x+(i?-12:12),96,2,'#393528')}H(160,69,.75,'#e9a4b8')}
+   else if(visual==='chat'){const lines=Array.isArray(ending.visualLines)?ending.visualLines:[];for(let i=0;i<Math.min(4,lines.length);i++){const x=i%2?163:36,y=29+i*26;R(x,y,121,21,i%2?'#4e7a69':'#5c7189');T(String(lines[i]).slice(0,24),x+5,y+13,9,'#e1e5d6')}}
+   else if(visual==='date'){actor(ctx,g,'heart',160,88,1.7,t);T('MEMORY RESTORED',111,124,9)}
+   else if(visual==='credits'){for(let i=0;i<4;i++)R(87,43+i*19,146,3,'#bdc6a2');H(160,126,.7,'#e9a4b8')}
+   else {actor(ctx,g,visual,160,94,1.65,t);H(120,56,.55,'#efb6c3');H(200,52,.55,'#efb6c3')}
   }else{
    const a=String(d.action||'');
    if(d.kind==='matrix'){
@@ -162,6 +172,7 @@ export function drawDirectedScene(ctx,w,h,ending,number,t=0){
    if(/confetti|festival|parade|jackpot|promotion/.test(a))confetti(g,t,n);
    if(/countdown|minute|clock/.test(a))T(String(Math.max(0,7-Math.floor(t))).padStart(2,'0'),249,58,23,'#f1d28b');
   }
+  ctx.restore();
  }
  // Letterboxed CRT film frame; text and record data remain available elsewhere in the accessible interface.
  R(0,0,320,16,'#0b161e');R(0,143,320,37,'#0b161e');
