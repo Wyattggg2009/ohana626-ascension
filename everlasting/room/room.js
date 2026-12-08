@@ -355,7 +355,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const control = config.controls.find(c => c.id === id && c.kind === 'selector');
     if (id === 'keypad') markup = '<output data-er-digits aria-label="Entered code">' + html(r.code.padEnd(4, '·')) + '</output>' +
       '<div class="er-keypad">' + [...'123456789', 'CLR', '0', 'ENT'].map(d => action(d, 'keypad', 'data-value="' + d + '"')).join('') + '</div>';
-    if (id === 'dial') markup = '<div class="er-radio-display"><span>FREQUENCY / KHZ</span><output data-er-radio-number>' + String(r.dial).padStart(3,'0') + '</output><div class="er-radio-scale"></div></div><div class="er-radio-dial"><input type="range" min="0" max="999" value="' + r.dial + '" data-er-radio-slider aria-label="Receiver tuning dial"></div><div class="er-actions">' + labelled('Frequency', '<input type="number" min="0" max="999" step="1" inputmode="numeric" data-er-frequency value="' + r.dial + '">') + action('Tune', 'tune', '', 'er-button--accent') + '</div>';
+    if (id === 'dial') markup = '<div class="er-radio-display"><span>FREQUENCY / KHZ</span><output data-er-radio-number>' + String(r.dial).padStart(3,'0') + '</output><div class="er-radio-scale"></div></div><div class="er-radio-dial"><div class="er-radio-wheel" aria-hidden="true" style="--radio-angle:' + (-135+r.dial*270/999) + 'deg"><i></i></div><input type="range" min="0" max="999" value="' + r.dial + '" data-er-radio-slider aria-label="Receiver tuning dial"><span class="er-micro">TURN TO SELECT FREQUENCY</span></div><div class="er-actions">' + labelled('Frequency', '<input type="number" min="0" max="999" step="1" inputmode="numeric" data-er-frequency value="' + r.dial + '">') + action('Tune', 'tune', '', 'er-button--accent') + '</div>';
     if (id === 'wire') markup = '<output data-er-wires aria-label="Contact sequence">' + html(r.sequence.join(' / ') || '— — —') + '</output><div class="er-actions">' +
       CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
     if (control) {
@@ -673,6 +673,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (other) other.value = value;
     const display = body.querySelector('[data-er-radio-number]');
     if (display) display.textContent = String(value).padStart(3, '0');
+    body.querySelector('.er-radio-wheel')?.style.setProperty('--radio-angle',(-135+value*270/999)+'deg');
   }
   function escapePanel(event) { if (event.key === 'Escape' && dialog?.open && !giftBusy) { event.preventDefault(); dismiss(); } }
   function change(event) {
