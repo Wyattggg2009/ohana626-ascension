@@ -1,10 +1,11 @@
 import { html, easternTime } from '../ui.js';
-import { cycleExperimentValue, paint } from '../console-stage.js';
+import { cycleExperimentValue } from '../console-stage.js';
+import { paintEndingMonitor } from './ending-monitor.js?v=monitors-1';
 import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=once-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
-import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=immersive-1';
+import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=monitors-1';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -30,7 +31,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const exit = back || (preview ? '#/everlasting/command' : '#/dashboard');
   let active = true, save, config, registry, preferences, preferenceKey, currentPanel = '', currentSub = '';
   let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
-  let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, animationFrame;
+  let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, animationFrame, monitorFrame, monitorEnding;
   let archive = { category: 'all', sort: 'number', search: '', hint: '' };
   let openedAt = 0, hintShown = false, firstVisit = false, returnFocus;
   const cleanups = [];
@@ -53,6 +54,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
   };
   const setReadout = (heading, text, kicker = 'OHANA INDUSTRIES / FACILITY 626') => {
+    clearMonitor();
     get('[data-er-heading]').textContent = heading;
     get('[data-er-readout]').textContent = text;
     get('[data-er-kicker]').textContent = kicker;
@@ -206,6 +208,39 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     idleTimer = setTimeout(() => interact('idle', (performance.now() - armedAt + 40) / 1000), next.condition.value * 1000);
   }
 
+  function clearMonitor() {
+    cancelAnimationFrame(monitorFrame);
+    monitorEnding = null;
+    const screen = room?.querySelector('[data-er-screen]');
+    if (screen) { screen.classList.remove('er-screen--record'); delete screen.dataset.record; }
+  }
+  function setMonitor(ending) {
+    cancelAnimationFrame(monitorFrame);
+    monitorEnding = ending;
+    const screen = get('[data-er-screen]');
+    const canvas = get('[data-er-monitor]');
+    if (!canvas) return;
+    screen.classList.add('er-screen--record');
+    screen.dataset.record = numbered(ending.number);
+    canvas.setAttribute('aria-label', 'Record ' + numbered(ending.number) + ': ' + (ending.title || 'Final transmission'));
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, 0);
+  }
+  function animateMonitor() {
+    cancelAnimationFrame(monitorFrame);
+    if (!active || !monitorEnding || dialog.open || document.hidden || !save.value.room.power) return;
+    const ending = monitorEnding, canvas = get('[data-er-monitor]'), context = canvas?.getContext('2d');
+    if (!context) return;
+    const start = performance.now();
+    let previous = -Infinity;
+    const tick = now => {
+      if (!active || dialog.open || monitorEnding !== ending || document.hidden || !save.value.room.power) return;
+      if (now - previous >= 48) { paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, (now-start)/1000); previous=now; }
+      if (!motion() && preferences.graphics === 'full' && now-start < 8000) monitorFrame=requestAnimationFrame(tick);
+    };
+    tick(start);
+  }
   function afterClose() {
     if (!active || dialog.open) return;
     const wasFinale = currentPanel === 'finale';
@@ -220,6 +255,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     room.classList.remove('er--finale');
     setCaption(captionText);
     sound.update(!save.value.room.power);
+    animateMonitor();
     armIdle();
   }
 
@@ -231,6 +267,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (currentPanel === 'finale') narrator.stop(true);
     }
     clearTimeout(idleTimer);
+    cancelAnimationFrame(monitorFrame);
     currentPanel = name;
     currentSub = sub;
     room.classList.toggle('er--finale', name === 'finale');
@@ -255,7 +292,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
       renderCounters();
     }
-    const art = '<canvas width="320" height="160" aria-hidden="true"></canvas>';
+    setMonitor(ending);
+    const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
     layer('outcome', 'Record ' + numbered(ending.number), '<article class="er-outcome">' + art +
       '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
       '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' +
@@ -263,10 +301,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const canvas = body.querySelector('canvas'), context = canvas.getContext('2d');
     if (context) {
       const start = performance.now();
-      const view = { ending, category: ending.legacyCategory || ending.category, number: ending.number };
       let previous = -Infinity;
       const frame = now => {
-        if (now - previous > 32) { paint(context, 320, 160, view, (now - start) / 1000); previous = now; }
+        if (now - previous > 32) { paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, (now - start) / 1000); previous = now; }
         if (!motion() && preferences.graphics === 'full' && now - start < 7000) animationFrame = requestAnimationFrame(frame);
       };
       frame(start);
@@ -488,23 +525,39 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
   }
 
+  function finalMonitor() {
+    const canvas = body.querySelector('[data-er-final-monitor]');
+    const context = canvas?.getContext('2d');
+    if (!context) return;
+    haltAnimation();
+    const start = performance.now(); let previous = -Infinity;
+    const frame = now => {
+      if (!active || currentPanel !== 'finale' || !canvas.isConnected) return;
+      if (now-previous>=48) { paintEndingMonitor(context,canvas.width,canvas.height,{final:true},626,(now-start)/1000); previous=now; }
+      if (!motion() && preferences.graphics === 'full' && now-start<8000) animationFrame=requestAnimationFrame(frame);
+    };
+    frame(start);
+  }
   function finalBody(showGift = false, position = 'letter') {
     if (!gift || currentPanel !== 'finale') return;
+    const art = '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
     if (!showGift) {
       const memories = registry.filter(e => e.personal && Object.hasOwn(found(), e.id));
-      body.innerHTML = '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
+      body.innerHTML = art + '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
         '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>' +
         (memories.length ? '<ul>' + memories.slice(-6).map(e => '<li>' + html(e.title) + '</li>').join('') + '</ul>' : '') +
         '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') + '</div>';
+      finalMonitor();
       return;
     }
     const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
-    body.innerHTML = '<article><p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3>' + html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
+    body.innerHTML = '<article>' + art + '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3>' + html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
       (gift.content?.text ? '<p>' + html(gift.content.text) + '</p>' : '') +
       '<div class="er-actions">' + action('Play Wyatt’s final recording', 'personal', 'data-slot="final"', 'er-button--accent') + '</div><div data-er-audio></div>' +
       (scene ? '<h3>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' +
         '<div class="er-actions">' + (scene.choices || []).map(([label, id]) => action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
       '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div></article>';
+    finalMonitor();
   }
 
   function showFinal(value, replay = false) {
@@ -513,6 +566,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     layer('finale', 'Final transmission', '');
     sound.update(true, 'dawn');
     setReadout('Transmission ready', 'MEMORY ARCHIVE RESTORED · EXPERIMENT 626 COMPLETE');
+    setMonitor({final:true,number:626,title:'Final transmission'});
     finalBody(replay);
     if (!replay && Array.isArray(gift.narration)) sayOnce(gift.narration, { priority: 10, replace: true, fallbackVoice: true });
   }
@@ -717,7 +771,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   return () => {
     if (!active) return;
     active = false;
-    cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation();
+    cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation(); cancelAnimationFrame(monitorFrame);
     narrator?.destroy(); stopPersonal(); sound?.destroy(); save?.close();
     if (document.fullscreenElement === room) document.exitFullscreen?.().catch(() => {});
     dismiss();
