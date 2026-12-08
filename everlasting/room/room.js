@@ -2,7 +2,7 @@ import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue, paint } from '../console-stage.js';
 import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=george-1';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=once-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, labelled, shell } from './view.js';
 
@@ -32,7 +32,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, animationFrame;
   let archive = { category: 'all', sort: 'number', search: '', hint: '' };
-  let openedAt = 0, hintShown = false;
+  let openedAt = 0, hintShown = false, firstVisit = false;
   const cleanups = [];
 
   const get = selector => room.querySelector(selector);
@@ -117,11 +117,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     changePreferences();
     renderCounters();
     if (!online) status('Offline · saved on this device');
-    if (resuming) playReaction('resume', { priority: 1 });
-    else {
-      // Captions start automatically. The oscillator starts after the first gesture.
-      narrator.enqueue(opening, { priority: 0 });
-    }
+    // No automatic speech on return, refresh or route remount. Start a new player's briefing only after a real gesture.
+    firstVisit = !resuming && !save.value.history['voice-intro'];
     bootTimer = setTimeout(() => room.classList.remove('er--boot'), motion() ? 0 : 1100);
     if (preview && finalePreview) {
       try {
@@ -144,6 +141,31 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     get('[data-er-screen]').dataset.live = String(panel.power);
   }
 
+  // History keys use letters only so existing cloud save validation accepts them.
+  // Two independent 32-bit hashes identify exact dialogue without saving private text.
+  function speechKey(text) {
+    let a = 2166136261, b = 5381;
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      a = Math.imul(a ^ code, 16777619);
+      b = Math.imul(b, 33) ^ code;
+    }
+    return 'spoken-' + [a,b].map(n => (n >>> 0).toString(16).padStart(8,'0')
+      .replace(/[0-9a-f]/g, ch => String.fromCharCode(97 + parseInt(ch,16)))).join('');
+  }
+  function sayOnce(lines, options = {}) {
+    const history = { ...save.value.history };
+    const fresh = (Array.isArray(lines) ? lines : [lines]).filter(text => {
+      if (typeof text !== 'string' || !text.trim()) return false;
+      const key = speechKey(text);
+      if (history[key]) return false;
+      history[key] = 1;
+      return true;
+    });
+    if (!fresh.length) return;
+    save.update({ history });
+    narrator.enqueue(fresh, options);
+  }
   function playReaction(key, options = {}) {
     if (busy() || currentPanel === 'finale') return;
     const history = save.value.history;
@@ -151,12 +173,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const text = lineFor(key, previous, count(), path.complete);
     if (!text) return;
     save.update({ history: { ...history, [key]: previous + 1 } });
-    narrator.enqueue(text, { key, ...options });
+    sayOnce(text, { key, ...options });
   }
 
   function alarmIfInterrupt() {
     if (narrator.current?.priority === 0 && opening.includes(narrator.current.text)) {
-      narrator.enqueue(lineFor('interrupt', 0, count(), false), { priority: 1, replace: true });
+      sayOnce(lineFor('interrupt', 0, count(), false), { priority: 1, replace: true });
     }
   }
 
@@ -166,6 +188,11 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       openedAt = performance.now();
       sound.enable();
       sound.cue('startup');
+      if (firstVisit) {
+        firstVisit = false;
+        save.update({ history: { ...save.value.history, 'voice-intro': 1 } });
+        sayOnce(opening, { priority: 0 });
+      }
     }
   }
 
@@ -221,7 +248,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     layer('outcome', 'Record ' + numbered(ending.number), '<article class="er-outcome">' + art +
       '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
       '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' +
-      '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('View archive', 'archive') + '</div></article>');
+      '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>');
     const canvas = body.querySelector('canvas'), context = canvas.getContext('2d');
     if (context) {
       const start = performance.now();
@@ -234,9 +261,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       frame(start);
     }
     sound.cue('ending');
-    if (ending.category === 'rare') playReaction('rare', { priority: 2 });
-    else if (replay) playReaction('replay', { priority: 2 });
-    narrator.enqueue(ending.text, { priority: 3, replace: ending.category !== 'rare' && !replay });
+    // Discoveries speak once; viewing a previously discovered record is silent unless replay is requested.
+    if (!replay) sayOnce(ending.text, { priority: 3, replace: true, fallbackVoice: true });
   }
 
   function interact(type, value) {
@@ -463,7 +489,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     sound.update(true, 'dawn');
     setReadout('Transmission ready', 'MEMORY ARCHIVE RESTORED · EXPERIMENT 626 COMPLETE');
     finalBody(replay);
-    if (!replay && Array.isArray(gift.narration)) narrator.enqueue(gift.narration, { priority: 10, replace: true });
+    if (!replay && Array.isArray(gift.narration)) sayOnce(gift.narration, { priority: 10, replace: true, fallbackVoice: true });
   }
 
   async function finalReplay() {
@@ -548,6 +574,11 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'personal': void personal(slot); break;
       case 'voice-opening': narrator.enqueue(opening, { priority: 5, replace: true }); break;
       case 'voice-test': narrator.enqueue('The narrator has been given a microphone. This was a mistake.', { priority: 5, replace: true }); break;
+      case 'voice-ending': {
+        const ending = registry.find(e => e.id === record);
+        if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, fallbackVoice: true });
+        break;
+      }
       case 'keypad': {
         const type = value === 'CLR' ? 'clear' : value === 'ENT' ? 'submit' : 'digit';
         if (!interact(type, value)) {
