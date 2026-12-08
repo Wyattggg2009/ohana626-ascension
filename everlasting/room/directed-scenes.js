@@ -7,7 +7,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const colors={gold:'#f2ca78',blue:'#80bde7',green:'#87d69a',pink:'#e9a2c8'};
 const palette=['#e9b97b','#b3dcbd','#a2bedf','#e3a5bf','#e6d4a1'];
 export function storyDirection(ending={}){
- const c=ending.condition||{},v=Array.isArray(c.value)?c.value.map(String):[],text=String(ending.title||'').toLowerCase();
+ const c=ending.originalCondition||ending.condition||{},v=Array.isArray(c.value)?c.value.map(String):[],text=String(ending.title||'').toLowerCase();
  if(ending.final)return {kind:'final',set:'night',actors:['heart'],beats:['arrival','union','reveal']};
  if(ending.personal&&ending.visual)return {kind:'memory',set:'night',actors:[String(ending.visual)],beats:['arrival','memory','hold']};
  switch(c.panel){
