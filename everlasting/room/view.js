@@ -4,7 +4,19 @@ import { classificationLabels, numbered, TOTAL_ENDINGS, OPTIONAL_ENDINGS, hintFo
 export const gear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><path d="M10 3h4l.5 2.5 1.8 1 2.5-.7 2 3.4-1.8 1.8v2l1.8 1.8-2 3.4-2.5-.7-1.8 1-.5 2.5h-4l-.5-2.5-1.8-1-2.5.7-2-3.4L5 13v-2L3.2 9.2l2-3.4 2.5.7 1.8-1z"/><circle cx="12" cy="12" r="3"/></svg>';
 const photograph = '<svg viewBox="0 0 108 82" aria-hidden="true"><defs><linearGradient id="er-photo-sky" x2="0" y2="1"><stop stop-color="#a4986e"/><stop offset="1" stop-color="#534f37"/></linearGradient></defs><rect width="108" height="82" fill="url(#er-photo-sky)"/><circle cx="74" cy="18" r="10" fill="#cebb87"/><path d="M0 59l15-11 12 7 18-28 13 21 16-7 18 12 16-8v37H0z" fill="#4f573e"/><path d="M0 66l24-9 17 5 15 5 15-7 38 3v19H0z" fill="#343d30"/><path d="M54 51l5 19m6-20-1 19m-8-19h9" fill="none" stroke="#242b23" stroke-width="2"/><circle cx="56" cy="46" r="3" fill="#242b23"/><circle cx="64" cy="45" r="3" fill="#242b23"/></svg>';
 
-export const action = (label, id, attr = '', style = '') => '<button type="button" class="er-button ' + style + '" data-er="' + html(id) + '" ' + attr + '>' + html(label) + '</button>';
+// All gameplay actions are keyboard-accessible native controls styled as in-world objects.
+const objectTypes = {
+  close:'handle', service:'handle', archive:'folder', replay:'file', memories:'folder',
+  'final-replay':'cassette', 'final-gift':'envelope', 'final-scene':'paper',
+  'voice-opening':'cassette', 'voice-test':'cassette', 'voice-ending':'cassette',
+  personal:'cassette', certificate:'paper', tune:'switch', commit:'switch',
+  reset:'switch', fullscreen:'switch', rotate:'detent', load:'switch'
+};
+export const action = (label, id, attr = '', style = '') => {
+  const kind = objectTypes[id];
+  return '<button type="button" class="er-button ' + style + (kind ? ' er-object-control er-control--' + kind : '') + '" data-er="' + html(id) + '" ' + attr + '>' +
+    (kind ? '<span class="er-control-art" aria-hidden="true"><i></i><i></i><i></i></span><span class="er-control-label">' + html(label) + '</span>' : html(label)) + '</button>';
+};
 export const labelled = (name, body) => '<label class="er-field"><span>' + html(name) + '</span>' + body + '</label>';
 
 export function shell(preview) {
@@ -71,11 +83,11 @@ export function archiveMarkup(registry, found, completed, { category, sort, sear
     const record = registry[i];
     if (!record) return '<li data-unwritten></li>';
     const unlocked = Object.hasOwn(found, record.id);
-    return '<li ' + (unlocked ? 'data-found' : '') + (unlocked && !matches.has(record.id) ? ' data-hidden' : '') + ' title="' + html(unlocked ? record.title : 'Record ' + numbered(i + 1)) + '"></li>';
+    return '<li ' + (unlocked ? 'data-found' : '') + (unlocked && !matches.has(record.id) ? ' data-hidden' : '') + ' title="' + html(unlocked ? record.title : 'Record ' + numbered(i + 1)) + '">' + (unlocked ? '<button type="button" data-er="replay" data-record="' + html(record.id) + '" aria-label="Open record ' + numbered(i+1) + '"></button>' : '') + '</li>';
   }).join('');
   const options = Object.entries(classificationLabels).filter(([key]) => registry.some(e => e.category === key && Object.hasOwn(found, e.id)));
   return `<p><b>${total} / ${TOTAL_ENDINGS}</b> records · ${(total / TOTAL_ENDINGS * 100).toFixed(1)}%</p>
-  <ol class="er-grid" aria-hidden="true">${grid}</ol>
+  <ol class="er-grid" aria-label="Physical record index">${grid}</ol>
   <section class="er-classified"><p class="er-micro">RECORD 626</p>${completed ? action('Replay final transmission', 'final-replay') : '<b>CLASSIFIED</b>'}</section>
   ${total === TOTAL_ENDINGS ? action('Download completion certificate', 'certificate') : ''}
   <div class="er-actions">${labelled('Filter ', '<select data-er-archive="category"><option value="all">Discovered records</option>' + options.map(([key, label]) => '<option value="' + key + '" ' + (category === key ? 'selected' : '') + '>' + html(label) + '</option>').join('') + '</select>')}
