@@ -1,5 +1,5 @@
 import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=single-gift';
-import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=2';
+import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=dec08';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=secret-1';
 import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
@@ -191,7 +191,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=control-room-george-1').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=dec08').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
