@@ -117,18 +117,19 @@ if (previewOnly) {
           await by('Return to hatch').click();
           await by('Test selector').click();
           await by('Turn First clockwise').click();
-          assert.equal(await page.getByRole('combobox',{name:'First',exact:true}).inputValue(),'Beta');
+          assert.equal(await page.locator('[data-er-option="0"]').textContent(),'Beta');
           await by('Return to hatch').click();
           await by('Signal relay').click();
-          await page.getByLabel('Relay code').fill('444');
+          await by('4').click(); await by('4').click(); await by('4').click();
+          assert.equal(await page.getByLabel('Relay code').inputValue(),'444');
           await by('Test relay').click();
           await page.getByText('The relay did not recognize that pattern.').waitFor();
           await page.getByLabel('Relay code').fill('732');
           await by('Test relay').click();
           await page.getByRole('heading',{name:'Contact relay'}).waitFor();
-          await page.getByLabel('Contact 1').selectOption('blue');
-          await page.getByLabel('Contact 2').selectOption('green');
-          await page.getByLabel('Contact 3').selectOption('gold');
+          { const socket = by('Contact 1: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='blue';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'blue'); }
+          { const socket = by('Contact 2: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='green';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'green'); }
+          { const socket = by('Contact 3: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='gold';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'gold'); }
           await by('Test relay').click();
           await page.getByLabel('Memory date').fill('0516');
           await by('Test relay').click();
