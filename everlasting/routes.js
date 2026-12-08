@@ -1,5 +1,5 @@
 import { mountAnniversary } from './anniversary.js?v=george-all-1';
-import { mountTeaser } from './teaser.js?v=single-gift';
+import { mountTeaser } from './teaser.js?v=dec08';
 import { mountAnniversaryCommand } from './anniversary-command.js?v=1';
 import { mountProgress } from './progress.js?v=admin-signout-1';
 import { eventSignIn } from './entry.js';
