@@ -21,7 +21,7 @@ export function sceneFilm(world) {
 
 export function filmUrl(id, quality) {
   if (typeof id !== 'string' || !Object.hasOwn(eventFilms,id)) return null;
-  return new URL('./world-assets/films/' + id + (quality === '4k' ? '' : '-light') + '.mp4',import.meta.url).href;
+  return new URL('./world-assets/films/' + id + '-light.mp4',import.meta.url).href;
 }
 
 export function showFilm(host, id, onClose) {
@@ -35,7 +35,7 @@ export function showFilm(host, id, onClose) {
   <video controls playsinline preload="metadata" aria-label="${html(eventFilms[id])} cinematic"></video>
   <div class="ev-film-player-options">
     <label>Video quality <select>
-      <option value="720p">720p</option><option value="4k">4K UHD</option>
+      <option value="720p">Compact playback</option>
     </select></label>
     <p role="status"></p>
   </div>`;
@@ -58,7 +58,7 @@ export function showFilm(host, id, onClose) {
     video.src = filmUrl(id,quality.value);
   });
   video.addEventListener('error',()=>{
-    status.textContent = 'Video could not load. Try 720p or return to the scene.';
+    status.textContent = 'Video could not load. Return to the scene.';
   });
   dialog.addEventListener('close',()=>{
     video.pause();

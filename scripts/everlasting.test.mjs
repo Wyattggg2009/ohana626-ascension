@@ -145,28 +145,23 @@ test('public rehearsal scene links and film mappings cover every playable stop',
   assert.equal(practiceStartAt('missing-scene'),-1);
 });
 
-test('the shipped event films contain at least 400 MB with a lighter option for each stop', async context => {
+test('legacy films use compact assets only, with a working fallback for every stop', async context => {
   let total = 0;
   for (const id of Object.keys(eventFilms)) {
-    const full = new URL(filmUrl(id,'4k'));
-    const light = new URL(filmUrl(id,'720p'));
-    const [master,stream] = await Promise.all([stat(full),stat(light)]);
-    assert(master.size<100*1024*1024,`${id} falls outside GitHub file limits`);
-    assert(stream.size>0 && stream.size<master.size,`${id} is missing a smaller stream`);
-    for (const path of [full,light]) {
-      const file=await open(path);
-      try {
-        const header=Buffer.alloc(8);
-        await file.read(header);
-        assert.equal(header.toString('ascii',4,8),'ftyp',path.href);
-      } finally {
-        await file.close();
-      }
-    }
-    total += master.size+stream.size;
+    const compact = new URL(filmUrl(id,'720p'));
+    assert.equal(filmUrl(id,'4k'),compact.href);
+    const stream=await stat(compact);
+    assert(stream.size>0 && stream.size<10_000_000);
+    const file=await open(compact);
+    try {
+      const header=Buffer.alloc(8);
+      await file.read(header);
+      assert.equal(header.toString('ascii',4,8),'ftyp',compact.href);
+    } finally { await file.close(); }
+    total += stream.size;
   }
-  assert(total>=400_000_000,`Event films only total ${total} bytes`);
-  context.diagnostic('Event films: ' + (total/1_000_000).toFixed(2) + ' MB');
+  assert(total<40_000_000);
+  context.diagnostic('Compact legacy films: '+(total/1_000_000).toFixed(2)+' MB');
 });
 
 test('event deep links return to the requested player or Director route after sign-in', async () => {
