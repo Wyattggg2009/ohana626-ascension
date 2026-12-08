@@ -87,7 +87,10 @@ if (previewOnly) {
         if (process.env.OHANA_ROOM_CAPTURE) await page.screenshot({ path:process.env.OHANA_ROOM_CAPTURE + '/' + width + '.png' });
         await by('Press the red button').click();
         await page.getByText('Test red outcome', { exact:true }).waitFor();
+        await page.locator('[data-er-ending-monitor="001"]').waitFor();
         await by('Return to the room').click();
+        await page.locator('[data-er-screen][data-record="001"] canvas').waitFor();
+        assert(await page.locator('[data-er-monitor]').evaluate(canvas=>canvas.getContext('2d').getImageData(80,80,1,1).data[3]===255));
         await by('Record archive').click();
         assert.equal(await page.locator('.er-grid li').count(),625);
         assert.equal(await page.locator('.er-grid li[data-found]').count(),1);
@@ -135,6 +138,7 @@ if (previewOnly) {
           await by('Test relay').click();
           await by('Connect final transmission').click();
           await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
+          await page.locator('[data-er-final-monitor]').waitFor();
           await by('Open Wyatt’s transmission').click();
           await page.getByRole('heading',{name:'Test private gift'}).waitFor();
           await page.getByLabel('Wyatt’s original recording').waitFor();
