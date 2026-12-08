@@ -8,7 +8,8 @@ const recordedVoices = { ...voiceFiles, ...roomVoiceFiles };
 const maxCachedLines = 6;
 
 export class RoomNarrator {
-  constructor(onCaption, onStatus, getSettings) {
+  constructor(onCaption, onStatus, getSettings, resolveRecording = null) {
+    this.resolveRecording = resolveRecording;
     this.onCaption = onCaption;
     this.onStatus = onStatus;
     this.getSettings = getSettings;
@@ -56,14 +57,14 @@ export class RoomNarrator {
     this.generated.clear();
   }
 
-  enqueue(lines, { priority = 0, key = '', replace = false, fallbackVoice = false } = {}) {
+  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '' } = {}) {
     const content = (Array.isArray(lines) ? lines : [lines]).filter(line => typeof line === 'string' && line.trim());
     if (!content.length) return;
     const now = performance.now();
     if (key && (this.last.get(key) ?? -Infinity) + 900 > now) return;
     if (key) this.last.set(key, now);
     if (replace || (this.current && priority > this.current.priority)) this.stop();
-    this.queue.push(...content.map(text => ({ text, priority, fallbackVoice })));
+    this.queue.push(...content.map(text => ({ text, priority, privateScope })));
     if (this.queue.length > 20) this.queue.splice(20);
     if (!this.current) this.next();
   }
@@ -91,33 +92,10 @@ export class RoomNarrator {
     };
     if (!settings.voice || !settings.master || !settings.narration) return read();
 
-    // Prefer George's own recordings and synthesis. Only ending playback may
-    // use an available browser English voice if George cannot play.
-    const fallback = () => {
-      if (ticket !== this.token) return;
-      if (!item.fallbackVoice || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function')
-        return read('George is available in the captions.');
-      clearTimeout(this.timer);
-      try {
-        const engine = window.speechSynthesis;
-        const voice = engine.getVoices().find(v => v.lang === 'en-GB' && v.localService)
-          || engine.getVoices().find(v => v.lang.startsWith('en') && v.localService);
-        if (!voice) return read('George is available in the captions.');
-        const utterance = new SpeechSynthesisUtterance(item.text);
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
-        utterance.volume = settings.master * settings.narration;
-        utterance.rate = .95;
-        this.systemSpeech = utterance;
-        utterance.onend = end;
-        utterance.onerror = () => read('George is available in the captions.');
-        this.onStatus('Using the device’s English voice because George is unavailable.');
-        this.timer = setTimeout(end, Math.max(30000, item.text.length * 130));
-        engine.speak(utterance);
-      } catch { read('George is available in the captions.'); }
-    };
-
-    const play = (source, generated = false) => {
+    // Never substitute another speaker for George.
+    const fallback = () => read('George’s recording is not available yet. Captions remain available.');
+    
+    const play = (source, generated = false, onFailure = fallback) => {
       if (ticket !== this.token) return;
       clearTimeout(this.timer);
       if (generated) this.generatedUrl = source;
@@ -126,8 +104,8 @@ export class RoomNarrator {
         if (ticket !== this.token || failed) return;
         failed = true;
         this.releasePlayback();
-        if (item.fallbackVoice) fallback();
-        else read(error?.name === 'NotAllowedError' ? 'Tap a speaker button to hear George.' : 'George is available in the captions.');
+        if (error?.name === 'NotAllowedError') read('Tap the speaker to hear George.');
+        else onFailure();
       };
       this.audio.onended = end;
       this.audio.onerror = fail;
@@ -150,6 +128,9 @@ export class RoomNarrator {
     const cached = this.generated.get(item.text);
     if (cached) return play(URL.createObjectURL(cached), true);
 
+    const synthesize = () => {
+    if (ticket !== this.token) return;
+    clearTimeout(this.timer);
     const synthesisUnavailable = fallback;
     if (performance.now() < this.retryAt || typeof Worker !== 'function') return synthesisUnavailable();
 
@@ -186,6 +167,18 @@ export class RoomNarrator {
       this.retryAt = performance.now() + 30000;
       synthesisUnavailable();
     }
+    };
+    if (item.privateScope && this.resolveRecording) {
+      this.onStatus('Preparing George’s recording.');
+      let settled = false;
+      const finish = url => {
+        if (settled || ticket !== this.token) return;
+        settled = true; clearTimeout(this.timer);
+        if (url) play(url, false, synthesize); else synthesize();
+      };
+      this.timer=setTimeout(()=>finish(null),6000);
+      Promise.resolve().then(()=>this.resolveRecording(item.text,item.privateScope)).then(finish,()=>finish(null));
+    } else synthesize();
   }
 }
 
