@@ -1,5 +1,5 @@
 import { countdownMarkup, mountCountdown, anniversarySignal } from './countdown.js?v=single-gift';
-import { mountDailyCountdown } from './daily-countdown.js?v=2';
+import { mountDailyCountdown } from './daily-countdown.js?v=dec08';
 import { stationHeader } from './ui.js';
 import { eventSignIn } from './entry.js';
 
