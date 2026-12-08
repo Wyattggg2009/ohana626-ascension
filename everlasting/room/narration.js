@@ -122,6 +122,8 @@ export class RoomNarrator {
       try { this.audio.play().catch(fail); } catch (error) { fail(error); }
     };
 
+    const legacy = () => {
+    if (ticket !== this.token) return;
     if (Object.hasOwn(recordedVoices, item.text)) {
       return play(new URL('../world-assets/narration/' + recordedVoices[item.text], import.meta.url).href);
     }
@@ -179,6 +181,21 @@ export class RoomNarrator {
       this.timer=setTimeout(()=>finish(null),6000);
       Promise.resolve().then(()=>this.resolveRecording(item.text,item.privateScope)).then(finish,()=>finish(null));
     } else synthesize();
+    };
+    const studio = this.resolveRecording?.studio;
+    if (!studio) return legacy();
+    let settled=false;
+    const choose = result => {
+      if(settled||ticket!==this.token)return;
+      settled=true;clearTimeout(this.timer);
+      if(result?.active){
+        if(result.url)return play(result.url,false,()=>read('Studio narration unavailable. Captions remain available.'));
+        return read('Studio narration unavailable. Captions remain available.');
+      }
+      legacy();
+    };
+    this.timer=setTimeout(()=>choose(null),6000);
+    Promise.resolve().then(()=>studio(item.text,item.privateScope||'ending')).then(choose,()=>choose(null));
   }
 }
 
