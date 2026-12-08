@@ -191,8 +191,21 @@ if (previewOnly) {
       await voicePage.waitForFunction(() => window.georgeAudio.some(url => url.startsWith('blob:')));
       assert.equal(await voicePage.evaluate(() => window.systemVoiceCalls), 0);
       assert.match(await voicePage.evaluate(() => window.georgeRequests[0]), /^Test red outcome/);
+      // Revisiting the room and viewing an archive record must not replay the ending.
+      await voicePage.getByRole('button', { name: 'Return to the room', exact: true }).click();
+      await voicePage.evaluate(() => window.remount());
+      await voicePage.getByRole('button', { name: 'Record archive', exact: true }).waitFor();
+      const requestsBeforeArchive = await voicePage.evaluate(() => window.georgeRequests.filter(text => text.startsWith('Test red outcome')).length);
+      assert.equal(requestsBeforeArchive, 1);
+      await voicePage.getByRole('button', { name: 'Record archive', exact: true }).click();
+      await voicePage.getByRole('button', { name: '001 · Test red outcome', exact: true }).click();
+      await voicePage.getByRole('button', { name: 'Read ending aloud', exact: true }).waitFor();
+      await voicePage.waitForTimeout(400);
+      assert.equal(await voicePage.evaluate(() => window.georgeRequests.filter(text => text.startsWith('Test red outcome')).length), 1);
+      await voicePage.getByRole('button', { name: 'Read ending aloud', exact: true }).click();
+      await voicePage.waitForFunction(() => window.georgeRequests.filter(text => text.startsWith('Test red outcome')).length === 2);
       await voicePage.close();
-      console.log('George’s recorded introduction and on-device narration path passed');
+      console.log('George’s recorded introduction, ending narration, silent revisits and manual playback passed');
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
