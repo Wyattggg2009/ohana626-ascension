@@ -32,7 +32,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, animationFrame;
   let archive = { category: 'all', sort: 'number', search: '', hint: '' };
-  let openedAt = 0, hintShown = false, firstVisit = false;
+  let openedAt = 0, hintShown = false, firstVisit = false, returnFocus;
   const cleanups = [];
 
   const get = selector => room.querySelector(selector);
@@ -211,6 +211,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const wasFinale = currentPanel === 'finale';
     haltAnimation();
     currentPanel = ''; currentSub = '';
+    room.classList.remove('er--detail');
+    get('.er-scenery').inert = false;
+    if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
+    returnFocus = null;
     if (activeAudio) stopPersonal();
     if (wasFinale) narrator.stop(true);
     room.classList.remove('er--finale');
@@ -230,11 +234,18 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     currentPanel = name;
     currentSub = sub;
     room.classList.toggle('er--finale', name === 'finale');
-    dialog.className = 'er-layer' + (name === 'archive' ? ' er-archive' : '') + (name === 'finale' ? ' er-warm' : '');
+    dialog.className = 'er-layer er-scene-page' + (name === 'archive' ? ' er-archive' : '') + (name === 'finale' ? ' er-warm' : '');
+    dialog.dataset.scene = name;
+    dialog.dataset.object = sub;
     title.textContent = heading;
     body.innerHTML = markup;
-    if (!dialog.open) dialog.showModal();
-    if (!samePanel) dialog.scrollTop = 0;
+    if (!dialog.open) {
+      returnFocus = document.activeElement;
+      dialog.show();
+      room.classList.add('er--detail');
+      get('.er-scenery').inert = true;
+    }
+    if (!samePanel) { dialog.scrollTop = 0; window.scrollTo(0,0); title.focus({preventScroll:true}); }
     setCaption(captionText);
     return body;
   }
@@ -306,21 +317,35 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (source === 'speaker') clue += '<div class="er-actions">' + action('Play George’s introduction', 'voice-opening') +
       action('Listen to the narrator', 'voice-test') + action('Listen to Wyatt', 'personal', 'data-slot="welcome"') +
       '</div><p data-er-voice-status role="status">' + html(voiceDetail) + '</p><div data-er-audio></div>';
-    if (source === 'drawer') clue += action('Examine the service fastener', 'inspect', 'data-source="screw"');
-    layer('prop', words[0], '<p>' + html(words[1]) + '</p>' +
-      (observation ? '<p class="er-micro">' + html(observation) + '</p>' : '') + clue, source);
+    const artwork = {
+      drawer: '<div class="er-object er-drawer-inside"><div class="er-drawer-tray"><div class="er-tool"><i></i><b></b></div><div class="er-spare-screws"><i></i><i></i><i></i></div><span class="er-tool-label">FLATHEAD / TOOL 01</span></div><div class="er-drawer-front"><b></b></div></div>',
+      screw: '<div class="er-object er-fastener-art"><i></i><span>SL–04 / SERVICE ACCESS</span></div>',
+      vent: '<div class="er-object er-vent-art"><i></i><i></i><i></i><i></i><i></i></div>',
+      clock: '<div class="er-object er-clock-art"><b>12</b><b>6</b><i></i><i></i><span>OHANA</span></div>',
+      speaker: '<div class="er-object er-speaker-art"><i></i><span>GEORGE / VOICE CHANNEL</span></div>',
+      monitor: '<div class="er-object er-monitor-art"><div>PHOSPHOR TERMINAL<br>TYPE 06 / MK–626</div></div>',
+      light: '<div class="er-object er-light-art' + (save.value.room.power ? ' is-lit' : '') + '"><i></i><span>EMERGENCY POWER</span></div>',
+      plate: '<div class="er-object er-plate-art"><b>!</b><strong>NO UNAUTHORISED<br>CONTACT</strong><span>OPERATIONAL NOTICE 626</span></div>',
+      note: '<div class="er-object er-paper-art"><b>MAINTENANCE LOG</b><i></i><i></i><i></i><i></i><span>FACILITY 626</span></div>',
+      credits: '<div class="er-object er-plate-art"><b>O</b><strong>OHANA INDUSTRIES</strong><span>DESIGNED BY WYATT</span></div>',
+      photo: '<div class="er-object er-photo-art">' + (get('.er-photo svg')?.outerHTML || '') + '<span>FIELD PHOTO / PRIVATE</span></div>'
+    }[source] || '';
+    if (source === 'drawer') clue += action('Examine the service fastener', 'inspect', 'data-source="screw"', 'er-button--accent');
+    layer('prop', words[0], '<div class="er-object-view">' + artwork + '<section class="er-object-info"><p class="er-micro">FACILITY INSPECTION / ' + html(source) + '</p><h3>' + html(words[0]) + '</h3><p>' + html(words[1]) + '</p>' +
+      (observation ? '<p class="er-micro">' + html(observation) + '</p>' : '') + clue + '</section></div>', source);
   }
 
   function service() {
     if (!save.value.room.open) { inspect('screw'); return; }
-    layer('service', 'Service hatch', '<p class="er-micro">Local circuits</p><div class="er-lab-list">' +
+    const hardware = (label, id, cmd) => '<button type="button" class="er-hardware er-hardware--' + html(id) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"><span class="er-hardware-face" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>' + html(label) + '</b></button>';
+    layer('service', 'Service hatch', '<div class="er-service-board"><div class="er-board-rail"><span>AUXILIARY BUS / MK–626</span><i></i><span>LOCAL ACCESS</span></div><p class="er-micro">Local circuits</p><div class="er-hardware-grid">' +
       [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
-        .map(([label, id]) => action(label, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism', 'data-source="' + id + '"')).join('') +
-      '</div><p class="er-micro">Recovered experiment modules</p><div class="er-lab-list">' +
-      config.controls.filter(c => c.kind === 'selector').map(c => action(c.label, 'mechanism', 'data-source="' + html(c.id) + '"')).join('') +
+         .map(([label, id]) => hardware(label, id, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism')).join('') +
+      '</div><p class="er-micro">Recovered experiment modules</p><div class="er-hardware-grid">' +
+      config.controls.filter(c => c.kind === 'selector').map(c => hardware(c.label, c.id, 'mechanism')).join('') +
       '</div><p class="er-micro">Transmission circuit</p><div class="er-actions">' +
       action(path.complete ? 'Revisit transmission' : stageNames[path.stage] || stageNames[3], path.complete ? 'final-replay' : 'relay', '', 'er-button--accent') +
-      action('Memory dossier', 'memories') + '</div>');
+      action('Memory dossier', 'memories') + '</div></div>');
     playReaction('service');
   }
 
@@ -330,8 +355,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const control = config.controls.find(c => c.id === id && c.kind === 'selector');
     if (id === 'keypad') markup = '<output data-er-digits aria-label="Entered code">' + html(r.code.padEnd(4, '·')) + '</output>' +
       '<div class="er-keypad">' + [...'123456789', 'CLR', '0', 'ENT'].map(d => action(d, 'keypad', 'data-value="' + d + '"')).join('') + '</div>';
-    if (id === 'dial') markup = '<p>Set the receiver between 000 and 999.</p><div class="er-actions">' +
-      labelled('Frequency', '<input type="number" min="0" max="999" step="1" inputmode="numeric" data-er-frequency value="' + r.dial + '">') + action('Tune', 'tune') + '</div>';
+    if (id === 'dial') markup = '<div class="er-radio-display"><span>FREQUENCY / KHZ</span><output data-er-radio-number>' + String(r.dial).padStart(3,'0') + '</output><div class="er-radio-scale"></div></div><div class="er-radio-dial"><input type="range" min="0" max="999" value="' + r.dial + '" data-er-radio-slider aria-label="Receiver tuning dial"></div><div class="er-actions">' + labelled('Frequency', '<input type="number" min="0" max="999" step="1" inputmode="numeric" data-er-frequency value="' + r.dial + '">') + action('Tune', 'tune', '', 'er-button--accent') + '</div>';
     if (id === 'wire') markup = '<output data-er-wires aria-label="Contact sequence">' + html(r.sequence.join(' / ') || '— — —') + '</output><div class="er-actions">' +
       CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
     if (control) {
@@ -350,7 +374,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
     if (!markup) return;
     layer('mechanism', ({ keypad: 'Service keypad', dial: 'Signal receiver', wire: 'Contact matrix' })[id] || control.label,
-      '<div class="er-inset">' + markup + '</div><p data-er-mechanism-status role="status"></p>' + action('Return to hatch', 'service'), id);
+      '<div class="er-device er-device--' + html(id) + '"><div class="er-board-rail"><span>OHANA INDUSTRIES</span><i></i><span>MODULE / ' + html(id) + '</span></div>' + markup + '</div><p data-er-mechanism-status role="status"></p>' + action('Return to hatch', 'service'), id);
   }
 
   function setPanelOption(index, option) {
@@ -626,6 +650,16 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
   }
 
+  function radioInput(event) {
+    const target = event.target;
+    if (!target.matches('[data-er-radio-slider],[data-er-frequency]')) return;
+    const value = Math.max(0, Math.min(999, Number(target.value) || 0));
+    const other = body.querySelector(target.matches('[data-er-radio-slider]') ? '[data-er-frequency]' : '[data-er-radio-slider]');
+    if (other) other.value = value;
+    const display = body.querySelector('[data-er-radio-number]');
+    if (display) display.textContent = String(value).padStart(3, '0');
+  }
+  function escapePanel(event) { if (event.key === 'Escape' && dialog?.open && !giftBusy) { event.preventDefault(); dismiss(); } }
   function change(event) {
     const target = event.target;
     if (target.dataset.erSetting) {
@@ -659,7 +693,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
   function visibility() { if (!save) return; if (document.hidden) { clearTimeout(idleTimer); void save.flush(); } else armIdle(); }
 
-  for (const [target, type, listener] of [[host,'click',click], [host,'change',change], [host,'submit',submit],
+  for (const [target, type, listener] of [[host,'click',click], [host,'change',change], [host,'submit',submit], [host,'input',radioInput], [document,'keydown',escapePanel],
     [window,'online',online], [document,'visibilitychange',visibility]]) {
     target.addEventListener(type, listener); cleanups.push(() => target.removeEventListener(type, listener));
   }
