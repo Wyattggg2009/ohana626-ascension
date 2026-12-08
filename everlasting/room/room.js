@@ -1,0 +1,636 @@
+import { html, easternTime } from '../ui.js';
+import { cycleExperimentValue, paint } from '../console-stage.js';
+import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../director-audio.js';
+import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js';
+import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
+import { action, archiveMarkup, certificate, labelled, shell } from './view.js';
+
+const props = {
+  plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
+  speaker: ['Wall speaker', 'The speaker rings softly while the machine has power. Someone has handwritten “George” on its backplate.'],
+  vent: ['Ventilation grate', 'Three narrow gaps have been cut inside the grille. Each one can be distinguished by its stamped number.'],
+  clock: ['Facility clock', 'The hands hold their position even with the room powered down. A tiny second dial is set into the back.'],
+  note: ['Service notes', 'The relays pass a signal from the room, through the contact bank, and into the memory reader. The experiments draw from a separate bus.'],
+  monitor: ['CRT serial plate', 'A fragment of an older calibration strip is lodged under the bezel.'],
+  light: ['Emergency lamp', 'A protective cage covers the lamp. A local power rocker sits beneath it.'],
+  photo: ['Pinned photograph', 'A photograph marks the memory reader. The dates on its sleeve matter when the reader is online.'],
+  drawer: ['Maintenance drawer', 'The drawer slides out just far enough to retrieve a flathead screwdriver.'],
+  screw: ['Service fastener', 'The slotted head is too tight to turn by hand.'],
+  credits: ['Engraved maker mark', 'The edge inscription was cut by hand. There may be more underneath the dust.'],
+};
+
+const stageNames = ['Signal relay', 'Contact relay', 'Memory reader', 'Transmission coupler'];
+const sourcesForStage = [['plate', 'monitor', 'clock'], ['note', 'vent'], ['photo', 'clock'], []];
+const humanList = items => new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(items);
+const statusError = 'The service could not confirm the change. Reconnect and try again.';
+
+export function mountRoom(host, { client, mode = 'live', call = roomClient(client, mode), viewer, finalePreview = false, back } = {}) {
+  const preview = mode === 'preview';
+  const exit = back || (preview ? '#/everlasting/command' : '#/dashboard');
+  let active = true, save, config, registry, preferences, preferenceKey, currentPanel = '', currentSub = '';
+  let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
+  let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, animationFrame;
+  let archive = { category: 'all', sort: 'number', search: '', hint: '' };
+  let openedAt = 0, hintShown = false;
+  const cleanups = [];
+
+  const get = selector => room.querySelector(selector);
+  const found = () => save.value.found;
+  const count = () => Object.keys(found()).length;
+  const status = text => { if (active && room) get('[data-er-save]').textContent = text; };
+  const setCaption = text => {
+    captionText = text;
+    if (active && caption) {
+      caption.textContent = dialog.open || !preferences.captions ? '' : text;
+      get('[data-er-layer-caption]').textContent = dialog.open && preferences.captions ? text : '';
+    }
+  };
+  const setReadout = (heading, text, kicker = 'OHANA INDUSTRIES / FACILITY 626') => {
+    get('[data-er-heading]').textContent = heading;
+    get('[data-er-readout]').textContent = text;
+    get('[data-er-kicker]').textContent = kicker;
+  };
+  const dismiss = () => { if (dialog?.open) dialog.close(); };
+  const motion = () => preferences.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const haltAnimation = () => { cancelAnimationFrame(animationFrame); };
+  const busy = () => giftBusy || Boolean(activeAudio);
+  const changePreferences = () => {
+    room.classList.toggle('er--lite', preferences.graphics === 'light');
+    room.dataset.motion = preferences.motion;
+    const sizes = { normal: '1rem', large: '1.2rem', largest: '1.4rem' };
+    room.style.setProperty('--caption-size', sizes[preferences.captionSize]);
+    setCaption(captionText);
+    sound?.update(!save.value.room.power || currentPanel === 'finale');
+    if (activeAudio) activeAudio.volume = preferences.master;
+  };
+
+  function wait(title, message, retry = false) {
+    host.innerHTML = '<main class="er er--loading"><section class="er-wait"><p>OHANA INDUSTRIES / FACILITY 626</p><h1>' + html(title) + '</h1><p>' + html(message) + '</p>' + (retry ? action('Check access again', 'load') + ' ' : '') + '<a href="' + html(exit) + '">Return to OHANA</a></section></main>';
+  }
+
+  async function load() {
+    if (!active) return;
+    wait('Checking clearance', 'Contacting the anniversary vault.');
+    let uid = viewer;
+    try { uid ??= (await client.auth.getSession()).data?.session?.user?.id; } catch {}
+    if (!active) return;
+    if (!uid) return wait('Clearance required', 'Sign in through your OHANA account to enter.', true);
+    const key = roomCacheKey(mode, uid);
+    let entry, online = true;
+    try { entry = await call('load'); }
+    catch {
+      online = false;
+      const cache = !preview && readLocal(key + ':accessible');
+      if (cache?.config) entry = cache;
+    }
+    if (!active) return;
+    if (!entry?.config) {
+      if (entry?.sealed) return wait('Release sealed', Number.isFinite(Date.parse(entry.opensAt)) ? 'Player clearance opens ' + easternTime(Date.parse(entry.opensAt)) + '.' : 'Check with the Director for access.', true);
+      return wait('Room unavailable', entry?.disabled ? 'The Director has not opened this version of the control room.' : statusError, true);
+    }
+    if (!preview && online) writeLocal(key + ':accessible', { config: entry.config, path: entry.path, legacy: entry.legacy });
+    config = entry.config;
+    registry = buildRegistry(config);
+    path = entry.path ?? { stage: 0, clues: {} };
+    preferenceKey = key + ':preferences';
+    save = new RoomSave({ key, catalog: registry, initial: entry, call, report: text => { status(text); if (active) renderCounters(); } });
+    preferences = readPreferences(preferenceKey, save.value.preferences);
+    const resuming = Boolean(save.value.updatedAt || Object.keys(save.value.found).length);
+    host.innerHTML = shell(preview);
+    room = host.querySelector('.er');
+    dialog = get('dialog');
+    body = get('[data-er-body]');
+    title = get('#er-layer-title');
+    caption = get('[data-er-caption]');
+    narrator = new RoomNarrator(setCaption, status, () => preferences);
+    sound = new RoomSound(() => preferences);
+
+    dialog.addEventListener('close', afterClose);
+    dialog.addEventListener('cancel', event => { if (giftBusy) event.preventDefault(); });
+    changePreferences();
+    renderCounters();
+    if (!online) status('Offline · saved on this device');
+    if (resuming) playReaction('resume', { priority: 1 });
+    else {
+      // Captions start automatically. The oscillator starts after the first gesture.
+      narrator.enqueue(opening, { priority: 0 });
+    }
+    bootTimer = setTimeout(() => room.classList.remove('er--boot'), motion() ? 0 : 1100);
+    if (preview && finalePreview) {
+      try {
+        const reply = await call('director-final-preview');
+        if (active && reply?.gift) showFinal(reply.gift);
+        else if (active) status('Finale rehearsal unavailable');
+      } catch { status('Finale rehearsal unavailable'); }
+    } else armIdle();
+  }
+
+  function renderCounters() {
+    if (!room) return;
+    get('[data-er-count]').textContent = numbered(count() + Number(Boolean(path?.complete)));
+    const panel = save.value.room;
+    get('[data-er-hatch]').classList.toggle('er-hatch-open', panel.open);
+    get('[data-er-service]').hidden = !panel.open;
+    const screws = get('.er-screws');
+    screws.hidden = panel.open;
+    room.classList.toggle('er--unpowered', !panel.power);
+    get('[data-er-screen]').dataset.live = String(panel.power);
+  }
+
+  function playReaction(key, options = {}) {
+    if (busy() || currentPanel === 'finale') return;
+    const history = save.value.history;
+    const previous = Object.hasOwn(history, key) ? history[key] : 0;
+    const text = lineFor(key, previous, count(), path.complete);
+    if (!text) return;
+    save.update({ history: { ...history, [key]: previous + 1 } });
+    narrator.enqueue(text, { key, ...options });
+  }
+
+  function alarmIfInterrupt() {
+    if (narrator.current?.priority === 0 && opening.includes(narrator.current.text)) {
+      narrator.enqueue(lineFor('interrupt', 0, count(), false), { priority: 1, replace: true });
+    }
+  }
+
+  function firstGesture() {
+    if (!save) return;
+    if (!openedAt) {
+      openedAt = performance.now();
+      sound.enable();
+      sound.cue('startup');
+    }
+  }
+
+  function armIdle() {
+    clearTimeout(idleTimer);
+    if (!active || dialog?.open || document.hidden) return;
+    const next = registry.filter(e => e.condition.type === 'idle' && !Object.hasOwn(found(), e.id))
+      .sort((a, b) => a.condition.value - b.condition.value)[0];
+    if (!next) return;
+    armedAt = performance.now();
+    idleTimer = setTimeout(() => interact('idle', (performance.now() - armedAt + 40) / 1000), next.condition.value * 1000);
+  }
+
+  function afterClose() {
+    if (!active || dialog.open) return;
+    const wasFinale = currentPanel === 'finale';
+    haltAnimation();
+    currentPanel = ''; currentSub = '';
+    if (activeAudio) stopPersonal();
+    if (wasFinale) narrator.stop(true);
+    room.classList.remove('er--finale');
+    setCaption(captionText);
+    sound.update(!save.value.room.power);
+    armIdle();
+  }
+
+  function layer(name, heading, markup, sub = '') {
+    const samePanel = dialog.open && currentPanel === name;
+    if (!samePanel) {
+      haltAnimation();
+      if (activeAudio) stopPersonal();
+      if (currentPanel === 'finale') narrator.stop(true);
+    }
+    clearTimeout(idleTimer);
+    currentPanel = name;
+    currentSub = sub;
+    room.classList.toggle('er--finale', name === 'finale');
+    dialog.className = 'er-layer' + (name === 'archive' ? ' er-archive' : '') + (name === 'finale' ? ' er-warm' : '');
+    title.textContent = heading;
+    body.innerHTML = markup;
+    if (!dialog.open) dialog.showModal();
+    if (!samePanel) dialog.scrollTop = 0;
+    setCaption(captionText);
+    return body;
+  }
+
+  function afterOutcome(ending, replay = false) {
+    if (!replay) {
+      save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
+      renderCounters();
+    }
+    const art = '<canvas width="320" height="160" aria-hidden="true"></canvas>';
+    layer('outcome', 'Record ' + numbered(ending.number), '<article class="er-outcome">' + art +
+      '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
+      '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' +
+      '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('View archive', 'archive') + '</div></article>');
+    const canvas = body.querySelector('canvas'), context = canvas.getContext('2d');
+    if (context) {
+      const start = performance.now();
+      const view = { ending, category: ending.legacyCategory || ending.category, number: ending.number };
+      let previous = -Infinity;
+      const frame = now => {
+        if (now - previous > 32) { paint(context, 320, 160, view, (now - start) / 1000); previous = now; }
+        if (!motion() && preferences.graphics === 'full' && now - start < 7000) animationFrame = requestAnimationFrame(frame);
+      };
+      frame(start);
+    }
+    sound.cue('ending');
+    if (ending.category === 'rare') playReaction('rare', { priority: 2 });
+    else if (replay) playReaction('replay', { priority: 2 });
+    narrator.enqueue(ending.text, { priority: 3, replace: ending.category !== 'rare' && !replay });
+  }
+
+  function interact(type, value) {
+    if (!active) return false;
+    clearTimeout(idleTimer);
+    if (type !== 'idle') alarmIfInterrupt();
+    const result = step(save.value.room, { type, value }, config, registry, found());
+    if (type !== 'idle') save.update({ room: result.room });
+    renderCounters();
+    if (type === 'power') {
+      sound.update(!result.room.power);
+      if (result.room.power) setReadout('System online', 'PHOSPHOR RESTORED · CIRCUITS RETAINED');
+      else setReadout('Standby', 'LOCAL POWER INTERRUPTED');
+    }
+    if (type === 'drawer') setReadout('Tool recovered', 'MAINTENANCE INVENTORY / FLATHEAD');
+    if (type === 'screw' && result.room.open) setReadout('Service unlocked', 'AUXILIARY CONTROL BUS AVAILABLE');
+    if (result.ending) { afterOutcome(result.ending); return true; }
+    if (['unpowered', 'locked'].includes(result.reaction) || type === 'red' || result.reaction === 'miss') {
+      if (type === 'red') setReadout('Input registered', 'MANUAL ACTUATOR / CYCLE ' + numbered(result.room.counts.red || 0));
+      if (result.reaction === 'miss') setReadout('Relay idle', 'NO REGISTERED OUTCOME FOR THAT INPUT');
+    }
+    if (!['digit','clear','dial','set-dial','select','idle'].includes(type)) {
+      sound.cue(result.reaction === 'miss' ? 'miss' : type);
+      playReaction(result.reaction);
+    }
+    armIdle();
+    return false;
+  }
+
+  function inspect(source) {
+    if (source === 'screw' && save.value.room.open) return service();
+    if (interact(source)) return;
+    if (source === 'screw' && save.value.room.open) return service();
+    const words = props[source] || [];
+    if (!words.length) return;
+    let clue = path.clues?.[source];
+    const placard = config.decoration?.placards?.[source === 'plate' ? 'warning' : source];
+    const observation = Array.isArray(placard) ? placard.join(' · ') : '';
+    if (source === 'light') clue = action(save.value.room.power ? 'Cut local power' : 'Restore local power', 'power');
+    else clue = clue ? '<p class="er-inset">' + html(clue) + '</p>' : '';
+    if (source === 'speaker') clue += action('Listen to the narrator', 'voice-test') + ' ' + action('Listen to Wyatt', 'personal', 'data-slot="welcome"') + '<div data-er-audio></div>';
+    if (source === 'drawer') clue += action('Examine the service fastener', 'inspect', 'data-source="screw"');
+    layer('prop', words[0], '<p>' + html(words[1]) + '</p>' +
+      (observation ? '<p class="er-micro">' + html(observation) + '</p>' : '') + clue, source);
+  }
+
+  function service() {
+    if (!save.value.room.open) { inspect('screw'); return; }
+    layer('service', 'Service hatch', '<p class="er-micro">Local circuits</p><div class="er-lab-list">' +
+      [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
+        .map(([label, id]) => action(label, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism', 'data-source="' + id + '"')).join('') +
+      '</div><p class="er-micro">Recovered experiment modules</p><div class="er-lab-list">' +
+      config.controls.filter(c => c.kind === 'selector').map(c => action(c.label, 'mechanism', 'data-source="' + html(c.id) + '"')).join('') +
+      '</div><p class="er-micro">Transmission circuit</p><div class="er-actions">' +
+      action(path.complete ? 'Revisit transmission' : stageNames[path.stage] || stageNames[3], path.complete ? 'final-replay' : 'relay', '', 'er-button--accent') +
+      action('Memory dossier', 'memories') + '</div>');
+    playReaction('service');
+  }
+
+  function mechanism(id) {
+    const r = save.value.room;
+    let markup = '';
+    const control = config.controls.find(c => c.id === id && c.kind === 'selector');
+    if (id === 'keypad') markup = '<output data-er-digits aria-label="Entered code">' + html(r.code.padEnd(4, '·')) + '</output>' +
+      '<div class="er-keypad">' + [...'123456789', 'CLR', '0', 'ENT'].map(d => action(d, 'keypad', 'data-value="' + d + '"')).join('') + '</div>';
+    if (id === 'dial') markup = '<p>Set the receiver between 000 and 999.</p><div class="er-actions">' +
+      labelled('Frequency', '<input type="number" min="0" max="999" step="1" inputmode="numeric" data-er-frequency value="' + r.dial + '">') + action('Tune', 'tune') + '</div>';
+    if (id === 'wire') markup = '<output data-er-wires aria-label="Contact sequence">' + html(r.sequence.join(' / ') || '— — —') + '</output><div class="er-actions">' +
+      CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
+    if (control) {
+      const selected = panelValues(r, control);
+      markup = '<div class="er-selector-bank">' + control.groups.map((g, i) => {
+        const position = g.options.indexOf(selected[i]);
+        const degrees = g.options.length > 1 ? -135 + position * 270 / (g.options.length - 1) : 0;
+        const stage = '<span class="er-knob" data-er-detent="' + i + '" style="--detent:' + degrees + 'deg" aria-hidden="true"></span>';
+        const left = action('−', 'rotate', 'data-index="' + i + '" data-value="-1" aria-label="Turn ' + html(g.label) + ' counterclockwise"');
+        const right = action('+', 'rotate', 'data-index="' + i + '" data-value="1" aria-label="Turn ' + html(g.label) + ' clockwise"');
+        const select = labelled(g.label, '<select data-er-selector="' + i + '" aria-label="' + html(g.label) + '">' +
+          g.options.map(option => '<option ' + (selected[i] === option ? 'selected' : '') + '>' + html(option) + '</option>').join('') + '</select>');
+        return '<div class="er-selector-slot"><div class="er-detents">' + left + stage + right + '</div>' + select + '</div>';
+      }).join('') + '</div><div class="er-actions">' +
+        action(control.submit || 'Activate module', 'commit', 'data-source="' + html(id) + '"', 'er-button--accent') + '</div>';
+    }
+    if (!markup) return;
+    layer('mechanism', ({ keypad: 'Service keypad', dial: 'Signal receiver', wire: 'Contact matrix' })[id] || control.label,
+      '<div class="er-inset">' + markup + '</div><p data-er-mechanism-status role="status"></p>' + action('Return to hatch', 'service'), id);
+  }
+
+  function setPanelOption(index, option) {
+    const control = config.controls.find(c => c.id === currentSub && c.kind === 'selector');
+    const group = control?.groups[index];
+    if (!group?.options.includes(option)) return;
+    interact('select', { panel: control.id, index, option });
+    const select = body.querySelector('[data-er-selector="' + index + '"]');
+    const knob = body.querySelector('[data-er-detent="' + index + '"]');
+    const position = group.options.indexOf(panelValues(save.value.room, control)[index]);
+    if (select) select.value = group.options[position];
+    if (knob) knob.style.setProperty('--detent', (group.options.length > 1 ? -135 + position * 270 / (group.options.length - 1) : 0) + 'deg');
+    sound.cue('click');
+  }
+
+  function relay() {
+    if (path.complete) { void finalReplay(); return; }
+    const stage = Math.min(3, path.stage || 0);
+    const clues = sourcesForStage[stage];
+    const reminder = clues.length ? '<p>Inspect ' + html(humanList(clues.map(id => props[id][0].toLowerCase()))) + ' for the active circuit marks.</p>' : '<p>All three relays are carrying signal. The coupler can open the final transmission.</p>';
+    const hints = ['Read the same numbered notch across all three parts.', 'Read the grate left to right, then compare with the wire order inside the service notes.', 'Compare the date markings in the photograph sleeve with the mark on the back of the clock.', ''];
+    let controls = '';
+    if (stage === 0 || stage === 2) {
+      controls = labelled(stage === 0 ? 'Relay code' : 'Memory date', '<input type="search" inputmode="numeric" autocomplete="off" maxlength="' + (stage === 0 ? '3' : '4') + '" size="6" data-er-relay-input>');
+    }
+    if (stage === 1) controls = [1,2,3].map(n => labelled('Contact ' + n, '<select data-er-relay-contact><option value="">Choose a wire</option>' + CONTACTS.map(c => '<option value="' + c + '">' + c + '</option>').join('') + '</select>')).join('');
+    layer('relay', stageNames[stage], reminder + '<form data-er-relay-form>' + controls +
+      '<div class="er-actions"><button class="er-button er-button--accent" type="submit">' + (stage === 3 ? 'Connect final transmission' : 'Test relay') + '</button>' + action('Return to hatch', 'service') +
+      '</div></form><p data-er-relay-status role="status">' + html(lastSignal) + '</p>' +
+      (hints[stage] ? '<details ' + (preferences.hints === 'gentle' || hintShown ? 'open' : '') + '><summary>Relay hint</summary><p>' + html(hints[stage]) + '</p></details>' : ''));
+  }
+
+  function memories() {
+    const notes = config.decoration?.notes || [];
+    layer('memories', 'Memory dossier', '<p>Personal archive records are recovered through discoveries.</p>' +
+      notes.map(n => Number(n.threshold) <= count()
+        ? '<article class="er-inset"><h3>' + html(n.title) + '</h3><p>' + html(n.body) + '</p>' +
+          (directorMemorySlot(n.threshold) ? action('Listen to Wyatt', 'personal', 'data-slot="' + directorMemorySlot(n.threshold) + '"') : '') + '</article>'
+        : '<p class="er-micro">Sealed · ' + html(n.threshold) + ' discoveries</p>').join('') + '<div data-er-audio></div>' + action('Return to hatch', 'service'));
+  }
+
+  function archiveView(focus = '') {
+    layer('archive', 'Record archive', archiveMarkup(registry, found(), path.complete, archive));
+    if (focus) {
+      const element = body.querySelector('[data-er-archive="' + focus + '"]');
+      if (element) {
+        element.focus({ preventScroll: true });
+        if (focus === 'hint') element.closest('details').open = true;
+      }
+    }
+  }
+
+  function settings() {
+    const ranges = [['master','Master volume'], ['narration','Narrator volume'], ['music','Music and ambience'], ['effects','Sound effects']];
+    const switches = [['voice','Enable narration'], ['captions','Subtitles'], ['lowEffects','Reduce sound intensity']];
+    const selects = [
+      ['captionSize','Subtitle size',[['normal','Normal'], ['large','Large'], ['largest','Largest']]],
+      ['graphics','Graphics quality',[['full','Full'], ['light','Lightweight']]],
+      ['motion','Reduced motion',[['system','Follow device'], ['reduce','Always reduce']]],
+      ['hints','Hint frequency',[['manual','On request'], ['gentle','Show relay hints']]],
+    ];
+    layer('settings', 'Control room settings', '<div class="er-settings">' +
+      ranges.map(([id, title]) => labelled(title, '<input data-er-setting="' + id + '" type="range" min="0" max="1" step="0.05" value="' + preferences[id] + '">')).join('') +
+      switches.map(([id, title]) => labelled(title, '<input data-er-setting="' + id + '" type="checkbox" ' + (preferences[id] ? 'checked' : '') + '>')).join('') +
+      selects.map(([id, title, options]) => labelled(title, '<select data-er-setting="' + id + '">' + options.map(([value, text]) => '<option value="' + value + '" ' + (preferences[id] === value ? 'selected' : '') + '>' + text + '</option>').join('') + '</select>')).join('') +
+      '</div><div class="er-actions">' + action('Toggle fullscreen', 'fullscreen') + action('Restart current puzzle', 'reset') +
+      '<a href="' + html(exit) + '" class="er-button" data-er="exit">' + (preview ? 'Director command' : 'Exit to OHANA dashboard') +
+      '</a></div><p data-er-settings-status role="status"></p>');
+    playReaction('settings', { priority: 2 });
+  }
+
+  function stopPersonal() {
+    audioSerial++;
+    if (activeAudio) {
+      activeAudio.pause(); activeAudio.removeAttribute('src'); activeAudio.load(); activeAudio = null;
+    }
+  }
+
+  async function personal(slot) {
+    if (!client?.storage) return;
+    stopPersonal();
+    narrator.stop();
+    sound.update(true);
+    const area = body.querySelector('[data-er-audio]');
+    if (!area) return;
+    const serial = audioSerial;
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.volume = preferences.master;
+    audio.setAttribute('aria-label', 'Wyatt’s original recording');
+    activeAudio = audio;
+    area.textContent = 'Authorizing Wyatt’s recording…';
+    try {
+      if (slot.startsWith('memory-')) await save.flush();
+      const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath(slot), 90);
+      if (!active || serial !== audioSerial || !area.isConnected) return;
+      if (error || !data?.signedUrl) throw Error('Unavailable');
+      audio.src = data.signedUrl; area.replaceChildren(audio);
+      audio.addEventListener('ended', () => {
+        if (activeAudio !== audio) return;
+        activeAudio = null;
+        if (currentPanel === 'finale') sound.update(true, 'dawn');
+        else sound.update(!save.value.room.power);
+      }, { once: true });
+      audio.addEventListener('error', () => { if (area.isConnected) area.textContent = 'Playback failed. Select Wyatt’s recording again to renew access.'; }, { once: true });
+      await audio.play().catch(() => {});
+    } catch {
+      if (area.isConnected && serial === audioSerial) area.textContent = 'The recording could not be authorized. Reconnect and try again.';
+      if (activeAudio === audio) activeAudio = null;
+    }
+  }
+
+  function finalBody(showGift = false, position = 'letter') {
+    if (!gift || currentPanel !== 'finale') return;
+    if (!showGift) {
+      const memories = registry.filter(e => e.personal && Object.hasOwn(found(), e.id));
+      body.innerHTML = '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
+        '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>' +
+        (memories.length ? '<ul>' + memories.slice(-6).map(e => '<li>' + html(e.title) + '</li>').join('') + '</ul>' : '') +
+        '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') + '</div>';
+      return;
+    }
+    const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
+    body.innerHTML = '<article><p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3>' + html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
+      (gift.content?.text ? '<p>' + html(gift.content.text) + '</p>' : '') +
+      '<div class="er-actions">' + action('Play Wyatt’s final recording', 'personal', 'data-slot="final"', 'er-button--accent') + '</div><div data-er-audio></div>' +
+      (scene ? '<h3>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' +
+        '<div class="er-actions">' + (scene.choices || []).map(([label, id]) => action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
+      '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div></article>';
+  }
+
+  function showFinal(value, replay = false) {
+    gift = value;
+    renderCounters();
+    layer('finale', 'Final transmission', '');
+    sound.update(true, 'dawn');
+    setReadout('Transmission ready', 'MEMORY ARCHIVE RESTORED · EXPERIMENT 626 COMPLETE');
+    finalBody(replay);
+    if (!replay && Array.isArray(gift.narration)) narrator.enqueue(gift.narration, { priority: 10, replace: true });
+  }
+
+  async function finalReplay() {
+    if (giftBusy || !path.complete) return;
+    giftBusy = true;
+    try {
+      const reply = await call('replay');
+      if (active && reply?.gift) showFinal(reply.gift, true);
+      else if (active) status('Reconnect to replay the final transmission');
+    } catch { status('Reconnect to replay the final transmission'); }
+    finally { giftBusy = false; }
+  }
+
+  async function submitRelay(form) {
+    if (giftBusy || !save.value.room.open || !save.value.room.power) {
+      const out = body.querySelector('[data-er-relay-status]');
+      if (out) out.textContent = 'Restore the service power before testing the relay.';
+      return;
+    }
+    const stage = Math.min(3, path.stage || 0);
+    const input = form.querySelector('[data-er-relay-input]')?.value.trim() ||
+      [...form.querySelectorAll('[data-er-relay-contact]')].map(node => node.value).join(',');
+    const button = form.querySelector('button[type="submit"]');
+    giftBusy = true;
+    button.disabled = true;
+    lastSignal = '';
+    try {
+      const reply = await call(stage === 3 ? 'transmit' : 'relay', { stage, input });
+      if (!active) return;
+      if (!reply?.path) { lastSignal = 'The circuit is still sealed.'; return; }
+      path = reply.path;
+      if (!preview) writeLocal(preferenceKey.replace(/:preferences$/, ':accessible'), { config, path });
+      if (reply.gift && currentPanel === 'relay') { showFinal(reply.gift); return; }
+      if (reply.wrong) lastSignal = 'The relay did not recognize that pattern.';
+      else if (reply.limited) lastSignal = 'The relay is cooling. Wait a moment before trying again.';
+      else lastSignal = 'Relay accepted. Inspect the next circuit marks.';
+      if (reply.wrong) sound.cue('miss'); else if (!reply.limited) sound.cue('ending');
+    } catch { lastSignal = statusError; }
+    finally {
+      giftBusy = false;
+      if (active && currentPanel === 'relay') {
+        if (path.stage !== stage || path.complete) relay();
+        else { button.disabled = false; const status = form.parentElement?.querySelector('[data-er-relay-status]'); if (status) status.textContent = lastSignal; }
+      }
+    }
+  }
+
+  function reset() {
+    save.update({ room: freshPuzzle() });
+    renderCounters(); dismiss(); sound.update(); narrator.stop();
+    setReadout('Please do not touch anything.', 'PROJECT EVERLASTING · SYSTEM STATUS: QUESTIONABLE');
+    playReaction('reset', { priority: 2 });
+    armIdle();
+  }
+
+  async function fullscreen() {
+    const line = body.querySelector('[data-er-settings-status]');
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (room.requestFullscreen) await room.requestFullscreen();
+      else if (line) line.textContent = 'This browser does not offer fullscreen for this room.';
+    } catch { if (line) line.textContent = 'Fullscreen could not start.'; }
+  }
+
+  function click(event) {
+    const b = event.target.closest('[data-er]');
+    if (!b || !host.contains(b)) return;
+    const { er: id, source, value, record, slot } = b.dataset;
+    if (id === 'load') { void load(); return; }
+    if (!save) return;
+    firstGesture();
+    switch (id) {
+      case 'close': dismiss(); break;
+      case 'red': interact('red'); break;
+      case 'inspect': inspect(source); break;
+      case 'service': service(); break;
+      case 'mechanism': mechanism(source); break;
+      case 'archive': archiveView(); playReaction('archive'); break;
+      case 'relay': lastSignal = ''; hintShown = false; relay(); break;
+      case 'memories': memories(); break;
+      case 'settings': settings(); break;
+      case 'personal': void personal(slot); break;
+      case 'voice-test': narrator.enqueue('The narrator has been given a microphone. This was a mistake.', { priority: 5, replace: true }); break;
+      case 'keypad': {
+        const type = value === 'CLR' ? 'clear' : value === 'ENT' ? 'submit' : 'digit';
+        if (!interact(type, value)) {
+          body.querySelector('[data-er-digits]').textContent = save.value.room.code.padEnd(4, '·');
+          if (type === 'submit') body.querySelector('[data-er-mechanism-status]').textContent = 'No new record for this input.';
+        }
+        break;
+      }
+      case 'tune': {
+        const input = body.querySelector('[data-er-frequency]');
+        if (!input.reportValidity()) break;
+        interact('set-dial', Number(input.value));
+        if (!interact('tune')) body.querySelector('[data-er-mechanism-status]').textContent = 'No new signal was received.';
+        break;
+      }
+      case 'wire':
+        if (!interact('wire', value)) body.querySelector('[data-er-wires]').textContent = save.value.room.sequence.join(' / ');
+        break;
+      case 'rotate': {
+        const control = config.controls.find(c => c.id === currentSub && c.kind === 'selector');
+        const index = Number(b.dataset.index);
+        const next = cycleExperimentValue(control, save.value.room.panels[currentSub], index, Number(value));
+        if (next) setPanelOption(index, next[index]);
+        break;
+      }
+      case 'commit':
+        if (!interact('commit:' + source)) body.querySelector('[data-er-mechanism-status]').textContent = 'This configuration did not produce a new record.';
+        break;
+      case 'cup':
+        if (!interact('cup')) setCaption('The cup is still warm.');
+        break;
+      case 'power': if (!interact('power')) inspect('light'); break;
+      case 'replay': {
+        const ending = registry.find(e => e.id === record);
+        if (ending && Object.hasOwn(found(), record)) afterOutcome(ending, true);
+        break;
+      }
+      case 'final-replay': void finalReplay(); break;
+      case 'final-gift': narrator.stop(true); finalBody(true); void personal('final'); break;
+      case 'final-scene': stopPersonal(); finalBody(true, source); break;
+      case 'certificate': certificate(registry, found(), path.complete); break;
+      case 'fullscreen': void fullscreen(); break;
+      case 'reset': reset(); break;
+      case 'exit': playReaction('leave', { priority: 3 }); break;
+    }
+  }
+
+  function change(event) {
+    const target = event.target;
+    if (target.dataset.erSetting) {
+      const id = target.dataset.erSetting;
+      preferences[id] = target.type === 'range' ? Number(target.value) : target.type === 'checkbox' ? target.checked : target.value;
+      writeLocal(preferenceKey, preferences);
+      save.update({ preferences: { ...preferences } });
+      if (id === 'voice' || id === 'master' || id === 'narration') {
+        narrator.stop();
+        if (id === 'voice' && !preferences.voice) playReaction('mute', { priority: 2 });
+      }
+      changePreferences();
+    }
+    if (target.dataset.erSelector) setPanelOption(Number(target.dataset.erSelector), target.value);
+    if (target.dataset.erArchive) {
+      const id = target.dataset.erArchive;
+      archive[id] = target.value;
+      archiveView(id);
+    }
+  }
+  function submit(event) {
+    if (!event.target.matches('[data-er-relay-form]')) return;
+    event.preventDefault(); void submitRelay(event.target);
+  }
+  function online() {
+    if (!save) return;
+    void save.flush();
+    call('state').then(reply => {
+      if (active && reply?.path) { path = reply.path; renderCounters(); }
+    }).catch(() => {});
+  }
+  function visibility() { if (!save) return; if (document.hidden) { clearTimeout(idleTimer); void save.flush(); } else armIdle(); }
+
+  for (const [target, type, listener] of [[host,'click',click], [host,'change',change], [host,'submit',submit],
+    [window,'online',online], [document,'visibilitychange',visibility]]) {
+    target.addEventListener(type, listener); cleanups.push(() => target.removeEventListener(type, listener));
+  }
+  void load();
+  return () => {
+    if (!active) return;
+    active = false;
+    cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation();
+    narrator?.stop(true); stopPersonal(); sound?.destroy(); save?.close();
+    if (document.fullscreenElement === room) document.exitFullscreen?.().catch(() => {});
+    dismiss();
+    gift = null;
+  };
+}

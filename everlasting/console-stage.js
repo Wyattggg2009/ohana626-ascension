@@ -116,7 +116,7 @@ function paintMemory(ctx,w,h,ending,t){
  }
 }
 
-function paint(ctx,w,h,info,t){
+export function paint(ctx,w,h,info,t){
  const mode=monitorMode(info),seed=visualSeed(info.ending?.id||'idle'),r=random(seed),hue=seed%360;
  const box=(x,y,a,b,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(a),Math.ceil(b));};
  const circle=(x,y,rad,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,Math.max(0,rad),0,Math.PI*2);ctx.fill();};

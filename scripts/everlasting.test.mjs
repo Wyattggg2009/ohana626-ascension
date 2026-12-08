@@ -369,7 +369,7 @@ test('workbench defines phone, Chromebook and reduced-motion layout rules', asyn
  assert.match(css,/max-width:899px/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/env\(safe-area-inset-bottom/);
- assert.match(code,/oc-mobile-tools/);
+ assert.match(code,/oc-control-deck/);
  assert.match(code,/oc-tabs/);
  assert.match(code,/preventScroll:true/);
 });

@@ -1,6 +1,6 @@
 import { easternTime } from './ui.js';
 
-const directorPath = /^(?:\/everlasting\/(?:command|progress|anniversary-preview|rehearse(?:\/\d{1,3})?)|\/finale-rehearsal|\/legacy-finale-rehearsal)$/;
+const directorPath = /^(?:\/everlasting\/(?:command|progress|anniversary-preview|anniversary-finale-preview|rehearse(?:\/\d{1,3})?)|\/finale-rehearsal|\/legacy-finale-rehearsal)$/;
 const playerPath = /^\/everlasting\/(?:play|anniversary|archive|world|original-film|replay\/\d{1,3})$/;
 
 export function eventRole(path) {

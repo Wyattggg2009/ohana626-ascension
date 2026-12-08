@@ -47,7 +47,7 @@ const stat=(a,b)=>'<div class="stat"><small>'+e(a)+'</small><strong>'+e(b)+'</st
 const role=()=>snapshot?.role||'player';
 const difficulty=()=>BOLT_LEVELS.some(x=>x.id===snapshot?.bolt_difficulty)?snapshot.bolt_difficulty:'easy';
 const difficultyName=()=>BOLT_LEVELS.find(x=>x.id===difficulty())?.label||'Easy';
-function shell(content,here=''){const admin=role()==='admin',links=admin?[['/admin','⌂ CONTROL'],['/world-editor/1','✎ STORY EDITOR'],['/director/1','✦ PREVIEW'],['/finale-rehearsal','▶ FINALE'],['/everlasting/command','◇ EVERLASTING']]:[['/dashboard','⌂ HOME'],['/worlds','✧ WORLDS'],['/cases','◇ CHAPTERS'],['/board','◈ COLLECTIBLES'],['/vault','♡ STORYBOOK'],['/everlasting','◇ PREMIERE']];
+function shell(content,here=''){const admin=role()==='admin',links=admin?[['/admin','⌂ CONTROL'],['/world-editor/1','✎ STORY EDITOR'],['/director/1','✦ PREVIEW'],['/everlasting/command','◇ EVERLASTING']]:[['/dashboard','⌂ HOME'],['/worlds','✧ WORLDS'],['/cases','◇ CHAPTERS'],['/board','◈ COLLECTIBLES'],['/vault','♡ STORYBOOK'],['/everlasting','◇ PREMIERE']];
  root.innerHTML='<div class="shell"><header class="top"><a class="identity" href="#'+(admin?'/admin':'/dashboard')+'"><img alt="" src="emblem.svg"><span>PROJECT OHANA-626<small>THE ENCHANTED MULTIVERSE / 2026</small></span></a><nav class="top-nav">'+links.map(([u,t])=>'<a class="nav-pill '+(here===u?'active':'')+'" href="#'+u+'">'+t+'</a>').join('')+'<a class="nav-pill" href="training.html">◉ TRAINING</a><button class="tiny" data-act="logout">EXIT</button></nav></header>'+toast()+(!prepared()?'<div class="warning"><strong>DIRECTOR SETUP REQUIRED:</strong> the November 25–December 14 database migration has not been run yet. The 20-day puzzle answers cannot be checked until Wyatt updates Supabase. The training simulator still works. <a href="training.html">Open training ↗</a></div>':'')+'<main>'+content+'</main><footer>20 MAGICAL ADVENTURES / NOV 25 – DEC 14 / MADE BY WYATT FOR BUNNY ♡</footer></div>';
  root.querySelector('.shell')?.classList.toggle('ohana-player-shell',!admin);
  if(!admin&&here==='/dashboard')root.querySelector('.shell')?.classList.add('ohana-home');
@@ -153,7 +153,7 @@ function admin(){
  shell('<div class="page-title"><div class="kicker">WYATT / PRIVATE DIRECTOR CONTROL</div><h1>The <span class="accent">magic workshop.</span></h1><p>Preview all twenty adventures, write Bella’s private story chapters, prepare surprises, and monitor progress. Screen sharing always requires Bella’s permission.</p></div>'
  +'<div class="stats">'+stat('STORY SPARKS',n+' / 20')+stat('CURRENT ACTIVITY',p.current_page||'NOT ONLINE')+stat('LAST UPDATE',p.last_seen?new Date(p.last_seen).toLocaleString():'UNKNOWN')+stat('TEST MODE',snapshot?.test_mode?'ON':'OFF')+'</div>'
  +'<div class="director-grid"><section class="sheet"><div class="kicker">PREVIEW THE ADVENTURE</div><h2>Every magical chapter</h2><p>View the puzzle evidence without using Bella’s player account.</p><select id="director-day" class="field" style="margin:13px 0">'+MISSIONS.map(m=>'<option value="'+m.id+'">'+pad(m.id)+' / '+e(chapterFor(m.id).title)+'</option>').join('')+'</select><div class="director-actions"><button data-act="preview" class="cta">PREVIEW CASE ↗</button><button data-act="edit-story" class="secondary">EDIT PRIVATE STORY ✎</button></div></section>'
- +'<section class="sheet"><div class="kicker">PROJECT EVERLASTING</div><h2>Premiere and rehearsal</h2><p>Set the difficulty, prepare the premiere, and preview scenes privately.</p>'+countdownMarkup()+'<div style="margin-top:15px"><a class="cta" href="#/everlasting/command">OPEN DIRECTOR COMMAND ↗</a><a class="secondary" href="#/finale-rehearsal">REHEARSE EVERLASTING ↗</a></div></section>'
+ +'<section class="sheet"><div class="kicker">PROJECT EVERLASTING</div><h2>Premiere and rehearsal</h2><p>Set the difficulty, prepare the premiere, and preview scenes privately.</p>'+countdownMarkup()+'<div style="margin-top:15px"><a class="cta" href="#/everlasting/command">OPEN DIRECTOR COMMAND ↗</a></div></section>'
  +'<section class="sheet"><div class="kicker">THE MOVIE MADE FOR BELLA</div><h2>Original film</h2><p>Rehearse the original 38-scene film. Players can revisit it from the Memory Archive after the premiere.</p><div style="margin-top:15px"><a class="cta" href="#/legacy-finale-rehearsal">▶ REHEARSE THE ORIGINAL MOVIE</a></div></section>'
  +'<section class="sheet bolt-director-panel"><div class="kicker">♡ WYATT’S PRIVATE CHALLENGE CONTROL</div><h2>Adjust Bella’s puzzle difficulty</h2><p>Pick a difficulty for all remaining unsolved BOLTs. Completed seals stay completed, the story stays the same, and the voice recordings are untouched.</p><form id="director-difficulty-form"><label class="field-label" for="bolt-level">PUZZLE DIFFICULTY</label><select class="field" id="bolt-level" name="difficulty" required>'+BOLT_LEVELS.map(d=>'<option value="'+e(d.id)+'" '+(difficulty()===d.id?'selected':'')+'>'+e(d.label)+' — '+e(d.detail)+'</option>').join('')+'</select><p class="bolt-level-note">Current difficulty: <strong>'+e(difficultyName())+'</strong>. This applies to Bella’s next unfinished question; it never unlocks future dates by itself.</p><button class="cta" type="submit">APPLY DIFFICULTY ♡</button></form></section>'
   +'<section class="sheet"><div class="kicker">DIRECTOR CONTROLS</div><h2>Unlocks and testing</h2><p>Test Mode bypasses the daily dates. Turn it off before Bella plays. Reset erases saved story choices, bonus badges, and main puzzle progress.</p><div class="director-actions"><button class="secondary" data-act="'+(snapshot?.test_mode?'test-off':'test-on')+'">'+(snapshot?.test_mode?'DISABLE TEST MODE':'ENABLE TEST MODE')+'</button><button class="secondary" data-act="complete">MARK SELECTED DAY DONE</button><button class="secondary" data-act="reset">RESET BELLA’S GAME</button></div></section>'
@@ -191,7 +191,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=george-all-1').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=control-room-1').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -316,7 +316,7 @@ async function click(btn){const action=btn.dataset.act;if(action==='logout'){win
  if(action==='preview'){const d=Number(document.getElementById('director-day')?.value||1);go('/director/'+d);return}
  if(['test-on','test-off','reset','complete'].includes(action)){const explain={ 'test-on':'Enable test mode? This allows Bella to play ahead of schedule.', 'test-off':'Restore the scheduled daily locks?',reset:'Reset Bella’s case progress? This removes her solved cases and cannot be undone.',complete:'Mark the selected case complete for Bella?'};if(!window.confirm(explain[action]))return;const a={'test-on':'test_on','test-off':'test_off',reset:'reset',complete:'complete'}[action];const d=Number(document.getElementById('director-day')?.value||1);await rpc('ohana_admin',{p_action:a,p_day:d});if(a==='reset'){worldCache={};miniSession=null;}alertMsg('DIRECTOR CONTROL UPDATED.');await refresh();return}
 }
-root.addEventListener('submit',async ev=>{const form=ev.target.closest('form');if(!form||form.closest('.ev'))return;ev.preventDefault();if(busy)return;busy=true;const submitButton=form.querySelector('[type=submit]');if(submitButton)submitButton.disabled=true;try{await submit(form)}catch(err){console.error(err);if(!snapshot){loginError=err.message||String(err);login()}else{alertMsg(err.message||String(err),true);render()}}finally{busy=false;if(submitButton?.isConnected)submitButton.disabled=false}});
+root.addEventListener('submit',async ev=>{const form=ev.target.closest('form');if(!form||form.closest('.ev,.er'))return;ev.preventDefault();if(busy)return;busy=true;const submitButton=form.querySelector('[type=submit]');if(submitButton)submitButton.disabled=true;try{await submit(form)}catch(err){console.error(err);if(!snapshot){loginError=err.message||String(err);login()}else{alertMsg(err.message||String(err),true);render()}}finally{busy=false;if(submitButton?.isConnected)submitButton.disabled=false}});
 root.addEventListener('click',async ev=>{const shareBtn=ev.target.closest('[data-share]');if(shareBtn){await handleLiveShare(shareBtn.dataset.share);return}const btn=ev.target.closest('[data-act]');if(!btn||busy)return;busy=true;try{await click(btn)}catch(err){console.warn(err);alertMsg(err.message||String(err),true);render()}finally{busy=false}});
 window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlasting(url()))window.OHANA_VOICE?.route(url());if(!isEverlasting(url()))notifyLiveRoute(url());if(role()==='player'&&prepared()&&!isEverlasting(url()))rpc('ohana_track',{p_page:url()}).catch(()=>{})}});
 async function boot(){
@@ -339,7 +339,15 @@ async function boot(){
   configureLiveShare(client,url);
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
-  if(data?.session)snapshot=await rpc('ohana_state');
+  if(data?.session){
+   try{snapshot=await rpc('ohana_state');}
+   catch(error){
+    if(url()!=='/everlasting/anniversary')throw error;
+    const {roomCacheKey,readLocal}=await import('./everlasting/room/connection.js');
+    if(!readLocal(roomCacheKey('live',data.session.user.id)+':accessible')?.config)throw error;
+    snapshot={role:'player'};
+   }
+  }
   render();
   if(!isEverlasting(url()))window.OHANA_VOICE?.route(url());
  }catch(err){

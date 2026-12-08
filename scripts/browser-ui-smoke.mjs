@@ -33,7 +33,7 @@ try{
   await page.locator('.oc-settings-panel [data-stage="settings-close"]').click();
   assert.equal(await page.locator('.oc-settings-panel').isVisible(),false);
   assert(await page.locator('.oc-control-deck').isVisible(),'Control deck must be visible on entry');
-  const adjacent=await page.evaluate(()=>{const m=document.querySelector('.oc-stage-window').getBoundingClientRect(),a=document.querySelector('.oc-stage-actions').getBoundingClientRect(),d=document.querySelector('.oc-control-deck').getBoundingClientRect();return Math.abs(a.top-m.bottom)<8&&(Math.abs(d.left-m.right)<24||d.top>=m.bottom);});assert(adjacent,'Monitor actions and control deck must be adjacent');
+  const adjacent=await page.evaluate(()=>{const m=document.querySelector('.oc-stage-window').getBoundingClientRect(),a=document.querySelector('.oc-stage-actions').getBoundingClientRect(),d=document.querySelector('.oc-control-deck').getBoundingClientRect();return Math.abs(a.top-m.bottom)<8&&(Math.abs(d.left-a.right)<24||d.top>=m.bottom);});assert(adjacent,'Monitor actions and control deck must be adjacent');
   await page.locator('.oc-console [data-oc="red"]').click();await page.locator('[data-stage-transcript]').filter({hasText:'Test outcome'}).waitFor();
   await page.locator('.oc-stage-actions [data-oc="reset"]').click();
   await page.locator('.oc-stage-actions [data-oc="tab-archive"]').click();await page.locator('.oc-journal').waitFor();assert.match(await page.locator('.oc-journal').innerText(),/Test outcome/);

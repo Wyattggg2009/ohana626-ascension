@@ -26,7 +26,7 @@ jobs:
             node --check "$file" || exit 1
           done < <(git ls-files -z -- '*.js' '*.mjs')
       - name: Run Everlasting tests
-        run: node --test scripts/everlasting.test.mjs
+        run: node --test scripts/everlasting.test.mjs scripts/control-room.test.mjs
       - name: Validate every recorded narrator clip
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi

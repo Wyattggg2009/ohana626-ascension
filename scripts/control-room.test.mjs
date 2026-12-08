@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { buildRegistry, CONTACTS, emptySave, freshPuzzle, mergeSaves, OPTIONAL_ENDINGS, step, validateRegistry } from '../everlasting/room/engine.js';
+import { lineFor, opening } from '../everlasting/room/narration.js';
+import { RoomSave } from '../everlasting/room/connection.js';
+import { sampleConfig } from './room-fixtures.mjs';
+
+const sample = sampleConfig(true);
+const realConfig = process.env.OHANA_QA_CATALOG ? JSON.parse(await readFile(process.env.OHANA_QA_CATALOG, 'utf8')) : null;
+
+function discover(target, config, registry) {
+  let state = freshPuzzle(), result;
+  const take = (type, value) => {
+    result = step(state, { type, value }, config, registry, {});
+    state = result.room;
+  };
+  const { condition: c } = target;
+  take('drawer');
+  take('screw');
+  if (c.type === 'idle') take('idle', c.value);
+  if (c.type === 'count') for (let i = 0; i < c.value; i++) take(c.id);
+  if (c.type === 'code') {
+    for (const digit of c.value) take('digit', digit);
+    take('submit');
+  }
+  if (c.type === 'dial') { take('set-dial', c.value); take('tune'); }
+  if (c.type === 'sequence') for (const wire of c.value) take('wire', wire);
+  if (c.type === 'panel') {
+    c.value.forEach((option, index) => take('select', { panel: c.panel, option, index }));
+    take('commit:' + c.panel);
+  }
+  return result.ending;
+}
+
+for (const [label, config] of [['synthetic',sample], ['privately audited',realConfig]]) {
+  test('every ' + label + ' optional condition is reachable via public gameplay actions', { skip: !config }, () => {
+    const registry = buildRegistry(config);
+    assert.equal(registry.length, OPTIONAL_ENDINGS);
+    assert.deepEqual(validateRegistry(config), []);
+    for (const e of registry) assert.equal(discover(e, config, registry)?.id, e.id, 'record ' + e.number);
+  });
+}
+
+test('known endings do not intercept further input and require explicit replay', () => {
+  const config = sampleConfig();
+  const registry = buildRegistry(config);
+  let state = freshPuzzle();
+  const found = { 'test-red': '2026-12-15T00:02:00Z' };
+  for (let i = 1; i <= 7; i++) {
+    const next = step(state, { type: 'red' }, config, registry, found);
+    assert.equal(next.ending?.id, i === 7 ? 'test-red-seven' : undefined);
+    state = next.room;
+  }
+});
+
+test('local mechanics need tools and power, including contact input', () => {
+  const config = sampleConfig();
+  const registry = buildRegistry(config);
+  const start = freshPuzzle();
+  assert.equal(step(start, { type: 'screw' }, config, registry).reaction, 'locked');
+  assert.equal(step(start, { type: 'wire', value: CONTACTS[0] }, config, registry).reaction, 'locked');
+  assert.equal(step({ ...start, open: true, power: false }, { type: 'submit' }, config, registry).reaction, 'unpowered');
+});
+
+test('conflict merge retains discoveries, earliest dates, latest room and narrator history', () => {
+  const registry = buildRegistry(sample);
+  const cloud = { ...emptySave(), revision: 4, updatedAt: '2026-12-15T01:00:00Z', room: { ...freshPuzzle(), tool: true },
+    found: { 'test-red': '2026-12-15T00:50:00Z' }, history: { red: 4 } };
+  const local = { ...emptySave(), updatedAt: '2026-12-15T01:05:00Z', room: { ...freshPuzzle(), tool: true, open: true },
+    found: { 'test-red': '2026-12-15T00:55:00Z', 'test-idle': '2026-12-15T00:59:00Z' }, history: { red: 2, clock: 1 } };
+  const merged = mergeSaves(local, cloud, registry);
+  assert.equal(merged.revision, 4);
+  assert.equal(merged.room.open, true);
+  assert.deepEqual(merged.found, { 'test-red': cloud.found['test-red'], 'test-idle': local.found['test-idle'] });
+  assert.deepEqual(merged.history, { red: 4, clock: 1 });
+});
+
+test('save retries reconcile a conflicting revision and keep changes made during a request', async () => {
+  const registry = buildRegistry(sample);
+  const calls = [];
+  const saver = new RoomSave({
+    key: 'test', catalog: registry, initial: { save: emptySave() }, report() {},
+    call: async (_action, payload) => {
+      calls.push(payload.expected);
+      if (calls.length === 1) return { conflict: true, save: { ...emptySave(), revision: 2,
+        found: { 'test-idle': '2026-12-15T00:00:01Z' } } };
+      if (calls.length === 2) saver.update({ room: { ...freshPuzzle(), tool: true, open: true } });
+      return { save: { ...payload.save, revision: payload.expected + 1 } };
+    },
+  });
+  saver.update({ found: { 'test-red': '2026-12-15T00:00:02Z' } });
+  assert.equal(await saver.flush(), true);
+  assert.deepEqual(calls, [0,2,3]);
+  assert.deepEqual(Object.keys(saver.value.found).sort(), ['test-idle','test-red']);
+  assert.equal(saver.value.room.open, true);
+  saver.close();
+});
+
+test('narration evolves using interaction memory and respects the completed finale state', () => {
+  assert.equal(opening.length, 10);
+  assert.notEqual(lineFor('red', 0, 0, false), lineFor('red', 1, 0, false));
+  assert.notEqual(lineFor('resume', 0, 200, false), lineFor('resume', 0, 200, true));
+});

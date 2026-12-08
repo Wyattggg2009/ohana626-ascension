@@ -1,6 +1,7 @@
 name: Browser UI and narrator smoke checks
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches: [main]
     paths:
@@ -11,11 +12,14 @@ on:
       - 'season.css'
       - 'worlds.css'
       - 'scripts/browser-ui-smoke.mjs'
+      - 'scripts/control-room*'
+      - 'scripts/room-fixtures.mjs'
+      - 'supabase/migrations/**'
       - '.github/workflows/browser-ui.yml'
 permissions:
   contents: read
 concurrency:
-  group: browser-ui-main
+  group: browser-ui-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   browser:
@@ -30,7 +34,12 @@ jobs:
           node-version: '24'
       - name: Install pinned browser test runner
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
+          npm install --no-save --no-package-lock playwright@1.56.1 @electric-sql/pglite@0.3.14
           npx playwright install --with-deps chromium
-      - name: Run responsive UI and audio smoke tests
+      - name: Check the rebuilt control room and its database migration
+        run: |
+          node scripts/control-room-browser.mjs
+          node --test scripts/control-room-db.test.mjs
+      - name: Check the legacy anniversary interface
+        if: github.event_name != 'pull_request'
         run: node scripts/browser-ui-smoke.mjs

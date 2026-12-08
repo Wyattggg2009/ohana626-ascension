@@ -1,0 +1,207 @@
+import { html, easternTime, stationHeader } from '../ui.js';
+import { countdownMarkup, mountCountdown } from '../countdown.js';
+import { paint } from '../console-stage.js';
+import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
+import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js';
+import { RoomNarrator } from './narration.js';
+import { roomClient, defaults } from './connection.js';
+import { action, labelled } from './view.js';
+
+const filters = (key, options, all) => '<select data-director-filter="' + key + '"><option value="">' + all +
+  '</option>' + options.map(([value, name]) => '<option value="' + html(value) + '">' + html(name) + '</option>').join('') + '</select>';
+
+export function mountRoomDirector(host, { client, onLegacy }) {
+  const call = roomClient(client, 'preview');
+  let active = true, data, registry, root, stream, frame, stopCountdown, serial = 0;
+  let term = '', category = '', difficulty = '';
+  const sound = new RoomNarrator(
+    text => { const result = root?.querySelector('[data-director-caption]'); if (result) result.textContent = text; },
+    () => {}, () => defaults);
+  const header = stationHeader('#/everlasting', 'Premiere station', false, true);
+  const notice = (heading, text) => {
+    stopCountdown?.();
+    host.innerHTML = '<main class="ev ev-command">' + header + '<section class="ev-workspace"><h1>' +
+      html(heading) + '</h1><p>' + html(text) + '</p>' + action('Retry', 'director-load') + '</section></main>';
+  };
+
+  async function load() {
+    notice('Checking Director clearance', 'Contacting the private anniversary vault.');
+    try {
+      const result = await call('director');
+      if (!active) return;
+      if (!result?.config) { notice('Director room sealed', 'An authorized Director account and rehearsal record are required.'); return; }
+      data = result;
+      registry = buildRegistry(data.config);
+      render();
+    } catch (err) {
+      if (!active) return;
+      if (err.code === 'PGRST202' && onLegacy) { onLegacy(); return; }
+      notice('Director room unavailable', 'The vault could not verify your access.');
+    }
+  }
+
+  function render() {
+    const release = data.release;
+    const errors = validateRegistry(data.config);
+    const launch = release.opensAt ? easternTime(Date.parse(release.opensAt)) : 'Account release unavailable';
+    host.innerHTML = '<main class="ev ev-command">' + header + '<section class="ev-workspace er er-replica">' +
+      '<div class="er-layer-body"><p class="er-micro">DECEMBER 14 · AUTHORIZED DIRECTOR</p><h1>Everlasting command</h1>' +
+      '<p>Scheduled player access ' + html(launch) + ' · ' + (release.enabled ? 'Player room selected' : 'Room rehearsal selected') + '</p>' +
+      (release.opensAt ? countdownMarkup() : '') +
+      '<div class="er-actions"><a class="er-button er-button--accent" href="#/everlasting/anniversary-preview">Enter isolated rehearsal</a>' +
+      '<a class="er-button" href="#/everlasting/progress">Storybook progress</a>' + action('Refresh', 'director-load') + '</div>' +
+      '<details><summary>Release controls</summary><p>Use the release checklist to verify the private gift and player path. The account’s scheduled launch remains in force.</p><div class="er-actions">' +
+      action(release.enabled ? 'Return to rehearsal' : 'Select player room', 'director-release', 'data-value="' + (release.enabled ? 'hold' : 'open') + '"') +
+      '</div><p data-director-release-status role="status"></p></details>' +
+      '<details><summary>Progress and save diagnostics</summary><p>Values cover this room only. Preview runs are isolated.</p>' +
+      '<div data-director-sessions>' + sessionsMarkup(data.sessions) + '</div>' +
+      '<p>' + (errors.length ? html(errors.length + ' registry validation errors') : 'Registry structure and triggers validated.') + '</p>' +
+      (errors.length ? '<ul>' + errors.slice(0, 12).map(e => '<li>' + html(e) + '</li>').join('') + '</ul>' : '') + '</details>' +
+      '<details><summary>Puzzle dependencies</summary><ol><li>Maintenance drawer → screwdriver → service hatch.</li><li>Warning plate, CRT and clock → signal relay.</li><li>Service diagram and ventilation grate → contact relay.</li><li>Photo sleeve and clock → memory reader.</li><li>All three relays → private transmission.</li></ol><p>Optional records and progress have their own archive.</p></details>' +
+      '<details><summary>Recordings and asset verification</summary><div class="er-actions">' +
+      action('Verify all ten recordings', 'director-audio-check') +
+      '</div><p data-director-audio-status role="status"></p><div class="er-settings">' +
+      directorAudioSlots.map(slot => '<div class="er-field"><input type="file" accept=".mp3,audio/mpeg" aria-label="Upload ' + html(slot) + '" data-director-audio-upload="' + html(slot) + '">' +
+        action('Play ' + slot, 'director-audio', 'data-value="' + html(slot) + '"') + '</div>').join('') +
+      '</div><div data-director-player></div></details>' +
+      '<section><h2>Ending records</h2><div class="er-actions">' +
+      labelled('Search', '<input type="search" data-director-filter="term" placeholder="Title, solution or number">') +
+      labelled('Category', filters('category', Object.entries(classificationLabels), 'All categories')) +
+      labelled('Difficulty', filters('difficulty', [...new Set(registry.map(e => e.difficulty))].map(x => [x,x]), 'All difficulties')) +
+      '</div><div data-director-results class="er-director-results"></div>' +
+      '<div class="er-classified"><p>Record 626 · Private transmission</p>' +
+      '<a class="er-button" href="#/everlasting/anniversary-finale-preview">Preview final transmission</a></div></section>' +
+      '<dialog class="er-layer" aria-label="Director ending preview"><div class="er-layer-head"><h2>Ending rehearsal</h2>' +
+      action('Close', 'director-close') + '</div><section class="er-layer-body" data-director-outcome></section></dialog>' +
+      '</div></section></main>';
+    root = host.querySelector('.er-replica');
+    const dialog = root.querySelector('dialog');
+    dialog.addEventListener('close', () => { cancelAnimationFrame(frame); sound.stop(true); });
+    const timer = root.querySelector('[data-premiere-countdown]');
+    if (timer) stopCountdown = mountCountdown(timer, async () => {
+      const fresh = await call('director-state');
+      if (!fresh?.release?.opensAt) throw Error('Release schedule unavailable.');
+      if (active && root.isConnected) root.querySelector('[data-director-sessions]').innerHTML = sessionsMarkup(fresh.sessions);
+      const release = fresh.release;
+      return { server_time: release.serverTime, premiere_at: release.opensAt,
+        on_air: release.enabled && Date.parse(release.serverTime) >= Date.parse(release.opensAt) };
+    });
+    results();
+  }
+
+  function sessionsMarkup(sessions) {
+    return sessions?.length ? '<ul>' + sessions.map(s => '<li>' + html(
+      s.mode + ' · Relay ' + (s.stage + 1) + ' · ' + s.discoveries + ' discoveries · Save revision ' + s.revision + (s.complete ? ' · complete' : '')
+    ) + '</li>').join('') + '</ul>' : '<p>No sessions recorded.</p>';
+  }
+
+  function results() {
+    const value = term.trim().toLowerCase();
+    const matches = registry.filter(e => (!category || category === e.category) && (!difficulty || difficulty === e.difficulty)
+      && (!value || [e.title, solutionFor(e), numbered(e.number)].some(text => text.toLowerCase().includes(value))));
+    root.querySelector('[data-director-results]').innerHTML = '<p>' + matches.length + ' records</p>' +
+      matches.map(e => '<article><h3>' + numbered(e.number) + ' · ' + html(e.title) + '</h3><p>' +
+        html((classificationLabels[e.category] ?? e.category) + ' · ' + e.difficulty + ' · ' + solutionFor(e)) + '</p>' +
+        action('Preview', 'director-preview', 'data-value="' + html(e.id) + '"') + '</article>').join('');
+  }
+
+  async function checkAudio(button) {
+    button.disabled = true;
+    const status = root.querySelector('[data-director-audio-status]');
+    status.textContent = 'Checking private recording access.';
+    try {
+      const list = await checkDirectorAudio(client);
+      if (!active || !status.isConnected) return;
+      const missing = list.filter(s => !s.available);
+      status.textContent = missing.length ? 'Unavailable: ' + missing.map(r => r.slot).join(', ') : '10 / 10 recordings authorized.';
+    } catch { if (status.isConnected) status.textContent = 'Recording verification unavailable.'; }
+    finally { button.disabled = false; }
+  }
+
+  async function playAudio(slot) {
+    const ticket = ++serial;
+    const player = root.querySelector('[data-director-player]');
+    stream?.pause(); sound.stop();
+    player.textContent = 'Authorizing recording.';
+    try {
+      const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath(slot), 90);
+      if (!active || ticket !== serial || !player.isConnected) return;
+      if (error || !data?.signedUrl) throw Error('Unavailable');
+      stream = document.createElement('audio'); stream.controls = true; stream.src = data.signedUrl;
+      player.replaceChildren(stream); await stream.play().catch(() => {});
+    } catch { if (player.isConnected && ticket === serial) player.textContent = 'Recording unavailable.'; }
+  }
+
+  async function updateRelease(value) {
+    const text = value === 'hold' ? 'Return the player entry to the existing anniversary release?' : 'Select this room for the existing scheduled player release?';
+    if (!window.confirm(text)) return;
+    const status = root.querySelector('[data-director-release-status]');
+    try {
+      const reply = await call('director-release', { value });
+      if (!reply?.ok) { status.textContent = 'The vault declined the change.'; return; }
+      await load();
+    } catch { if (status.isConnected) status.textContent = 'Release control unavailable.'; }
+  }
+
+  function preview(id) {
+    const entry = registry.find(e => e.id === id);
+    if (!entry) return;
+    stream?.pause();
+    const layer = root.querySelector('dialog');
+    layer.querySelector('[data-director-outcome]').innerHTML = '<article class="er-outcome"><canvas width="320" height="160" aria-hidden="true"></canvas><h3>' +
+      html(entry.title) + '</h3><p>' + html(entry.text) + '</p><p data-director-caption aria-live="polite"></p></article>';
+    layer.showModal();
+    const context = layer.querySelector('canvas').getContext('2d');
+    const start = performance.now();
+    const view = { ending: entry, category: entry.legacyCategory, number: entry.number };
+    const animate = now => {
+      paint(context, 320, 160, view, (now - start) / 1000);
+      if (now - start < 6000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(animate);
+    };
+    if (context) animate(start);
+    sound.enqueue(entry.text, { priority: 3, replace: true });
+  }
+
+  function click(e) {
+    const target = e.target.closest('[data-er]');
+    if (!target) return;
+    const { er: name, value } = target.dataset;
+    switch (name) {
+      case 'director-load': void load(); break;
+      case 'director-audio-check': void checkAudio(target); break;
+      case 'director-audio': void playAudio(value); break;
+      case 'director-preview': preview(value); break;
+      case 'director-close': root.querySelector('dialog').close(); break;
+      case 'director-release': void updateRelease(value); break;
+    }
+  }
+  function filter(e) {
+    switch (e.target.dataset.directorFilter) {
+      case 'term': term = e.target.value; break;
+      case 'category': category = e.target.value; break;
+      case 'difficulty': difficulty = e.target.value; break;
+      default: return;
+    }
+    results();
+  }
+  async function upload(e) {
+    const input = e.target;
+    if (!input.dataset.directorAudioUpload || !input.files?.[0]) return;
+    const status = root.querySelector('[data-director-audio-status]');
+    input.disabled = true;
+    try {
+      await uploadDirectorAudio(client, input.dataset.directorAudioUpload, input.files[0]);
+      if (status.isConnected) status.textContent = 'The recording was saved to the private vault.';
+    } catch (error) { if (status.isConnected) status.textContent = error.message || 'Upload failed.'; }
+    finally { input.disabled = false; input.value = ''; }
+  }
+
+  host.addEventListener('click', click);
+  host.addEventListener('input', filter);
+  host.addEventListener('change', upload);
+  void load();
+  return () => {
+    active = false; stopCountdown?.(); serial++; sound.stop(); stream?.pause(); cancelAnimationFrame(frame);
+    host.removeEventListener('click', click); host.removeEventListener('input', filter); host.removeEventListener('change', upload);
+  };
+}

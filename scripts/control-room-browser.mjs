@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { resolve, sep, extname } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.OHANA_PLAYWRIGHT || 'playwright');
+const root = resolve(process.cwd());
+const previewOnly = process.argv.includes('--serve');
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const harness = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Facility 626 rehearsal fixture</title><style>body{margin:0}</style><link rel="stylesheet" href="/everlasting/room/room.css"></head><body><div id="app"></div><script type="module">
+import { mountRoom } from '/everlasting/room/room.js';
+import { sampleConfig, fixtureBackend } from '/scripts/room-fixtures.mjs';
+const mode = new URLSearchParams(location.search).get('mode');
+let backend = fixtureBackend(sampleConfig(true),{sealed:mode==='sealed'});
+const call = (action,payload) => window.testOffline ? Promise.reject(Error('offline')) : backend(action,payload);
+const client = {storage:{from(){return {createSignedUrl: async () => ({ data:{ signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3' } }) };}}};
+let unmount;
+window.remount = () => { unmount?.(); unmount = mountRoom(document.querySelector('#app'),{mode: mode==='sealed'||mode==='offline'?'live':'preview',viewer:'test-fixture',call,client}); };
+window.remount();
+</script></body></html>`;
+
+const server = createServer(async (req, res) => {
+  try {
+    const path = new URL(req.url, 'http://127.0.0.1').pathname;
+    if (path === '/__room-rehearsal' || path === '/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(harness);
+    }
+    const entryAsset = !previewOnly && (path === '/__room-site' || /^\/[a-z0-9-]+\.(js|css|svg)$/.test(path));
+    if (!entryAsset && !path.startsWith('/everlasting/') && path !== '/scripts/room-fixtures.mjs') throw Error('Unknown fixture asset.');
+    const file = resolve(root, path === '/__room-site' ? 'index.html' : '.' + decodeURIComponent(path));
+    if (!entryAsset && !file.startsWith(resolve(root,'everlasting') + sep) && file !== resolve(root,'scripts/room-fixtures.mjs')) throw Error('Invalid path.');
+    const bytes = await readFile(file);
+    res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' });
+    res.end(bytes);
+  } catch { res.writeHead(404); res.end(); }
+});
+
+await new Promise(r => server.listen(process.env.OHANA_ROOM_PORT || 0, process.env.OHANA_ROOM_BIND || '127.0.0.1', r));
+const base = 'http://127.0.0.1:' + server.address().port + '/__room-rehearsal';
+if (previewOnly) {
+  console.log(base);
+  await new Promise(resolve => process.once('SIGTERM',resolve));
+  await new Promise(resolve => server.close(resolve));
+} else {
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.OHANA_CHROMIUM, args: ['--no-sandbox','--disable-dev-shm-usage'] });
+    if (!process.argv.includes('--routes-only')) {
+      for (const [name, width, height, touch, runPath] of [
+        ['Chromebook viewport',1366,768,false,true], ['Phone portrait',390,844,true,true],
+        ['Compact phone',320,667,true,false], ['Phone landscape',844,390,true,false],
+      ]) {
+        const context = await browser.newContext({ viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'reduce' });
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.addInitScript(() => {
+          const voices = { getVoices: () => [], cancel() {}, speak() {} };
+          Object.defineProperty(window, 'speechSynthesis', { value: voices, configurable:true });
+        });
+        await page.goto(base);
+        const room = page.getByRole('main', { name:'Project Everlasting control room' });
+        await room.waitFor();
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const layout = await page.evaluate(() => {
+          const screen = document.querySelector('.er-screen').getBoundingClientRect();
+          const red = document.querySelector('.er-red').getBoundingClientRect();
+          return { height:document.documentElement.scrollHeight, viewport:innerHeight, gap:red.left-screen.right, sameRow:red.top<screen.bottom };
+        });
+        assert(layout.sameRow && layout.gap < 70, JSON.stringify(layout));
+        assert(layout.height <= layout.viewport + 2, name + ' room exceeds viewport: ' + JSON.stringify(layout));
+        const by = name => page.getByRole('button', { name, exact:true });
+        await by('Settings').click();
+        await page.getByLabel('Master volume').focus();
+        await page.getByLabel('Master volume').press('Home');
+        await page.getByLabel('Enable narration').uncheck();
+        await page.getByLabel('Subtitle size').selectOption('large');
+        await page.getByLabel('Reduced motion').selectOption('reduce');
+        await by('Close panel').click();
+        assert.equal(await room.getAttribute('data-motion'),'reduce');
+        if (process.env.OHANA_ROOM_CAPTURE) await page.screenshot({ path:process.env.OHANA_ROOM_CAPTURE + '/' + width + '.png' });
+        await by('Press the red button').click();
+        await page.getByText('Test red outcome', { exact:true }).waitFor();
+        await by('Return to the room').click();
+        await by('Record archive').click();
+        assert.equal(await page.locator('.er-grid li').count(),625);
+        assert.equal(await page.locator('.er-grid li[data-found]').count(),1);
+        assert.equal(await page.getByText('CLASSIFIED',{exact:true}).count(),1);
+        assert.equal(await page.getByText('Test private gift',{exact:true}).count(),0);
+        await by('001 · Test red outcome').click();
+        await page.getByText('Test red outcome',{exact:true}).waitFor();
+        await page.keyboard.press('Escape');
+        await by('Settings').click();
+        await by('Restart current puzzle').click();
+        await by('Record archive').click();
+        assert.equal(await page.locator('.er-grid li[data-found]').count(),1);
+        await by('Close panel').click();
+        if (runPath) {
+          await by('Maintenance drawer').click();
+          await by('Examine the service fastener').click();
+          await by('Test selector').click();
+          await by('Turn First clockwise').click();
+          assert.equal(await page.getByRole('combobox',{name:'First',exact:true}).inputValue(),'Beta');
+          await by('Return to hatch').click();
+          await by('Signal relay').click();
+          await page.getByLabel('Relay code').fill('444');
+          await by('Test relay').click();
+          await page.getByText('The relay did not recognize that pattern.').waitFor();
+          await page.getByLabel('Relay code').fill('732');
+          await by('Test relay').click();
+          await page.getByRole('heading',{name:'Contact relay'}).waitFor();
+          await page.getByLabel('Contact 1').selectOption('blue');
+          await page.getByLabel('Contact 2').selectOption('green');
+          await page.getByLabel('Contact 3').selectOption('gold');
+          await by('Test relay').click();
+          await page.getByLabel('Memory date').fill('0516');
+          await by('Test relay').click();
+          await by('Connect final transmission').click();
+          await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
+          await by('Open Wyatt’s transmission').click();
+          await page.getByRole('heading',{name:'Test private gift'}).waitFor();
+          await page.getByLabel('Wyatt’s original recording').waitFor();
+          const clip = await page.evaluate(async () => {
+            const locator = document.querySelector('audio[aria-label]');
+            const audio = new AudioContext();
+            try { return (await audio.decodeAudioData(await (await fetch(locator.src)).arrayBuffer())).duration; }
+            finally { await audio.close(); }
+          });
+          assert(clip > .2);
+          await by('Return to the archive').click();
+          await by('Replay final transmission').click();
+          await page.getByRole('heading',{name:'Test private gift'}).waitFor();
+          await by('Close panel').click();
+          await page.waitForTimeout(950);
+          await page.evaluate(() => window.remount());
+          await by('Record archive').click();
+          await by('Replay final transmission').waitFor();
+          assert.equal(await page.locator('.er-grid li[data-found]').count(),1);
+        }
+        assert.deepEqual(errors,[]);
+        console.log(name + ' passed');
+        await context.close();
+      }
+      const sealed = await browser.newPage();
+      await sealed.goto(base + '?mode=sealed');
+      await sealed.getByRole('heading',{name:'Release sealed'}).waitFor();
+      assert.equal(await sealed.getByText('Test private gift',{exact:true}).count(),0);
+      const offline = await browser.newPage({ reducedMotion:'reduce' });
+      await offline.goto(base + '?mode=offline');
+      await offline.getByRole('button',{name:'Press the red button'}).click();
+      await offline.getByRole('button',{name:'Return to the room'}).click();
+      await offline.evaluate(() => { window.testOffline = true; window.remount(); });
+      await offline.getByRole('button',{name:'Record archive'}).click();
+      await offline.getByRole('button',{name:'001 · Test red outcome'}).waitFor();
+      console.log('Server seal and offline local recovery passed');
+    }
+    const entry = new URL('/__room-site',base);
+    for (const role of ['player','admin']) {
+      const page = await browser.newPage({ reducedMotion:'reduce' });
+      page.setDefaultTimeout(8000);
+      const appErrors = [];
+      page.on('pageerror', error => appErrors.push(error.message));
+      await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({
+        contentType: 'text/javascript',
+        body: `window.supabase={createClient(){let backend,configured;const role=${JSON.stringify(role)};
+          return {auth:{getSession:async()=>({data:{session:{user:{id:'app-fixture-'+role}}}})},
+            storage:{from(){return {createSignedUrl:async()=>({data:{signedUrl:location.origin+'/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3'}})}}},
+            async rpc(name,{p_action,p_data}={}){
+              if(name==='ohana_state') return {data:{role,season_version:20,profile:{solved_days:[]}}};
+              if(name!=='ohana_room') return {data:{}};
+              const fixture=await import(location.origin+'/scripts/room-fixtures.mjs');
+              configured??=fixture.sampleConfig(true);backend??=fixture.fixtureBackend(configured);
+              if(p_action==='entry') return {data:{enabled:true}};
+              if(p_action==='director'||p_action==='director-state') return {data:{config:configured,release:{enabled:false,opensAt:'2026-12-15T00:00:00Z',serverTime:'2026-12-08T17:00:00Z'},sessions:[]}};
+              if(p_action==='director-final-preview') return {data:{gift:fixture.sampleGift}};
+              return {data:await backend(p_action,p_data)};
+            }
+          };
+        }};`,
+      }));
+      if (role==='admin') {
+        await page.goto(entry.href + '#/everlasting/command');
+        await page.getByRole('heading',{name:'Everlasting command'}).waitFor();
+        await page.getByRole('searchbox',{name:'Search'}).fill('Test red outcome');
+        await page.getByRole('button',{name:'Preview',exact:true}).click();
+        await page.getByRole('dialog',{name:'Director ending preview'}).waitFor();
+        await page.getByRole('button',{name:'Close',exact:true}).click();
+        await page.getByRole('link',{name:'Preview final transmission'}).click();
+        await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
+      } else {
+        await page.goto(entry.href + '#/everlasting/anniversary');
+        await page.getByRole('main',{name:'Project Everlasting control room'}).waitFor().catch(async error => {
+          throw new Error('Page: ' + (await page.locator('body').innerText()).slice(0,500) + '\nScript errors: ' + appErrors.join(', '), { cause: error });
+
+        });
+        await page.getByRole('button',{name:'Maintenance drawer'}).click();
+        await page.getByRole('button',{name:'Examine the service fastener'}).click();
+        await page.getByRole('button',{name:'Signal relay'}).click();
+        await page.getByLabel('Relay code').fill('732');
+        await page.getByRole('button',{name:'Test relay'}).click();
+        await page.getByRole('heading',{name:'Contact relay'}).waitFor();
+        await page.goto(entry.href + '#/everlasting/anniversary-finale-preview');
+        await page.getByRole('heading',{name:'Access sealed'}).waitFor();
+      }
+      assert.deepEqual(appErrors,[]);
+      await page.close();
+    }
+    console.log('Normal Pages routes passed for player and Director roles');
+  } finally {
+    await browser?.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+}

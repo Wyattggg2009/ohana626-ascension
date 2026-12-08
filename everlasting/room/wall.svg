@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="850" viewBox="0 0 1360 850">
+<defs>
+  <pattern id="paint" width="149" height="107" patternUnits="userSpaceOnUse"><path d="M13 9h7m20 82h2m4-10h13m60-61h3m6 60h3M2 62h2m71-18h23m-7 32h3m37 19h1" stroke="#9dad9f" opacity=".18"/><path d="M8 16h14m12 28h5m5 32h1m40-61h24m20 42h9m-16 39h22" stroke="#080d0e" opacity=".4"/></pattern>
+  <linearGradient id="tube" x2="0" y2="1"><stop stop-color="#121818"/><stop offset=".24" stop-color="#394241"/><stop offset=".62" stop-color="#282f2c"/><stop offset="1" stop-color="#101615"/></linearGradient>
+  <linearGradient id="bottom" x2="0" y2="1"><stop stop-color="#151817"/><stop offset="1" stop-color="#242a26"/></linearGradient>
+</defs>
+<rect width="1360" height="850" fill="#353b34"/>
+<path d="M0 0h1360v102H0z" fill="#222923"/>
+<path d="M0 628h1360v222H0z" fill="url(#bottom)"/>
+<g fill="none">
+  <path d="M0 193h1360M0 631h1360M0 657h1360M225 193v438m911-438v438M680 193v438" stroke="#1c2520" stroke-width="3"/>
+  <path d="M0 196h1360M0 634h1360M0 660h1360M228 196v435m911-435v435M683 196v435" stroke="#555d4e" opacity=".45"/>
+  <path d="M-10 121h186q21 0 21-22V-7m-74-8v64q0 22-22 22H-10M1370 149h-118q-30 0-30 30v316q0 34 34 34h104" stroke="#181d18" stroke-width="22"/>
+  <path d="M-10 118h186q21 0 21-22V-7m-74-8v64q0 22-22 22H-10M1370 146h-118q-30 0-30 30v316q0 34 34 34h104" stroke="url(#tube)" stroke-width="14"/>
+  <path d="M0 755h1360m0 24H0" stroke="#121613" stroke-width="5"/>
+</g>
+<rect width="1360" height="850" fill="url(#paint)"/>
+</svg>
