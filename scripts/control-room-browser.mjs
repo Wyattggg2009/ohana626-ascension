@@ -103,7 +103,18 @@ if (previewOnly) {
         await by('Close panel').click();
         if (runPath) {
           await by('Maintenance drawer').click();
+          await page.locator('.er-drawer-tray .er-tool').waitFor();
+          assert(await page.locator('.er-scenery').isHidden(), 'Close-up should replace the main room');
+          assert(await page.evaluate(() => !document.querySelector('.er-scene-page').matches(':modal')), 'Close-ups must not be modal');
           await by('Examine the service fastener').click();
+          await page.locator('.er-service-board .er-hardware-grid').first().waitFor();
+          await by('Keypad').click();
+          await page.locator('.er-device--keypad .er-keypad').waitFor();
+          await by('Return to hatch').click();
+          await by('Receiver').click();
+          await page.getByLabel('Receiver tuning dial').fill('314');
+          assert.equal(await page.getByLabel('Frequency').inputValue(), '314');
+          await by('Return to hatch').click();
           await by('Test selector').click();
           await by('Turn First clockwise').click();
           assert.equal(await page.getByRole('combobox',{name:'First',exact:true}).inputValue(),'Beta');
