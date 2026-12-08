@@ -1,0 +1,108 @@
+name: OHANA Studio narrator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/studio-narrator.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ohana-studio-narrator-v2
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Design and audition narrator
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      authorized: ${{ steps.prepare.outputs.authorized }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU voice renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg sox libsox-fmt-all
+          python -m pip install --quiet --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+          printf 'torch==2.8.0\ntorchaudio==2.8.0\ntransformers==4.57.3\n' > /tmp/ohana-constraints.txt
+          python -m pip install --quiet -c /tmp/ohana-constraints.txt qwen-tts==0.1.1 soundfile==0.13.1 requests==2.32.5
+      - name: Prepare original voice reference
+        id: prepare
+        env:
+          OHANA_DIRECTOR_PASSWORD: ${{ secrets.OHANA_DIRECTOR_PASSWORD }}
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: python -u scripts/studio_narrator_actions.py prepare
+      - name: Save synthetic audition only
+        if: ${{ hashFiles('studio-audition.mp3') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-narrator-audition
+          path: studio-audition.mp3
+          retention-days: 7
+          if-no-files-found: error
+
+  render:
+    name: Render private batch ${{ matrix.shard }}
+    needs: prepare
+    if: needs.prepare.outputs.authorized == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU voice renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg sox libsox-fmt-all
+          python -m pip install --quiet --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+          printf 'torch==2.8.0\ntorchaudio==2.8.0\ntransformers==4.57.3\n' > /tmp/ohana-constraints.txt
+          python -m pip install --quiet -c /tmp/ohana-constraints.txt qwen-tts==0.1.1 soundfile==0.13.1 requests==2.32.5
+      - name: Generate and upload private recordings
+        env:
+          OHANA_DIRECTOR_PASSWORD: ${{ secrets.OHANA_DIRECTOR_PASSWORD }}
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: python -u scripts/studio_narrator_actions.py render --shard ${{ matrix.shard }} --shards 16
+
+  verify:
+    name: Verify complete narrator library and activate
+    needs: [prepare, render]
+    if: needs.prepare.outputs.authorized == 'true' && needs.render.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install verification dependencies
+        run: |
+          python -m pip install --quiet --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+          printf 'torch==2.8.0\ntorchaudio==2.8.0\ntransformers==4.57.3\n' > /tmp/ohana-constraints.txt
+          python -m pip install --quiet -c /tmp/ohana-constraints.txt qwen-tts==0.1.1 soundfile==0.13.1 requests==2.32.5
+      - name: Verify all private recordings and publish readiness marker
+        env:
+          OHANA_DIRECTOR_PASSWORD: ${{ secrets.OHANA_DIRECTOR_PASSWORD }}
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+        run: python -u scripts/studio_narrator_actions.py finalize
