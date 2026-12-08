@@ -1,6 +1,6 @@
 import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue } from '../console-stage.js';
-import { paintEndingMonitor } from './ending-monitor.js?v=monitors-1';
+import { paintEndingMonitor } from './ending-monitor.js?v=cinema-1';
 import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=once-2';
@@ -225,7 +225,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     canvas.setAttribute('aria-label', 'Record ' + numbered(ending.number) + ': ' + (ending.title || 'Final transmission'));
     const context = canvas.getContext('2d');
     if (!context) return;
-    paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, 0);
+    paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, 6.5);
   }
   function animateMonitor() {
     cancelAnimationFrame(monitorFrame);
@@ -236,7 +236,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     let previous = -Infinity;
     const tick = now => {
       if (!active || dialog.open || monitorEnding !== ending || document.hidden || !save.value.room.power) return;
-      if (now - previous >= 48) { paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, (now-start)/1000); previous=now; }
+      if (now - previous >= 48) { paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, motion() || preferences.graphics === 'light' ? 6.5 : (now-start)/1000); previous=now; }
       if (!motion() && preferences.graphics === 'full' && now-start < 8000) monitorFrame=requestAnimationFrame(tick);
     };
     tick(start);
@@ -303,7 +303,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       const start = performance.now();
       let previous = -Infinity;
       const frame = now => {
-        if (now - previous > 32) { paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, (now - start) / 1000); previous = now; }
+        if (now - previous > 32) { paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, motion() || preferences.graphics === 'light' ? 6.5 : (now - start) / 1000); previous = now; }
         if (!motion() && preferences.graphics === 'full' && now - start < 7000) animationFrame = requestAnimationFrame(frame);
       };
       frame(start);
@@ -533,7 +533,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const start = performance.now(); let previous = -Infinity;
     const frame = now => {
       if (!active || currentPanel !== 'finale' || !canvas.isConnected) return;
-      if (now-previous>=48) { paintEndingMonitor(context,canvas.width,canvas.height,{final:true},626,(now-start)/1000); previous=now; }
+      if (now-previous>=48) { paintEndingMonitor(context,canvas.width,canvas.height,{final:true},626,motion() || preferences.graphics === 'light' ? 6.5 : (now-start)/1000); previous=now; }
       if (!motion() && preferences.graphics === 'full' && now-start<8000) animationFrame=requestAnimationFrame(frame);
     };
     frame(start);
