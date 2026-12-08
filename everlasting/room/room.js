@@ -1,5 +1,6 @@
 import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue } from '../console-stage.js';
+import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=cinema-1';
 import { directorAudioBucket, directorAudioPath, directorMemorySlot } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js';
@@ -98,7 +99,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       return wait('Room unavailable', entry?.disabled ? 'The Director has not opened this version of the control room.' : statusError, true);
     }
     if (!preview && online) writeLocal(key + ':accessible', { config: entry.config, path: entry.path, legacy: entry.legacy });
-    config = entry.config;
+    config = expandEquipment(entry.config);
     registry = buildRegistry(config);
     path = entry.path ?? { stage: 0, clues: {} };
     preferenceKey = key + ':preferences';
@@ -374,13 +375,16 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function service() {
     if (!save.value.room.open) { inspect('screw'); return; }
-    const hardware = (label, id, cmd) => '<button type="button" class="er-hardware er-hardware--' + html(id) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"><span class="er-hardware-face" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>' + html(label) + '</b></button>';
+    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"><span class="er-hardware-face" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>' + html(label) + '</b></button>';
     layer('service', 'Service hatch', '<div class="er-service-board"><div class="er-board-rail"><span>AUXILIARY BUS / MK–626</span><i></i><span>LOCAL ACCESS</span></div><p class="er-micro">Local circuits</p><div class="er-hardware-grid">' +
       [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
          .map(([label, id]) => hardware(label, id, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism')).join('') +
-      '</div><p class="er-micro">Recovered experiment modules</p><div class="er-hardware-grid">' +
-      config.controls.filter(c => c.kind === 'selector').map(c => hardware(c.label, c.id, 'mechanism')).join('') +
-      '</div><p class="er-micro">Transmission circuit</p><div class="er-actions">' +
+      '</div>' + ['chronology','constellation','command','portal','other'].map(family=>{
+        const parts=config.controls.filter(c=>c.kind==='selector'&&(c.equipmentFamily||'other')===family);
+        if(!parts.length)return '';
+        const label={chronology:'Recovered specimens and workshops',constellation:'Optics and living systems',command:'Special-purpose machines',portal:'Access chambers and destinations',other:'Remaining laboratory equipment'}[family];
+        return '<section class="er-equipment-zone"><p class="er-micro">'+label+'</p><div class="er-hardware-grid">'+parts.map(c=>hardware(c.label,c.id,'mechanism',c.skin)).join('')+'</div></section>';
+      }).join('') + '<p class="er-micro">Transmission circuit</p><div class="er-actions">' +
       hardware(path.complete ? 'Revisit transmission' : stageNames[path.stage] || stageNames[3], 'relay-unit', path.complete ? 'final-replay' : 'relay') +
       hardware('Memory dossier', 'dossier', 'memories') + '</div></div>');
     playReaction('service');
@@ -397,7 +401,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
     if (control) {
       const selected = panelValues(r, control);
-      markup = '<div class="er-selector-bank">' + control.groups.map((g, i) => {
+      markup = (control.skin ? '<div class="er-special-device" data-skin="'+html(control.skin)+'"><div class="er-device-illustration" aria-hidden="true"><i></i><i></i><i></i></div><p class="er-micro">'+html(control.label.toUpperCase())+' / SELECT SPECIMEN OR SETTING</p></div>' : '') + '<div class="er-selector-bank'+(control.skin?' er-special-selectors':'')+'">' + control.groups.map((g, i) => {
+        if (control.skin) {
+          return '<section class="er-selection-tray" data-equipment-group="'+i+'"><div class="er-dial-label">'+html(g.label)+'</div><div class="er-selection-items">'+g.options.map(option=>'<button type="button" class="er-equipment-choice" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'"><span aria-hidden="true">'+equipmentGlyph(option)+'</span><b>'+html(option)+'</b></button>').join('')+'</div><output data-er-option="'+i+'">'+html(selected[i])+'</output></section>';
+        }
         const position = g.options.indexOf(selected[i]);
         const degrees = g.options.length > 1 ? -135 + position * 270 / (g.options.length - 1) : 0;
         const stage = '<button type="button" class="er-knob er-turnable" data-er="rotate" data-index="' + i + '" data-value="1" data-er-detent="' + i + '" style="--detent:' + degrees + 'deg" aria-label="Turn ' + html(g.label) + ' clockwise"></button>';
@@ -424,6 +431,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (select) select.value = group.options[position];
     const display = body.querySelector('[data-er-option="' + index + '"]');
     if (display) display.textContent = group.options[position];
+    body.querySelectorAll('[data-equipment-group="'+index+'"] [data-er="equipment-pick"]').forEach(choice=>choice.setAttribute('aria-pressed',String(choice.dataset.value===group.options[position])));
     if (knob) knob.style.setProperty('--detent', (group.options.length > 1 ? -135 + position * 270 / (group.options.length - 1) : 0) + 'deg');
     sound.cue('click');
   }
@@ -690,6 +698,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'wire':
         if (!interact('wire', value)) body.querySelector('[data-er-wires]').textContent = save.value.room.sequence.join(' / ');
         break;
+      case 'equipment-pick': setPanelOption(Number(b.dataset.index), value); break;
       case 'rotate': {
         const control = config.controls.find(c => c.id === currentSub && c.kind === 'selector');
         const index = Number(b.dataset.index);
