@@ -27,6 +27,8 @@ async function call(action, payload) {
 }
 const studioMode = new URLSearchParams(location.search).get('studio');
 const marker = studioMode && await studioRecordingPath(studioReadyText);
+const personalRetry = new URLSearchParams(location.search).has('personal-retry');
+let personalAttempts = 0;
 const client = { storage: { from(bucket) { return { async createSignedUrl(path) {
   if (bucket === georgeBucket && studioMode) {
     const signedUrl = path === marker || studioMode === 'missing-media'
@@ -34,6 +36,8 @@ const client = { storage: { from(bucket) { return { async createSignedUrl(path) 
     return { data: signedUrl ? { signedUrl } : null };
   }
   if (bucket !== directorAudioBucket) return { data: null };
+  if (personalRetry && ++personalAttempts === 1) return { data: null };
+  if (personalRetry && personalAttempts === 2) return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/synthetic-personal-error.mp3' } };
   return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3' } };
 } }; } } };
 let unmount;
@@ -298,6 +302,23 @@ if (previewOnly) {
         } finally { await fallbackPage.close(); }
       }
 
+
+      const retryContext = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+      try {
+        const retryPage = await retryContext.newPage();
+        await retryPage.goto(base + '?mode=finale&personal-retry');
+        await retryPage.getByRole('button', { name: 'Open Wyatt’s transmission', exact: true }).tap();
+        const retry = retryPage.getByRole('button', { name: 'Retry original recording' });
+        await retryPage.getByRole('status').filter({ hasText: 'could not be authorized' }).waitFor();
+        await retry.tap();
+        await retryPage.getByRole('status').filter({ hasText: 'Playback could not start' }).waitFor();
+        await retry.tap();
+        const media = retryPage.getByLabel('Wyatt’s original recording');
+        await media.waitFor();
+        await retryPage.waitForFunction(() => document.querySelector('[data-er-audio] audio')?.readyState >= 2);
+        assert(await media.evaluate(el => Number.isFinite(el.duration) && el.duration > .2));
+        console.log('Finale recording retries authorization and missing media without leaving the scene');
+      } finally { await retryContext.close(); }
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
