@@ -1,4 +1,4 @@
-import { roomArt, roomTitle } from './room-art.js?v=physical-1';
+import { roomArt, roomTitle } from './room-art.js?v=immersive-2';
 import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue } from '../console-stage.js';
 import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
@@ -8,7 +8,7 @@ import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } fro
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=studio-2';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
-import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=monitors-1';
+import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=immersive-2';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -52,8 +52,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const setCaption = text => {
     captionText = text;
     if (active && caption) {
-      caption.textContent = dialog.open || !preferences.captions ? '' : text;
-      get('[data-er-layer-caption]').textContent = dialog.open && preferences.captions ? text : '';
+      caption.textContent = !dialog.hidden || !preferences.captions ? '' : text;
+      get('[data-er-layer-caption]').textContent = !dialog.hidden && preferences.captions ? text : '';
     }
   };
   const setReadout = (heading, text, kicker = 'OHANA INDUSTRIES / FACILITY 626') => {
@@ -62,7 +62,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     get('[data-er-readout]').textContent = text;
     get('[data-er-kicker]').textContent = kicker;
   };
-  const dismiss = () => { if (dialog?.open) dialog.close(); };
+  const dismiss = () => { if (dialog && !dialog.hidden) { dialog.hidden = true; afterClose(); } };
   const motion = () => preferences.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const haltAnimation = () => { cancelAnimationFrame(animationFrame); };
   const busy = () => giftBusy || Boolean(activeAudio);
@@ -110,15 +110,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const resuming = Boolean(save.value.updatedAt || Object.keys(save.value.found).length);
     host.innerHTML = shell(preview);
     room = host.querySelector('.er');
-    dialog = get('dialog');
+    dialog = get('[data-er-scene]');
     body = get('[data-er-body]');
     title = get('#er-layer-title');
     caption = get('[data-er-caption]');
     narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client));
     sound = new RoomSound(() => preferences);
 
-    dialog.addEventListener('close', afterClose);
-    dialog.addEventListener('cancel', event => { if (giftBusy) event.preventDefault(); });
     changePreferences();
     renderCounters();
     if (!online) status('Offline · saved on this device');
@@ -203,7 +201,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function armIdle() {
     clearTimeout(idleTimer);
-    if (!active || dialog?.open || document.hidden) return;
+    if (!active || (dialog && !dialog.hidden) || document.hidden) return;
     const next = registry.filter(e => e.condition.type === 'idle' && !Object.hasOwn(found(), e.id))
       .sort((a, b) => a.condition.value - b.condition.value)[0];
     if (!next) return;
@@ -232,20 +230,20 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
   function animateMonitor() {
     cancelAnimationFrame(monitorFrame);
-    if (!active || !monitorEnding || dialog.open || document.hidden || !save.value.room.power) return;
+    if (!active || !monitorEnding || !dialog.hidden || document.hidden || !save.value.room.power) return;
     const ending = monitorEnding, canvas = get('[data-er-monitor]'), context = canvas?.getContext('2d');
     if (!context) return;
     const start = performance.now();
     let previous = -Infinity;
     const tick = now => {
-      if (!active || dialog.open || monitorEnding !== ending || document.hidden || !save.value.room.power) return;
+      if (!active || !dialog.hidden || monitorEnding !== ending || document.hidden || !save.value.room.power) return;
       if (now - previous >= 48) { paintEndingMonitor(context, canvas.width, canvas.height, ending, ending.number, motion() || preferences.graphics === 'light' ? 6.5 : (now-start)/1000); previous=now; }
       if (!motion() && preferences.graphics === 'full' && now-start < 8000) monitorFrame=requestAnimationFrame(tick);
     };
     tick(start);
   }
   function afterClose() {
-    if (!active || dialog.open) return;
+    if (!active || !dialog.hidden) return;
     const wasFinale = currentPanel === 'finale';
     haltAnimation();
     currentPanel = ''; currentSub = '';
@@ -263,7 +261,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function layer(name, heading, markup, sub = '') {
-    const samePanel = dialog.open && currentPanel === name;
+    const samePanel = !dialog.hidden && currentPanel === name && currentSub === sub;
     if (!samePanel) {
       haltAnimation();
       if (activeAudio) stopPersonal();
@@ -274,14 +272,15 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     currentPanel = name;
     currentSub = sub;
     room.classList.toggle('er--finale', name === 'finale');
-    dialog.className = 'er-layer er-scene-page' + (name === 'archive' ? ' er-archive' : '') + (name === 'finale' ? ' er-warm' : '');
+    dialog.className = 'er-layer er-game-scene er-scene-page' + (name === 'archive' ? ' er-archive' : '') + (name === 'finale' ? ' er-warm' : '');
     dialog.dataset.scene = name;
     dialog.dataset.object = sub;
     title.textContent = heading;
+    dialog.dataset.skin = name === 'mechanism' ? (config.controls.find(c => c.id === sub)?.skin || '') : '';
     body.innerHTML = markup;
-    if (!dialog.open) {
+    if (dialog.hidden) {
       returnFocus = document.activeElement;
-      dialog.show();
+      dialog.hidden = false;
       room.classList.add('er--detail');
       get('.er-scenery').inert = true;
     }
@@ -401,6 +400,14 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (id === 'dial') markup = '<div class="er-radio-display"><span>FREQUENCY / KHZ</span><output data-er-radio-number>' + String(r.dial).padStart(3,'0') + '</output><div class="er-radio-scale"></div></div><div class="er-radio-dial"><div class="er-radio-wheel" aria-hidden="true" style="--radio-angle:' + (-135+r.dial*270/999) + 'deg"><i></i></div><input type="range" min="0" max="999" value="' + r.dial + '" data-er-radio-slider aria-label="Receiver tuning dial"><span class="er-micro">TURN TO SELECT FREQUENCY</span></div><div class="er-actions">' + labelled('Frequency', '<input type="number" min="0" max="999" step="1" inputmode="numeric" data-er-frequency value="' + r.dial + '">') + action('Tune', 'tune', '', 'er-button--accent') + '</div>';
     if (id === 'wire') markup = '<output data-er-wires aria-label="Contact sequence">' + html(r.sequence.join(' / ') || '— — —') + '</output><div class="er-actions">' +
       CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
+    if (control && control.skin && roomArt(control.skin)) {
+      const selected = panelValues(r, control);
+      const controls = control.groups.map((g, i) => '<section class="er-instrument" data-equipment-group="'+i+'"><span class="er-instrument-label">'+html(g.label)+'</span><output data-er-option="'+i+'" aria-live="polite">'+html(selected[i])+'</output><div class="er-instrument-handles">'+action('−','rotate','data-index="'+i+'" data-value="-1" aria-label="Previous '+html(g.label)+'"','er-instrument-step')+'<button type="button" class="er-instrument-knob" data-er="rotate" data-index="'+i+'" data-value="1" aria-label="Turn '+html(g.label)+'"><i></i></button>'+action('+','rotate','data-index="'+i+'" data-value="1" aria-label="Next '+html(g.label)+'"','er-instrument-step')+'</div><div class="er-instrument-slots">'+g.options.map(option=>'<button type="button" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'" title="'+html(option)+'" aria-label="'+html(option)+'"><i></i><span>'+html(option)+'</span></button>').join('')+'</div></section>').join('');
+      const activate = '<button type="button" class="er-world-actuator" data-er="commit" data-source="'+html(id)+'" aria-label="'+html(control.submit || 'Activate module')+'"><i></i><span>'+html(control.submit || 'Activate module')+'</span></button>';
+      const environment = '<div class="er-world-stage" data-skin="'+html(control.skin)+'">'+roomArt(control.skin)+'<div class="er-world-vignette"></div><div class="er-world-floor"><div class="er-world-console">'+controls+activate+'</div><p class="er-world-status" data-er-mechanism-status role="status">SYSTEM READY</p></div></div><div class="er-world-record" data-er-world-record hidden></div><button class="er-world-exit" type="button" data-er="service">← Return to corridor</button>';
+      layer('mechanism',control.label,environment,id);
+      return;
+    }
     if (control) {
       const selected = panelValues(r, control);
       markup = (roomArt(control.skin) ? '<div class="er-built-room" data-skin="'+html(control.skin)+'"><div class="er-built-stage">'+roomArt(control.skin)+'<div class="er-room-plaque">'+html(roomTitle(control.skin))+'</div></div><div class="er-room-workbench">' : '') + '<div class="er-selector-bank'+(control.skin?' er-special-selectors':'')+'">' + control.groups.map((g, i) => {
@@ -743,7 +750,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (display) display.textContent = String(value).padStart(3, '0');
     body.querySelector('.er-radio-wheel')?.style.setProperty('--radio-angle',(-135+value*270/999)+'deg');
   }
-  function escapePanel(event) { if (event.key === 'Escape' && dialog?.open && !giftBusy) { event.preventDefault(); dismiss(); } }
+  function escapePanel(event) { if (event.key === 'Escape' && (dialog && !dialog.hidden) && !giftBusy) { event.preventDefault(); dismiss(); } }
   function change(event) {
     const target = event.target;
     if (target.dataset.erSetting) {
