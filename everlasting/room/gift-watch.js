@@ -1,5 +1,5 @@
-// Consensual, ephemeral app-only scene sharing. No screen capture, DOM scraping,
-// browser history, microphone, camera, typed input, or private gift text.
+// Consensual ephemeral scene sharing, plus separately approved element-restricted video.
+// Scene mode sends no typed input or private gift text; video never captures other apps or audio.
 import { roomArt, hardwareArt } from './room-art.js?v=hardware-5';
 const enc=new TextEncoder(),dec=new TextDecoder();
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
@@ -27,7 +27,7 @@ export function createGiftLink(client, role, {snapshot=()=>({}),onStatus=()=>{},
  }
  function closePeer(){if(peer){peer.ontrack=null;peer.onicecandidate=null;peer.close();peer=null;}peerId='';iceQueue=[];onVideo(null);}
  function stopCapture(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}captureHandle='';if(role==='player')try{navigator.mediaDevices?.setCaptureHandleConfig?.({handle:'',permittedOrigins:[]});}catch{} }
- function makePeer(id){closePeer();peerId=id;const p=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});peer=p;p.onicecandidate=e=>{if(e.candidate&&peer===p)void send('ice',{to:id,candidate:e.candidate.toJSON()}).catch(()=>{});};if(role==='admin')p.ontrack=e=>{if(peer===p)onVideo(e.streams[0]||new MediaStream([e.track]));};else if(stream)stream.getTracks().forEach(t=>p.addTrack(t,stream));return p;}
+ function makePeer(id){closePeer();peerId=id;const p=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});peer=p;p.onicecandidate=e=>{if(e.candidate&&peer===p)void send('ice',{to:id,candidate:e.candidate.toJSON()}).catch(()=>{});};if(role==='admin')p.ontrack=e=>{if(peer===p&&ready)onVideo(e.streams[0]||new MediaStream([e.track]));};else if(stream)stream.getTracks().forEach(t=>p.addTrack(t,stream));return p;}
  async function flushIce(p){for(const item of iceQueue.splice(0)){if(p===peer)try{await p.addIceCandidate(item)}catch{}}}
  async function handleVideo(message){
   if(role==='player'&&message.kind==='refresh'&&stream&&/^[0-9a-f]{24}$/.test(message.viewer||'')){if(peer&&peerId===message.viewer&& !['failed','closed'].includes(peer.connectionState))return;const p=makePeer(message.viewer);const offer=await p.createOffer();if(peer!==p)return;await p.setLocalDescription(offer);if(peer===p)await send('offer',{to:message.viewer,description:p.localDescription.toJSON()});}
@@ -59,7 +59,7 @@ export function createGiftLink(client, role, {snapshot=()=>({}),onStatus=()=>{},
    });
    if(ticket!==epoch)return;connecting=false;
    report(role==='player'?(stream?'Sharing is ON · OHANA game video and progress':'Sharing is ON · only game scene and progress'):'Waiting for Bella to share.');
-   if(role==='player'){publish();timer=setInterval(publish,1000);}else{await send('refresh',{viewer:viewerId});timer=setInterval(()=>{if(last&&Date.now()-last>5000){last=0;onSnapshot(null);report('No recent app updates. Waiting for Bella.');}void send('refresh',{viewer:viewerId}).catch(()=>{});},3000);}
+   if(role==='player'){publish();timer=setInterval(publish,1000);}else{await send('refresh',{viewer:viewerId});timer=setInterval(()=>{if(last&&Date.now()-last>5000){last=0;closePeer();onSnapshot(null);report('No recent app updates. Waiting for Bella.');}void send('refresh',{viewer:viewerId}).catch(()=>{});},3000);}
   }catch(error){if(ticket===epoch){await stop(false);report(error?.message||'Could not connect.');}}
  }
  async function startVideo(){
