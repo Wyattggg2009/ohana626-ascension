@@ -756,17 +756,24 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 .er-keepsake-orbit b {font:400 clamp(2.6rem,7vw,6rem)/1 Georgia,serif}
 .er-keepsake-orbit span {position:absolute;top:23%;left:27%;font-size:1.25rem}
 .er-keepsake-orbit span:last-child {inset:auto 26% 21% auto}
-.er-keepsake-letter,.er-keepsake-envelope,.er-keepsake-cards details {
+.er-keepsake-letter,.er-keepsake-envelope,.er-keepsake-cards details,.er-memory-map {
  padding:clamp(14px,2.6vw,26px);
  border:1px solid #76967a;
  border-radius:12px;
  background:#203c30;
 }
 .er-keepsake-letter {font:400 1.02rem/1.65 Georgia,serif;white-space:pre-line}
+.er-keepsake-letter:not(.er-george-log) {
+ border-color:#d4c7a5;
+ background:#e8dfc9;
+ color:#252e22;
+ box-shadow:inset 0 0 38px #a7906630;
+}
 .er-keepsake-letter p:last-child,.er-keepsake-envelope p:last-child,.er-keepsake-cards p:last-child{margin-bottom:0}
 .er-keepsake-recording {margin-block:1rem}
 .er-keepsake-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 .er-keepsake-cards details {padding:0}
+.er-keepsake-cards details[data-seen="true"] {border-color:#d0bb78}
 .er-keepsake-cards summary {
  min-height:48px;
  padding:10px;
@@ -775,10 +782,68 @@ body:has(.er) .ohana-voice-dock{display:none!important}
  font-weight:700;
 }
 .er-keepsake-cards summary span {margin-inline:3px 7px;color:#dfc68a}
-.er-keepsake-cards details p {padding:0 12px 14px}
+.er-keepsake-cards details p {padding-inline:12px}
+.er-keepsake-cards details p:last-child {padding-bottom:14px}
+.er-keepsake-timeline {
+ list-style:none;
+ margin:1.2rem 0;
+ padding:0 0 0 1.5rem;
+}
+.er-keepsake-timeline li {
+ position:relative;
+ padding:0 0 .7rem 1.25rem;
+ border-left:1px solid #799980;
+}
+.er-keepsake-timeline li:before {
+ content:"";
+ position:absolute;
+ top:3px;
+ left:-5px;
+ width:9px;height:9px;
+ border-radius:50%;
+ background:#dcc27f;
+ box-shadow:0 0 0 4px #2d513d;
+}
+.er-keepsake-timeline li:last-child {border-color:transparent}
+.er-keepsake-timeline h4,.er-memory-map h4 {font-size:1.25rem;margin:0;color:#f5ecd2}
+.er-keepsake-timeline .er-micro {margin:0 0 .3rem}
+.er-memory-map {
+ background:
+ radial-gradient(circle at 12% 28%,#b7c49f55 0 1px,transparent 2px),
+ radial-gradient(circle at 83% 30%,#dfc68a66 0 1px,transparent 2px),
+ radial-gradient(circle at 22% 79%,#b7c49f66 0 1px,transparent 2px),
+ radial-gradient(ellipse at 55% 32%,#2f513b,#172a23);
+}
+.er-memory-stars {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(44px,1fr));
+ gap:7px;
+ padding-block:12px;
+}
+.er-memory-stars button {
+ display:grid;
+ place-items:center;
+ justify-self:center;
+ width:44px;
+ height:44px;
+ padding:0;
+ border:1px solid #799980;
+ border-radius:50%;
+ background:#192e24;
+ font-size:1.3rem;
+ color:#c9d6ad;
+ cursor:pointer;
+}
+.er-memory-stars button:hover,.er-memory-stars button[data-seen="true"] {
+ border-color:#ecd193;
+ background:#5f613b;
+ color:#fff0bc;
+}
+.er-memory-map p:last-child {margin:0;color:#d5e2c7}
 .er-keepsake-envelope {
  background:linear-gradient(145deg,#426b4a,#2a4a37 60%);
  border-color:#a4bb8a;
+ box-shadow:inset 0 0 38px #142c2240;
 }
 .er-keepsake-seal {
  display:grid;
@@ -789,6 +854,30 @@ body:has(.er) .ohana-voice-dock{display:none!important}
  background:#d9b26c;
  color:#142c22;
  font:bold .9rem var(--mono);
+}
+.er-keepsake-envelope-fold,.er-keepsake-transcript {
+ margin-top:1rem;
+ border-top:1px solid #a4bb8a;
+ padding-top:.4rem;
+}
+.er-keepsake-envelope-fold summary,.er-keepsake-transcript summary {
+ min-height:44px;
+ padding-block:10px;
+ color:#f5ecd2;
+ cursor:pointer;
+}
+.er-date-ideas {margin-block:1.15rem}
+.er-keepsake-note {display:grid;gap:.55rem;margin-block:1rem}
+.er-keepsake-note textarea {
+ width:100%;
+ max-width:100%;
+ resize:vertical;
+ border:1px solid #a4bb8a;
+ border-radius:8px;
+ padding:12px;
+ background:#e8dfc9;
+ color:#252e22;
+ font:400 1rem/1.5 Georgia,serif;
 }
 .er-keepsake-closing {color:#e5c787;font:italic clamp(1.7rem,4vw,2.5rem) Georgia,serif}
 @media (max-width:650px) and (orientation:portrait) {

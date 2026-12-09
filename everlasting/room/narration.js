@@ -57,14 +57,14 @@ export class RoomNarrator {
     this.generated.clear();
   }
 
-  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '' } = {}) {
+  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '', preferBundled = false } = {}) {
     const content = (Array.isArray(lines) ? lines : [lines]).filter(line => typeof line === 'string' && line.trim());
     if (!content.length) return;
     const now = performance.now();
     if (key && (this.last.get(key) ?? -Infinity) + 900 > now) return;
     if (key) this.last.set(key, now);
     if (replace || (this.current && priority > this.current.priority)) this.stop();
-    this.queue.push(...content.map(text => ({ text, priority, privateScope })));
+    this.queue.push(...content.map(text => ({ text, priority, privateScope, preferBundled })));
     if (this.queue.length > 20) this.queue.splice(20);
     if (!this.current) this.next();
   }
@@ -150,7 +150,7 @@ export class RoomNarrator {
       synthesize();
     };
     const studio = this.resolveRecording?.studio;
-    if (item.privateScope === 'field-note' || !studio) return legacy();
+    if (item.preferBundled || item.privateScope === 'field-note' || !studio) return legacy();
     request(() => studio(item.text, item.privateScope || 'ending'),
       result => result?.active && result.url ? play(result.url, legacy) : legacy());
   }

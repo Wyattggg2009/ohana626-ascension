@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { resolve, sep, extname } from 'node:path';
 
 import { opening } from '../everlasting/room/dialogue.js';
+import { georgeOuttake } from '../everlasting/room/keepsake.js';
 import { roomVoiceFiles } from '../everlasting/room/voice-ready.js';
 
 const require = createRequire(import.meta.url);
@@ -18,6 +19,7 @@ import { directorAudioBucket } from '/everlasting/director-audio.js';
 import { georgeBucket, studioRecordingPath, studioReadyText } from '/everlasting/room/george-recordings.js';
 import { sampleConfig, fixtureBackend, sampleGift } from '/scripts/room-fixtures.mjs';
 const mode = new URLSearchParams(location.search).get('mode');
+const extended = new URLSearchParams(location.search).has('extended');
 const live = mode === 'sealed' || mode === 'offline';
 const backend = fixtureBackend(sampleConfig(true), { sealed: mode === 'sealed' });
 const keepsakeGift = {
@@ -26,8 +28,16 @@ const keepsakeGift = {
     letter: 'Test salutation.\x5cn\x5cnThis letter is part of the fixture.',
     memories: [{ title: 'A test memory', motif: 'planet', text: 'A detail inside the memory card.' }],
     envelope: { title: 'Test green envelope', text: 'The physical gift goes here.' },
-    next: { title: 'Test next chapter', text: 'A new memory, whenever you like.' },
-    closing: 'End of rehearsal.'
+    next: { title: 'Test next chapter', text: 'A new memory, whenever you like.',
+      ideas: extended ? [{ title: 'Paint a test planet', text: 'Choose two colors.' }] : [] },
+    closing: 'End of rehearsal.',
+    ...(extended ? { version: 2,
+      introduction: 'The test relay is ready.',
+      timeline: [{ label: 'September', title: 'The first event', text: 'This entry belongs to the test.' }],
+      outtake: { title: 'Test incident log', text: 'The narrator returns for a short outtake.' },
+      envelope: { title: 'Test green envelope', text: 'The physical gift goes here.', message: 'A little digital note.' },
+      note: { title: 'A test page', text: 'Write one line if you want.' }
+    } : {})
   } }
 };
 async function call(action, payload) {
@@ -378,6 +388,68 @@ if (previewOnly) {
         assert.deepEqual(errors, []);
         console.log('Keepsake memory cards, envelope, classic scenes and delayed recording handoff passed');
       } finally { await keepsake.close(); }
+
+      const extended = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        const errors = [];
+        extended.on('pageerror', error => errors.push(error.message));
+        await extended.addInitScript(() => {
+          window.outtakeClips = [];
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            const source = this.src;
+            this.addEventListener('playing', () => window.outtakeClips.push(source), { once: true });
+            return play.call(this);
+          };
+        });
+        const button = name => extended.getByRole('button', { name, exact: true });
+        await extended.goto(base + '?mode=keepsake&extended');
+        await extended.getByText('The test relay is ready.').waitFor();
+        await button('Open Wyatt’s transmission').tap();
+        await button('Look back at our timeline').tap();
+        await extended.getByRole('heading', { name: 'The first event' }).waitFor();
+        await button('Open the memory cards').tap();
+        const star = extended.locator('.er-memory-map button');
+        await star.tap();
+        await extended.getByText('A detail inside the memory card.').waitFor();
+        await extended.getByText('1 of 1 memories opened').waitFor();
+        await button('Read George’s incident log').tap();
+        await extended.locator('.er-keepsake-transcript summary').tap();
+        await extended.getByText(georgeOuttake[0], { exact: true }).waitFor();
+        await button('Play George’s outtake').tap();
+        await extended.waitForFunction(clip => window.outtakeClips.some(source => source.endsWith(clip)), roomVoiceFiles[georgeOuttake[0]]);
+        await button('Back to the memories').tap();
+        assert.equal(await star.getAttribute('data-seen'), 'true');
+        await button('Find the green envelope').tap();
+        await extended.locator('.er-keepsake-envelope-fold summary').tap();
+        await extended.getByText('A little digital note.').waitFor();
+        await button('One more page').tap();
+        await extended.locator('.er-date-ideas summary').tap();
+        await extended.getByText('Choose two colors.').waitFor();
+        const keepsakeDownload = extended.waitForEvent('download');
+        await button('Download the keepsake').tap();
+        const keepsakeFile = await keepsakeDownload;
+        assert.equal(keepsakeFile.suggestedFilename(), 'OHANA-626-keepsake.txt');
+        assert.match(await readFile(await keepsakeFile.path(), 'utf8'), /A little digital note/);
+        await button('Add my own page').tap();
+        const note = extended.getByRole('textbox', { name: 'Your page' });
+        const save = button('Download my page');
+        assert(await save.isDisabled());
+        await note.fill('A note written only on this device.');
+        await button('Back to the next chapter').tap();
+        await button('Add my own page').tap();
+        assert.equal(await note.inputValue(), 'A note written only on this device.');
+        const download = extended.waitForEvent('download');
+        await save.tap();
+        const file = await download;
+        assert.equal(file.suggestedFilename(), 'OHANA-626-my-page.txt');
+        assert.match(await readFile(await file.path(), 'utf8'), /A note written only on this device/);
+        assert(await extended.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await button('Close panel').tap();
+        assert.equal(await extended.locator('[data-er-keepsake-note]').inputValue(), '');
+        assert.deepEqual(errors, []);
+        console.log('Expanded finale timeline, memory map, George outtake, digital envelope and private downloads passed');
+      } finally { await extended.close(); }
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
