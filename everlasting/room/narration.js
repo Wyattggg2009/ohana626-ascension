@@ -190,10 +190,9 @@ export class RoomNarrator {
     const choose = result => {
       if(settled||ticket!==this.token)return;
       settled=true;clearTimeout(this.timer);
-      if(result?.active){
-        if(result.url)return play(result.url,false,()=>read('Studio narration unavailable. Captions remain available.'));
-        return read('Studio narration unavailable. Captions remain available.');
-      }
+      // Library readiness does not guarantee that this line is still reachable.
+      // Keep George audible via the original resolver; never substitute system TTS.
+      if(result?.active && result.url)return play(result.url,false,legacy);
       legacy();
     };
     this.timer=setTimeout(()=>choose(null),6000);

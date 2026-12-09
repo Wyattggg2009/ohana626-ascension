@@ -47,7 +47,7 @@ const stat=(a,b)=>'<div class="stat"><small>'+e(a)+'</small><strong>'+e(b)+'</st
 const role=()=>snapshot?.role||'player';
 const difficulty=()=>BOLT_LEVELS.some(x=>x.id===snapshot?.bolt_difficulty)?snapshot.bolt_difficulty:'easy';
 const difficultyName=()=>BOLT_LEVELS.find(x=>x.id===difficulty())?.label||'Easy';
-function shell(content,here=''){const admin=role()==='admin',links=admin?[['/admin','⌂ CONTROL'],['/world-editor/1','✎ STORY EDITOR'],['/director/1','✦ PREVIEW'],['/everlasting/command','◇ EVERLASTING']]:[['/dashboard','⌂ HOME'],['/worlds','✧ WORLDS'],['/cases','◇ CHAPTERS'],['/board','◈ COLLECTIBLES'],['/vault','♡ STORYBOOK'],['/everlasting','◇ PREMIERE']];
+function shell(content,here=''){document.body.classList.remove('ohana-auth-screen');const admin=role()==='admin',links=admin?[['/admin','⌂ CONTROL'],['/world-editor/1','✎ STORY EDITOR'],['/director/1','✦ PREVIEW'],['/everlasting/command','◇ EVERLASTING']]:[['/dashboard','⌂ HOME'],['/worlds','✧ WORLDS'],['/cases','◇ CHAPTERS'],['/board','◈ COLLECTIBLES'],['/vault','♡ STORYBOOK'],['/everlasting','◇ PREMIERE']];
  root.innerHTML='<div class="shell"><header class="top"><a class="identity" href="#'+(admin?'/admin':'/dashboard')+'"><img alt="" src="emblem.svg"><span>PROJECT OHANA-626<small>THE ENCHANTED MULTIVERSE / 2026</small></span></a><nav class="top-nav">'+links.map(([u,t])=>'<a class="nav-pill '+(here===u?'active':'')+'" href="#'+u+'">'+t+'</a>').join('')+'<a class="nav-pill" href="training.html">◉ TRAINING</a><button class="tiny" data-act="logout">EXIT</button></nav></header>'+toast()+(!prepared()?'<div class="warning"><strong>DIRECTOR SETUP REQUIRED:</strong> the November 25–December 14 database migration has not been run yet. The 20-day puzzle answers cannot be checked until Wyatt updates Supabase. The training simulator still works. <a href="training.html">Open training ↗</a></div>':'')+'<main>'+content+'</main><footer>20 MAGICAL ADVENTURES / NOV 25 – DEC 14 / MADE BY WYATT FOR BUNNY ♡</footer></div>';
  root.querySelector('.shell')?.classList.toggle('ohana-player-shell',!admin);
  if(!admin&&here==='/dashboard')root.querySelector('.shell')?.classList.add('ohana-home');
@@ -56,9 +56,9 @@ function shell(content,here=''){const admin=role()==='admin',links=admin?[['/adm
  stopDailyCountdown?.();stopDailyCountdown=!admin&&root.querySelector('[data-daily-countdown]')?mountDailyCountdown(root):null;
  refreshLiveShare(admin?'admin':'player');
 }
-function login(){const expected=eventRole(eventSignInTarget(url())??url());if(expected)selected=expected;unmountLiveFinale();root.innerHTML='<div class="login-wrap"><section class="login-intro"><div class="kicker">A MAGICAL INVITATION / FROM WYATT TO BELLA</div><h1>TWENTY DAYS.<br><span class="accent">FIVE WORLDS.</span></h1><p>Hey Bunny! Wyatt made you an adventure. Stitch has tangled up the magical worlds, the memories are vanishing, and you are the only one who can help. Explore, solve the mysteries, laugh at the chaos, and discover the surprise on December 14.</p><span class="tag">NOV 25 – DEC 14, 2026 / FOR BELLA ♡</span><div style="margin-top:22px"><a class="secondary" href="training.html">✦ PRACTICE IN THE TRAINING SIMULATOR ↗</a> <a class="secondary" href="#/everlasting">DECEMBER 14 PREMIERE ↗</a></div></section><section class="form-card"><div class="kicker">WELCOME TO THE STORYBOOK</div><h2>Your adventure is waiting.</h2><p>Choose your identity and enter your existing game password.</p>'+(loginError?'<div class="toast bad">'+e(loginError)+'</div>':'')+'<form id="login-form"><div class="role-select"><label><input type="radio" name="agent" value="player" '+(selected==='player'?'checked':'')+'> BELLA / BUNNY</label><label><input type="radio" name="agent" value="admin" '+(selected==='admin'?'checked':'')+'> WYATT / DIRECTOR</label></div><label class="field-label" for="login-pass">YOUR SECRET PASSWORD</label><input id="login-pass" type="password" class="field" name="pass" autocomplete="current-password" minlength="6" required placeholder="Enter your password"><button class="cta" type="submit">OPEN THE STORYBOOK ↗</button></form><p style="margin-top:15px;font-size:.72rem">A private game for Bella. No emails are sent by this website.</p></section></div>';}
+function login(){document.body.classList.add('ohana-auth-screen');const expected=eventRole(eventSignInTarget(url())??url());if(expected)selected=expected;unmountLiveFinale();root.innerHTML='<div class="login-wrap"><section class="login-intro"><div class="kicker">A MAGICAL INVITATION / FROM WYATT TO BELLA</div><h1>TWENTY DAYS.<br><span class="accent">FIVE WORLDS.</span></h1><p>Hey Bunny! Wyatt made you an adventure. Stitch has tangled up the magical worlds, the memories are vanishing, and you are the only one who can help. Explore, solve the mysteries, laugh at the chaos, and discover the surprise on December 14.</p><span class="tag">NOV 25 – DEC 14, 2026 / FOR BELLA ♡</span><div style="margin-top:22px"><a class="secondary" href="training.html">✦ PRACTICE IN THE TRAINING SIMULATOR ↗</a> <a class="secondary" href="#/everlasting">DECEMBER 14 PREMIERE ↗</a></div></section><section class="form-card"><div class="kicker">WELCOME TO THE STORYBOOK</div><h2>Your adventure is waiting.</h2><p>Choose your identity and enter your existing game password.</p>'+(loginError?'<div class="toast bad">'+e(loginError)+'</div>':'')+'<form id="login-form"><div class="role-select"><label><input type="radio" name="agent" value="player" '+(selected==='player'?'checked':'')+'> BELLA / BUNNY</label><label><input type="radio" name="agent" value="admin" '+(selected==='admin'?'checked':'')+'> WYATT / DIRECTOR</label></div><label class="field-label" for="login-pass">YOUR SECRET PASSWORD</label><input id="login-pass" type="password" class="field" name="pass" autocomplete="current-password" minlength="6" required placeholder="Enter your password"><button class="cta" type="submit">OPEN THE STORYBOOK ↗</button></form><p style="margin-top:15px;font-size:.72rem">A private game for Bella. No emails are sent by this website.</p></section></div>';}
 
-function configError(message){root.innerHTML='<main class="login-wrap"><section class="form-card"><h2>Signal interrupted</h2><p>'+e(message)+'</p><button class="cta" onclick="location.reload()">RETRY ↗</button><a class="secondary" href="training.html">PLAY TRAINING INSTEAD ↗</a></section></main>'}
+function configError(message){document.body.classList.add('ohana-auth-screen');root.innerHTML='<main class="login-wrap"><section class="form-card"><h2>Signal interrupted</h2><p>'+e(message)+'</p><button class="cta" onclick="location.reload()">RETRY ↗</button><a class="secondary" href="training.html">PLAY TRAINING INSTEAD ↗</a></section></main>'}
 async function rpc(name,args={}){if(!client)throw Object.assign(Error('Supabase connection unavailable.'),{code:'NETWORK'});const {data,error}=await client.rpc(name,args);if(error)throw Object.assign(Error(error.message||'Federation server error.'),{code:error.code || (error.message?.includes('fetch') ? 'NETWORK' : 'RPC')});return data}
 async function refresh(){snapshot=await rpc('ohana_state');render()}
 function mini(m){
@@ -188,10 +188,11 @@ function renderEverlasting(path){
  const independent=false;
  const key=path+'|'+(independent?'public':snapshot?.role||'public');
  if(eventRoute===key)return;
+ document.body.classList.remove('ohana-auth-screen');
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=field-7').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=final-audio-retry-1').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -318,7 +319,17 @@ async function click(btn){const action=btn.dataset.act;if(action==='logout'){win
 }
 root.addEventListener('submit',async ev=>{const form=ev.target.closest('form');if(!form||form.closest('.ev,.er'))return;ev.preventDefault();if(busy)return;busy=true;const submitButton=form.querySelector('[type=submit]');if(submitButton)submitButton.disabled=true;try{await submit(form)}catch(err){console.error(err);if(!snapshot){loginError=err.message||String(err);login()}else{alertMsg(err.message||String(err),true);render()}}finally{busy=false;if(submitButton?.isConnected)submitButton.disabled=false}});
 root.addEventListener('click',async ev=>{const shareBtn=ev.target.closest('[data-share]');if(shareBtn){await handleLiveShare(shareBtn.dataset.share);return}const btn=ev.target.closest('[data-act]');if(!btn||busy)return;busy=true;try{await click(btn)}catch(err){console.warn(err);alertMsg(err.message||String(err),true);render()}finally{busy=false}});
-window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlasting(url()))window.OHANA_VOICE?.route(url());if(!isEverlasting(url()))notifyLiveRoute(url());if(role()==='player'&&prepared()&&!isEverlasting(url()))rpc('ohana_track',{p_page:url()}).catch(()=>{})}});
+window.addEventListener('hashchange',()=>{
+ render();
+ const path=url();
+ if(!snapshot||isEverlasting(path))return;
+ if(role()==='player'&&root.querySelector('.ohana-player-shell')){
+  window.scrollTo({top:0,behavior:'instant'});
+ }
+ window.OHANA_VOICE?.route(path);
+ notifyLiveRoute(path);
+ if(role()==='player'&&prepared())rpc('ohana_track',{p_page:path}).catch(()=>{});
+});
 async function boot(){
  const publicEvent=()=>{
   const path=url();

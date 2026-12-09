@@ -8,7 +8,7 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=field-7';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=studio-fallback-1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=cinematic-3';
@@ -590,13 +590,34 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   async function personal(slot) {
     if (slot !== 'final' || !client?.storage) return;
+    const area = body.querySelector('[data-er-audio]');
+    if (!area) return;
+    const keepFocus = area.contains(document.activeElement);
     stopPersonal();
     narrator.stop();
     sound.update(true);
-    const area = body.querySelector('[data-er-audio]');
-    if (!area) return;
     const serial = audioSerial;
     const audio = document.createElement('audio');
+    const restoreSound = () => {
+      if (currentPanel === 'finale') sound.update(true, 'dawn');
+      else sound.update(!save.value.room.power);
+    };
+    const offerRetry = message => {
+      if (!active || serial !== audioSerial || !area.isConnected) return;
+      const restoreFocus = keepFocus || area.contains(document.activeElement);
+      stopPersonal();
+      restoreSound();
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = message;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'er-button';
+      retry.dataset.er = 'final-audio-retry';
+      retry.textContent = 'Retry original recording';
+      area.replaceChildren(status, retry);
+      if (restoreFocus) retry.focus();
+    };
     audio.controls = true;
     audio.volume = preferences.master;
     audio.setAttribute('aria-label', 'Wyatt’s original recording');
@@ -606,18 +627,24 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath(slot), 90);
       if (!active || serial !== audioSerial || !area.isConnected) return;
       if (error || !data?.signedUrl) throw Error('Unavailable');
-      audio.src = data.signedUrl; area.replaceChildren(audio);
+      audio.addEventListener('playing', () => { if (activeAudio === audio) sound.update(true); });
       audio.addEventListener('ended', () => {
         if (activeAudio !== audio) return;
         activeAudio = null;
-        if (currentPanel === 'finale') sound.update(true, 'dawn');
-        else sound.update(!save.value.room.power);
+        restoreSound();
       }, { once: true });
-      audio.addEventListener('error', () => { if (area.isConnected) area.textContent = 'Playback failed. Reopen the final transmission from the archive to renew access.'; }, { once: true });
-      await audio.play().catch(() => {});
+      audio.addEventListener('error', () => offerRetry('Playback could not start. You can retry without leaving this scene.'), { once: true });
+      audio.src = data.signedUrl; area.replaceChildren(audio);
+      if (keepFocus) audio.focus();
+      await audio.play().catch(error => {
+        if (error?.name === 'NotAllowedError') {
+          if (activeAudio === audio) restoreSound();
+          return; // Keep native Play controls available if autoplay was denied.
+        }
+        offerRetry('Playback could not start. You can retry without leaving this scene.');
+      });
     } catch {
-      if (area.isConnected && serial === audioSerial) area.textContent = 'The recording could not be authorized. Reconnect and try again.';
-      if (activeAudio === audio) activeAudio = null;
+      offerRetry('The recording could not be authorized. Check your connection and retry.');
     }
   }
 
@@ -637,22 +664,33 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function finalBody(showGift = false, position = 'letter') {
     if (!gift || currentPanel !== 'finale') return;
     const art = '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
-    if (!showGift) {
+    let content;
+    if (showGift) {
+      const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
+      content = '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
+        html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
+        (gift.content?.text ? '<p class="er-finale-letter">' + html(gift.content.text) + '</p>' : '') +
+        '<div data-er-audio></div>' +
+        (scene ? '<h3 tabindex="-1" data-er-finale-scene>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' : '') +
+        (scene?.choices?.length ? '<div class="er-actions">' + scene.choices.map(([label, id]) =>
+          action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
+        '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div>';
+    } else {
       const memories = registry.filter(e => e.personal && Object.hasOwn(found(), e.id));
-      body.innerHTML = art + '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
+      content = '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
         '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>' +
         (memories.length ? '<ul>' + memories.slice(-6).map(e => '<li>' + html(e.title) + '</li>').join('') + '</ul>' : '') +
         '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') + '</div>';
-      finalMonitor();
-      return;
     }
-    const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
-    body.innerHTML = '<article>' + art + '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3>' + html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
-      (gift.content?.text ? '<p>' + html(gift.content.text) + '</p>' : '') +
-      '<div data-er-audio></div>' +
-      (scene ? '<h3>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' +
-        '<div class="er-actions">' + (scene.choices || []).map(([label, id]) => action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
-      '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div></article>';
+    body.innerHTML = '<article class="er-finale-layout">' + art + '<div class="er-finale-copy">' + content + '</div></article>';
+    if (showGift) {
+      if (position === 'letter') {
+        window.scrollTo(0, 0);
+        body.querySelector('h3').focus({ preventScroll: true });
+      } else {
+        body.querySelector('[data-er-finale-scene]')?.focus();
+      }
+    }
     finalMonitor();
   }
 
@@ -823,6 +861,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       }
       case 'final-replay': void finalReplay(); break;
       case 'final-gift': narrator.stop(true); finalBody(true); void personal('final'); break;
+      case 'final-audio-retry': if (currentPanel === 'finale') void personal('final'); break;
       case 'final-scene': {
         stopPersonal(); finalBody(true, source);
         const line = gift?.scenes?.[source]?.narration;
