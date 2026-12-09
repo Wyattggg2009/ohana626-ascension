@@ -15,6 +15,7 @@ const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const harness = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Facility 626 rehearsal fixture</title><style>body{margin:0}</style><link rel="stylesheet" href="/everlasting/room/room.css"></head><body><div id="app"></div><script type="module">
 import { mountRoom } from '/everlasting/room/room.js';
 import { directorAudioBucket } from '/everlasting/director-audio.js';
+import { georgeBucket, studioRecordingPath, studioReadyText } from '/everlasting/room/george-recordings.js';
 import { sampleConfig, fixtureBackend, sampleGift } from '/scripts/room-fixtures.mjs';
 const mode = new URLSearchParams(location.search).get('mode');
 const live = mode === 'sealed' || mode === 'offline';
@@ -24,7 +25,14 @@ async function call(action, payload) {
   if (action === 'director-final-preview') return { gift: sampleGift };
   return backend(action, payload);
 }
-const client = { storage: { from(bucket) { return { async createSignedUrl() {
+const studioMode = new URLSearchParams(location.search).get('studio');
+const marker = studioMode && await studioRecordingPath(studioReadyText);
+const client = { storage: { from(bucket) { return { async createSignedUrl(path) {
+  if (bucket === georgeBucket && studioMode) {
+    const signedUrl = path === marker || studioMode === 'missing-media'
+      ? location.origin + '/everlasting/world-assets/narration/synthetic-unavailable-fixture.mp3' : null;
+    return { data: signedUrl ? { signedUrl } : null };
+  }
   if (bucket !== directorAudioBucket) return { data: null };
   return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3' } };
 } }; } } };
@@ -264,6 +272,32 @@ if (previewOnly) {
       await voicePage.waitForFunction(() => window.georgeRequests.filter(text => text.startsWith('Test red outcome')).length === 2);
       await voicePage.close();
       console.log('George’s recorded introduction, ending narration, silent revisits and manual playback passed');
+      for (const studioMode of ['missing-url', 'missing-media']) {
+        const fallbackPage = await browser.newPage({ reducedMotion: 'reduce' });
+        try {
+          const requests = [];
+          fallbackPage.on('response', response => {
+            if (response.url().includes('synthetic-unavailable-fixture.mp3')) requests.push(response.status());
+          });
+          await fallbackPage.addInitScript(() => {
+            window.bundledGeorgePlayed = [];
+            const play = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function() {
+              const src = this.src;
+              this.addEventListener('playing', () => window.bundledGeorgePlayed.push(src), { once: true });
+              return play.call(this);
+            };
+          });
+          await fallbackPage.goto(base + '?studio=' + studioMode);
+          await fallbackPage.getByRole('button', { name: 'Inspect the speaker', exact: true }).click();
+          await fallbackPage.getByRole('button', { name: 'Play George’s introduction', exact: true }).click();
+          await fallbackPage.waitForFunction(filename => window.bundledGeorgePlayed.some(url => url.endsWith(filename)), firstGeorge, { timeout: 5000 });
+          if (studioMode === 'missing-media') assert(requests.length && requests.every(code => code === 404));
+          else assert.deepEqual(requests, []);
+          console.log('Active Studio falls back to bundled George: ' + studioMode + ' passed');
+        } finally { await fallbackPage.close(); }
+      }
+
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
