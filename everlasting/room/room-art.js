@@ -51,9 +51,45 @@ const rooms={
  garden:['#3b5544','#8ca47a','Greenhouse garden',()=>arch(18,7,284,142,'#4a7463')+arch(29,18,262,130,'#739c89')+dots(5,i=>line(60+i*50,29,60+i*50,145,'#c2cdb1',2))+line(30,83,290,83,'#c2cdb1',2)+bench(23,115,274)+dots(7,i=>plant(43+i*38,101))],
  vault:['#3e443c','#7c8270','Memory vault',()=>rect(13,13,294,130,metal,light,5)+ring(160,77,62,'#c7b88a')+circle(160,77,46,'#626d60','#9eaa91')+gear(160,77,24)+dots(4,i=>rect(83,31+i*26,12,14,'#a6aa94'))+dots(4,i=>rect(225,31+i*26,12,14,'#a6aa94'))+screen(14,85,52,39)]
 };
-export function roomArt(skin){
+// Foreground fixtures are individually drawn to deepen the scene without heavy textures.
+const fixtures={
+ fossil:()=>rect(13,121,30,14,'#795e42')+line(15,122,40,122,'#c5ad84',3)+rect(273,101,22,20,'#897657')+dots(4,i=>line(277,106+i*4,290,106+i*4,'#bca47b',1)),
+ forge:()=>dots(5,i=>path('M'+(41+i*9)+' 74l'+(i%2?4:-4)+' -12','none','#f9c681',1))+rect(263,117,39,12,'#5b4a39')+dots(3,i=>line(268+i*10,116,274+i*10,104,'#b1a99a',3)),
+ delivery:()=>rect(20,139,76,12,'#756044')+dots(7,i=>line(24+i*10,139,24+i*10,151,'#b89b66',2)),
+ fabricator:()=>dots(7,i=>rect(99+i*18,27,7,3,'#9ed8c6','none'))+line(76,109,30,132,'#a1a9a0',3),
+ anomaly:()=>dots(9,i=>circle(76+(i*23)%168,25+(i*17)%85,1.2,'#c4a7f8','none')),
+ solar:()=>dots(8,i=>line(95+i*18,125,95+i*18,132,'#e5a64d',2))+path('M23 12h54v8H23Z','#ad7043',gold),
+ lunar:()=>rect(18,115,62,20,'#455363',light)+dots(6,i=>circle(23+i*9,122,2,'#9dd7bc','none')),
+ telescope:()=>rect(240,125,50,20,'#4d626c')+dots(5,i=>line(245+i*9,128,245+i*9,140,'#a8bcc1',2)),
+ heart:()=>dots(5,i=>circle(237+i*11,112,3,'#d79aaa','none'))+line(222,121,299,121,'#9e657d',2),
+ habitat:()=>dots(9,i=>ellipse(50+(i*29)%225,132+(i%3)*5,4,2,'#a6a575','none'))+rect(22,130,30,9,'#856943'),
+ summoner:()=>dots(9,i=>circle(119+(i*13)%84,39+(i*17)%58,1.2,'#afdbff','none'))+line(103,130,218,130,'#91bad8',2),
+ miniature:()=>rect(19,120,48,14,'#606d5c')+dots(5,i=>rect(23+i*8,124,5,5,'#b1bf8b','none')),
+ clone:()=>line(73,128,73,144,blue,2)+line(247,128,247,144,blue,2)+dots(4,i=>circle(106+i*35,139,3,'#9fcbcc','none')),
+ freeze:()=>dots(10,i=>path('M'+(101+i*13)+' '+(34+(i%3)*22)+'l4 7m-7 -3h10','none','#e0f6f4',1)),
+ translate:()=>rect(17,119,50,22,'#4a6259')+dots(8,i=>rect(21+i*5,124,3,11,'#acbfa1','none')),
+ crown:()=>path('M138 141h44l24 39h-92Z','#7e464e','#b89767',2)+line(160,143,160,179,'#bd8865',1),
+ teleport:()=>dots(8,i=>circle(104+(i*19)%110,28+(i*31)%88,1.8,'#c0fff0','none'))+line(81,148,239,148,'#86c8c5',2),
+ animate:()=>rect(23,130,72,12,'#775f43')+dots(4,i=>line(29+i*15,131,37+i*15,121,'#ad9977',3)),
+ mirror:()=>path('M110 130h100l25 27H85Z','#60767c','#a4b4b5',1)+line(159,132,159,155,'#b2cecb',2),
+ confetti:()=>dots(15,i=>circle(25+(i*37)%270,142+(i*13)%29,2,['#dfbe82','#de9abb','#7faeb0'][i%3],'none')),
+ moon:()=>dots(6,i=>circle(22+i*13,19,3,'#91c2c5','none'))+rect(104,143,112,8,'#777f76',light),
+ ocean:()=>dots(12,i=>circle(24+(i*43)%270,23+(i*19)%100,1+(i%3),'none','#7dbac6'))+line(103,132,217,132,'#d3be86',2),
+ castle:()=>dots(5,i=>line(77+i*40,151,90+i*35,174,'#c6aa77',1))+rect(25,118,30,25,'#62655a',light),
+ forest:()=>dots(12,i=>ellipse(12+(i*37)%290,139+(i*7)%27,6,2,'#72855d','none')),
+ arcade:()=>dots(6,i=>rect(101+i*19,17,8,3,'#e0b8e5','none'))+rect(223,128,33,16,'#6b657d',light),
+ library:()=>box(12,139,45,21)+rect(263,137,28,18,'#7f5e44',light)+line(264,141,290,141,'#e0bd89',2),
+ kitchen:()=>dots(4,i=>ellipse(30+i*13,126,6,3,'#d0c5aa'))+rect(252,116,48,20,'#737f78',light),
+ spaceport:()=>dots(9,i=>rect(72+i*19,144,10,3,'#e5b36a','none'))+path('M120 153h80l15 15H105Z','#546878','#90a4a7',1),
+ garden:()=>dots(6,i=>ellipse(22+i*55,142,10,3,'#809b76','none'))+rect(251,136,35,14,'#778a71',light),
+ vault:()=>dots(5,i=>circle(22+i*14,21,2,'#a7c792','none'))+path('M104 142h112l15 12H89Z','#777e6b','#b1ab8d',1)
+};
+export function roomArt(skin, immersive=false){
  const room=rooms[skin]; if(!room)return '';
  const [wall,accent,,draw]=room;
- return '<svg class="er-built-art" viewBox="0 0 320 180" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+rect(0,0,320,180,wall,'none')+rect(7,7,306,128,wall,accent,3)+path('M0 137h320v43H0Z','#252e2b','none')+dots(7,i=>line(160+(i-3)*23,137,160+(i-3)*62,180,'#435047',1))+line(0,151,320,151,'#546056',1)+line(0,169,320,169,'#435047',1)+draw()+rect(2,2,316,176,'none',accent,2)+'</svg>';
+ const id='shade-'+skin+(immersive?'-scene':'-door');
+ const defs='<defs><linearGradient id="'+id+'-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+accent+'"/><stop offset=".4" stop-color="'+wall+'"/><stop offset="1" stop-color="#18251e"/></linearGradient><radialGradient id="'+id+'-light"><stop offset="0" stop-color="#f6e9c8" stop-opacity=".18"/><stop offset="1" stop-color="#07100c" stop-opacity=".18"/></radialGradient></defs>';
+ const trim=dots(8,i=>circle(13+(i%4)*98,12+Math.floor(i/4)*120,1.4,'#b5b6a1','#4b5347'))+dots(15,i=>line(11+(i*67)%298,15+(i*43)%110,14+(i*67)%298,15+(i*43)%110,'#b0b0a033',.7));
+ return '<svg class="er-built-art" viewBox="0 0 320 180" '+(immersive?'preserveAspectRatio="xMidYMid slice" ':'')+'aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+defs+rect(0,0,320,180,'url(#'+id+'-wall)','none')+rect(7,7,306,128,wall,accent,3)+trim+path('M0 137h320v43H0Z','#252e2b','none')+dots(7,i=>line(160+(i-3)*23,137,160+(i-3)*62,180,'#435047',1))+line(0,151,320,151,'#546056',1)+line(0,169,320,169,'#435047',1)+draw()+(fixtures[skin]?.()||'')+rect(0,0,320,180,'url(#'+id+'-light)','none')+rect(2,2,316,176,'none',accent,2)+'</svg>';
 }
 export function roomTitle(skin){return rooms[skin]?.[2]||''}
