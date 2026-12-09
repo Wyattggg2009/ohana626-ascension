@@ -34,8 +34,15 @@ export function initVoicePlayer(client, getContext) {
   player.preload='none';
   player.volume=0.8;
   let enabled=false, lastClip=null, suggested=null, queue=[], serial=0, currentRoute='', routedDay=0;
-  const stopAudio = () => { serial++; queue=[]; player.pause(); player.removeAttribute('src');player.load(); };
-  const stop = () => { stopAudio(); status(enabled?'Ready':'Voice is off');el('ohana-voice-play').textContent='▶'; };
+  const stopAudio = () => {
+    serial++; queue=[]; player.onerror=null; player.pause(); player.removeAttribute('src'); player.load();
+  };
+  const stop = () => {
+    stopAudio();
+    currentRoute='';lastClip=null;suggested=null;routedDay=0;
+    el('ohana-voice-extras').hidden=true;
+    status(enabled?'Ready':'Voice is off');el('ohana-voice-play').textContent='▶';
+  };
   const getClipUrl = async id => {
     const {data,error}=await client.storage.from('ohana-voice').createSignedUrl(clipPath(id),600);
     if (error || !data?.signedUrl) throw new Error(error?.message || 'Voice clip unavailable');
@@ -45,23 +52,30 @@ export function initVoicePlayer(client, getContext) {
     if (!enabled || !queue.length) return;
     const id=queue.shift(), token=++serial;
     lastClip=id;
+    player.onerror=null;
     player.pause();
     player.removeAttribute('src');
     player.load();
     status('Loading '+id+'…');
+    const fail = error => {
+      if (token!==serial) return;
+      const blocked=error?.name==='NotAllowedError';
+      status(blocked?'Tap ▶ to start audio':'Recording unavailable. Tap Replay to retry.');
+      el('ohana-voice-play').textContent='▶';
+      if (!blocked) {
+        serial++;player.onerror=null;player.removeAttribute('src');player.load();
+        if(queue.length) next();
+      }
+    };
     try {
       const url=await getClipUrl(id);
       if (token!==serial || !enabled) return;
+      player.onerror=fail;
       player.src=url;
       const promise=player.play();
       if (promise) await promise;
       if (token===serial) { status('Playing '+id.replaceAll('_',' '));el('ohana-voice-play').textContent='Ⅱ'; }
-    } catch(err) {
-      if (token!==serial) return;
-      const blocked=err?.name==='NotAllowedError';
-      status(blocked?'Tap ▶ to start audio':'Audio unavailable; check private Storage');
-      if (!blocked) { console.warn('OHANA voice:',id,err?.message||err); if(queue.length) next(); }
-    }
+    } catch(error) { fail(error); }
   }
   const playSequence = ids => {
     const safe=(Array.isArray(ids)?ids:[ids]).filter(Boolean);
@@ -74,13 +88,12 @@ export function initVoicePlayer(client, getContext) {
   };
   const playClip = id => playSequence([id]);
   player.addEventListener('ended',()=>{el('ohana-voice-play').textContent='▶';if(queue.length)next();else status('Finished · Replay ↺');});
-  player.addEventListener('pause',()=>{el('ohana-voice-play').textContent='▶';});
-  player.addEventListener('error',()=>{if(player.src)status('Could not play MP3');});
+  player.addEventListener('pause',()=>{if(player.paused)el('ohana-voice-play').textContent='▶';});
   el('ohana-voice-toggle').addEventListener('click',()=>{
     enabled=!enabled;
     el('ohana-voice-toggle').textContent=enabled?'🔇 DISABLE':'🔊 ENABLE';
     el('ohana-voice-toggle').setAttribute('aria-pressed',String(enabled));
-    if (!enabled) {stop();return;}
+    if (!enabled) {stopAudio();status('Voice is off');el('ohana-voice-play').textContent='▶';return;}
     status('Voice enabled');
     playSequence(['SYS_AUDIO', suggested || 'SYS_WELCOME']);
   });
@@ -104,6 +117,7 @@ export function initVoicePlayer(client, getContext) {
     if (!path || path===currentRoute) return;
     currentRoute=path;
     stopAudio();
+    lastClip=null;
     const ctx=getContext?.()||{};
     routedDay=0;
     const m=path.match(/^\/case\/(\d+)$/);

@@ -5,7 +5,7 @@ import { expandEquipment } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
 import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js?v=parts-1';
-import { RoomNarrator } from './narration.js?v=studio-2';
+import { RoomNarrator } from './narration.js?v=finale-keepsake-1';
 import { georgeResolver } from './george-recordings.js?v=studio-2';
 import { roomClient, defaults } from './connection.js';
 import { action, labelled } from './view.js';

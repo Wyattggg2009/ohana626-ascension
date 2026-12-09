@@ -8,10 +8,11 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=studio-fallback-1';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=finale-keepsake-1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
+import { keepsakeChapter, keepsakeMarkup } from './keepsake.js';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -37,7 +38,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const exit = back || (preview ? '#/everlasting/command' : '#/dashboard');
   let active = true, save, config, registry, preferences, preferenceKey, currentPanel = '', currentSub = '';
   let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
-  let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, animationFrame, monitorFrame, monitorEnding;
+  let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
   let archive = { category: 'all', sort: 'number', search: '', hint: '' };
   let openedAt = 0, hintShown = false, firstVisit = false, returnFocus;
   const cleanups = [];
@@ -55,6 +56,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (display) display.textContent = text;
     const noteStatus = active && body?.querySelector('[data-er-note-status]');
     if (noteStatus) noteStatus.textContent = narrator?.current?.privateScope === 'field-note' ? text : '';
+  };
+  const updateFinalScore = (speaking = false) => {
+    const recordingPlaying = activeAudio && !activeAudio.paused && !activeAudio.ended;
+    if (currentPanel === 'finale') sound.update(true, speaking || recordingPlaying ? null : 'dawn');
   };
   const setCaption = text => {
     captionText = text;
@@ -79,7 +84,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const sizes = { normal: '1rem', large: '1.2rem', largest: '1.4rem' };
     room.style.setProperty('--caption-size', sizes[preferences.captionSize]);
     setCaption(captionText);
-    sound?.update(!save.value.room.power || currentPanel === 'finale');
+    if (currentPanel === 'finale') updateFinalScore(narrator?.speaking);
+    else sound?.update(!save.value.room.power);
     if (activeAudio) activeAudio.volume = preferences.master;
   };
 
@@ -121,7 +127,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     body = get('[data-er-body]');
     title = get('#er-layer-title');
     caption = get('[data-er-caption]');
-    narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client));
+    narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client), updateFinalScore);
     sound = new RoomSound(() => preferences);
 
     if(!preview) installGiftShare();
@@ -584,30 +590,28 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function stopPersonal() {
     audioSerial++;
+    clearTimeout(audioTimer);
     if (activeAudio) {
-      activeAudio.pause(); activeAudio.removeAttribute('src'); activeAudio.load(); activeAudio = null;
+      const audio = activeAudio;
+      activeAudio = null;
+      audio.pause(); audio.removeAttribute('src'); audio.load();
+      updateFinalScore();
     }
   }
 
-  async function personal(slot) {
-    if (slot !== 'final' || !client?.storage) return;
+  async function personal() {
     const area = body.querySelector('[data-er-audio]');
     if (!area) return;
     const keepFocus = area.contains(document.activeElement);
     stopPersonal();
-    narrator.stop();
-    sound.update(true);
+    narrator.stop(true);
     const serial = audioSerial;
     const audio = document.createElement('audio');
-    const restoreSound = () => {
-      if (currentPanel === 'finale') sound.update(true, 'dawn');
-      else sound.update(!save.value.room.power);
-    };
     const offerRetry = message => {
       if (!active || serial !== audioSerial || !area.isConnected) return;
       const restoreFocus = keepFocus || area.contains(document.activeElement);
       stopPersonal();
-      restoreSound();
+      updateFinalScore();
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       status.textContent = message;
@@ -620,27 +624,40 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (restoreFocus) retry.focus();
     };
     audio.controls = true;
+    audio.preload = 'metadata';
     audio.volume = preferences.master;
     audio.setAttribute('aria-label', 'Wyatt’s original recording');
     activeAudio = audio;
     area.textContent = 'Authorizing Wyatt’s recording…';
+    audioTimer = setTimeout(() => offerRetry('The recording is taking too long to load. Check your connection and retry.'), 12000);
     try {
-      const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath(slot), 90);
+      if (!client?.storage) throw Error('Unavailable');
+      const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath('final'), 300);
       if (!active || serial !== audioSerial || !area.isConnected) return;
       if (error || !data?.signedUrl) throw Error('Unavailable');
-      audio.addEventListener('playing', () => { if (activeAudio === audio) sound.update(true); });
-      audio.addEventListener('ended', () => {
+      audio.addEventListener('playing', () => {
         if (activeAudio !== audio) return;
-        activeAudio = null;
-        restoreSound();
-      }, { once: true });
+        clearTimeout(audioTimer);
+        narrator.stop(true);
+        updateFinalScore(true);
+      });
+      for (const event of ['pause', 'ended']) {
+        audio.addEventListener(event, () => { if (activeAudio === audio) updateFinalScore(); });
+      }
       audio.addEventListener('error', () => offerRetry('Playback could not start. You can retry without leaving this scene.'), { once: true });
       audio.src = data.signedUrl; area.replaceChildren(audio);
       if (keepFocus) audio.focus();
       await audio.play().catch(error => {
         if (error?.name === 'NotAllowedError') {
-          if (activeAudio === audio) restoreSound();
-          return; // Keep native Play controls available if autoplay was denied.
+          if (activeAudio !== audio) return;
+          clearTimeout(audioTimer);
+          const hint = document.createElement('p');
+          hint.setAttribute('role', 'status');
+          hint.textContent = 'Tap Play on the recording to start audio.';
+          area.append(hint);
+          audio.addEventListener('playing', () => hint.remove(), { once: true });
+          updateFinalScore();
+          return;
         }
         offerRetry('Playback could not start. You can retry without leaving this scene.');
       });
@@ -671,38 +688,49 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       '<p>If you don’t have it yet, ask Wyatt.</p></section>';
   }
 
-  function finalBody(showGift = false, position = 'letter') {
+  function finalBody(showGift = false, position = 'letter', originalStory = false) {
     if (!gift || currentPanel !== 'finale') return;
-    const art = '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
+    const chapter = keepsakeChapter(gift);
+    const art = chapter && showGift
+      ? '<div class="er-keepsake-orbit" aria-hidden="true"><span>✦</span><i></i><b>626</b><span>✧</span></div>'
+      : '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
     let content;
-    if (showGift) {
+    if (showGift && chapter && !originalStory) {
+      const originalScene = Object.hasOwn(gift.scenes || {}, gift.start) ? gift.start : null;
+      content = keepsakeMarkup(chapter, position, { originalScene });
+    } else if (showGift) {
       const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
-      content = '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
+      content = (chapter ? '' : '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
         html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
         (gift.content?.text ? '<p class="er-finale-letter">' + html(finaleLetter(gift.content.text)) + '</p>' : '') +
-        '<div data-er-audio></div>' + finalHandoff(position) +
+        '<div data-er-audio></div>' + finalHandoff(position)) +
         (scene ? '<h3 tabindex="-1" data-er-finale-scene>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' : '') +
         (scene?.choices?.length ? '<div class="er-actions">' + scene.choices.map(([label, id]) =>
           action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
-        '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div>';
+        '<div class="er-actions">' + (chapter
+          ? action('Back to Wyatt’s letter', 'keepsake-page', 'data-value="letter"')
+          : action('Return to the archive', 'archive')) + '</div><p data-er-voice-status role="status"></p>';
     } else {
       const memories = registry.filter(e => e.personal && Object.hasOwn(found(), e.id));
       content = '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
         '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>' +
         (memories.length ? '<ul>' + memories.slice(-6).map(e => '<li>' + html(e.title) + '</li>').join('') + '</ul>' : '') +
-        '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') + '</div>';
+        '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') +
+        action('Hear George’s introduction', 'final-george') + '</div><p data-er-voice-status role="status"></p>';
     }
-    body.innerHTML = '<article class="er-finale-layout">' + art + '<div class="er-finale-copy">' + content + '</div></article>';
+    body.innerHTML = '<article class="er-finale-layout' + (chapter && showGift ? ' er-keepsake' : '') + '">' +
+      art + '<div class="er-finale-copy">' + content + '</div></article>';
     if (showGift) {
-      if (position === 'letter') {
-        window.scrollTo(0, 0);
-        body.querySelector('h3').focus({ preventScroll: true });
-      } else {
-        body.querySelector('[data-er-finale-scene]')?.focus();
-      }
+      dialog.scrollTop = 0;
+      window.scrollTo(0, 0);
+      (body.querySelector('[data-er-keepsake-heading], [data-er-finale-scene]') ||
+        body.querySelector('h3'))?.focus({ preventScroll: true });
     }
     finalMonitor();
   }
+
+  const finalIntro = () => !keepsakeChapter(gift) && Array.isArray(gift?.narration) &&
+    gift.narration.some(line => typeof line === 'string' && line.trim()) ? gift.narration : finalGeorgeIntro;
 
   function showFinal(value, replay = false) {
     gift = value;
@@ -711,9 +739,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     sound.update(true, 'dawn');
     setReadout('Transmission ready', 'MEMORY ARCHIVE RESTORED · EXPERIMENT 626 COMPLETE');
     setMonitor({final:true,number:626,title:'Final transmission'});
-    finalBody(replay);
-    if (replay) void personal('final');
-    if (!replay) sayOnce(Array.isArray(gift.narration) && gift.narration.length ? gift.narration : finalGeorgeIntro, { priority: 10, replace: true, privateScope: 'final' });
+    const openLegacyGift = replay && !keepsakeChapter(gift);
+    finalBody(openLegacyGift);
+    if (openLegacyGift) void personal();
+    if (!replay && !preview) sayOnce(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
   }
 
   async function finalReplay() {
@@ -781,7 +810,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function click(event) {
     const b = event.target.closest('[data-er]');
     if (!b || !host.contains(b)) return;
-    const { er: id, source, value, record, slot } = b.dataset;
+    const { er: id, source, value, record } = b.dataset;
     if (id === 'load') { void load(); return; }
     if (!save) return;
     firstGesture();
@@ -870,12 +899,24 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         break;
       }
       case 'final-replay': void finalReplay(); break;
-      case 'final-gift': narrator.stop(true); finalBody(true); void personal('final'); break;
-      case 'final-audio-retry': if (currentPanel === 'finale') void personal('final'); break;
+      case 'final-george':
+        if (currentPanel === 'finale' && gift) narrator.enqueue(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
+        break;
+      case 'final-gift':
+        narrator.stop(true); finalBody(true);
+        if (!keepsakeChapter(gift)) void personal();
+        break;
+      case 'final-audio-retry': if (currentPanel === 'finale') void personal(); break;
+      case 'keepsake-page':
+        if (currentPanel === 'finale' && keepsakeChapter(gift) && ['letter', 'memories', 'envelope', 'next'].includes(value)) {
+          stopPersonal(); narrator.stop(true); finalBody(true, value);
+        }
+        break;
       case 'final-scene': {
-        stopPersonal(); finalBody(true, source);
-        const line = gift?.scenes?.[source]?.narration;
-        if (typeof line === 'string') sayOnce(line, { priority: 9, replace: true, privateScope: 'final' });
+        if (currentPanel !== 'finale' || !Object.hasOwn(gift?.scenes || {}, source)) break;
+        stopPersonal(); narrator.stop(true); finalBody(true, source, true);
+        const line = gift.scenes[source]?.narration;
+        if (typeof line === 'string') narrator.enqueue(line, { priority: 9, replace: true, privateScope: 'final' });
         break;
       }
       case 'certificate': certificate(registry, found(), path.complete); break;

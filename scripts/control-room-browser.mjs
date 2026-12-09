@@ -20,9 +20,19 @@ import { sampleConfig, fixtureBackend, sampleGift } from '/scripts/room-fixtures
 const mode = new URLSearchParams(location.search).get('mode');
 const live = mode === 'sealed' || mode === 'offline';
 const backend = fixtureBackend(sampleConfig(true), { sealed: mode === 'sealed' });
+const keepsakeGift = {
+  ...sampleGift, start: 'letter', content: { ...sampleGift.content, roomKeepsake: {
+    version: 1, title: 'Test keepsake', dedication: 'For our rehearsal.',
+    letter: 'Test salutation.\x5cn\x5cnThis letter is part of the fixture.',
+    memories: [{ title: 'A test memory', motif: 'planet', text: 'A detail inside the memory card.' }],
+    envelope: { title: 'Test green envelope', text: 'The physical gift goes here.' },
+    next: { title: 'Test next chapter', text: 'A new memory, whenever you like.' },
+    closing: 'End of rehearsal.'
+  } }
+};
 async function call(action, payload) {
   if (window.testOffline) throw Error('offline');
-  if (action === 'director-final-preview') return { gift: sampleGift };
+  if (action === 'director-final-preview') return { gift: mode === 'keepsake' ? keepsakeGift : sampleGift };
   return backend(action, payload);
 }
 const studioMode = new URLSearchParams(location.search).get('studio');
@@ -36,6 +46,7 @@ const client = { storage: { from(bucket) { return { async createSignedUrl(path) 
     return { data: signedUrl ? { signedUrl } : null };
   }
   if (bucket !== directorAudioBucket) return { data: null };
+  if (mode === 'keepsake') await new Promise(resolve => setTimeout(resolve, 600));
   if (personalRetry && ++personalAttempts === 1) return { data: null };
   if (personalRetry && personalAttempts === 2) return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/synthetic-personal-error.mp3' } };
   return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3' } };
@@ -44,7 +55,7 @@ let unmount;
 window.remount = () => {
   unmount?.();
   unmount = mountRoom(document.querySelector('#app'), {
-    mode: live ? 'live' : 'preview', finalePreview: mode === 'finale', viewer: 'test-fixture', call, client,
+    mode: live ? 'live' : 'preview', finalePreview: mode === 'finale' || mode === 'keepsake', viewer: 'test-fixture', call, client,
   });
 };
 window.remount();
@@ -333,6 +344,40 @@ if (previewOnly) {
         assert(await media.evaluate(el => Number.isFinite(el.duration) && el.duration > .2));
         console.log('Finale recording retries authorization and missing media without leaving the scene');
       } finally { await retryContext.close(); }
+
+      const keepsake = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+      try {
+        const errors = [];
+        keepsake.on('pageerror', error => errors.push(error.message));
+        const button = name => keepsake.getByRole('button', { name, exact: true });
+        await keepsake.goto(base + '?mode=keepsake');
+        await button('Open Wyatt’s transmission').tap();
+        await keepsake.getByRole('heading', { name: 'Test keepsake' }).waitFor();
+        assert.equal(await keepsake.locator('.er-keepsake-letter p').count(), 2);
+        assert.equal(await keepsake.locator('[data-er-audio] audio').count(), 0);
+        await button('Play Wyatt’s original recording').tap();
+        await button('Open the memory cards').tap();
+        await keepsake.locator('.er-keepsake-cards summary').filter({ hasText: 'A test memory' }).tap();
+        await keepsake.getByText('A detail inside the memory card.').waitFor();
+        await button('Find the green envelope').tap();
+        await keepsake.getByRole('heading', { name: 'Test green envelope' }).waitFor();
+        await button('One more page').tap();
+        await keepsake.getByRole('heading', { name: 'Test next chapter' }).waitFor();
+        assert.equal(await keepsake.locator('audio[aria-label]').count(), 0);
+        assert(await keepsake.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await button('Back to the envelope').tap();
+        await button('Back to the memories').tap();
+        await button('Back to Wyatt’s letter').tap();
+        await button('Play Wyatt’s original recording').tap();
+        const audio = keepsake.getByLabel('Wyatt’s original recording');
+        await audio.waitFor();
+        await keepsake.waitForFunction(() => document.querySelector('[data-er-audio] audio')?.readyState >= 2);
+        await button('Original story scenes').tap();
+        await keepsake.getByRole('heading', { name: 'Test letter' }).waitFor();
+        assert.equal(await audio.count(), 0);
+        assert.deepEqual(errors, []);
+        console.log('Keepsake memory cards, envelope, classic scenes and delayed recording handoff passed');
+      } finally { await keepsake.close(); }
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
