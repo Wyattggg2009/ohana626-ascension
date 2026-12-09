@@ -1,4 +1,4 @@
-import { nextFieldNote } from '../everlasting/room/field-notes.js';
+import { nextFieldNote, fieldNoteSpeech } from '../everlasting/room/field-notes.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -192,4 +192,12 @@ test('next ending notes prefer reachable related undiscovered records and never 
  const open=nextFieldNote(registry,all,first,{...freshPuzzle(),open:true},sample.controls);
  assert.equal(open.destination,remaining.condition.panel);
  assert.match(open.hint,/First to Beta/);
+});
+
+test('field note speech includes the written clue and distinct chamber humour',()=>{
+ const base={number:42,kind:'panel',hint:'Try the first lever.'};
+ const forge=fieldNoteSpeech({...base,skin:'forge'}),moon=fieldNoteSpeech({...base,skin:'moon'});
+ assert.match(forge,/eyebrows/);assert.match(moon,/airlock/);
+ assert.match(forge,/Try the first lever\./);assert.notEqual(forge,moon);
+ assert.doesNotMatch(fieldNoteSpeech(null),/626/);
 });
