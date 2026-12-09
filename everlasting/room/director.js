@@ -1,3 +1,4 @@
+import { mountGiftViewer } from './gift-watch.js?v=1';
 import { html, easternTime, stationHeader } from '../ui.js';
 import { countdownMarkup, mountCountdown } from '../countdown.js';
 import { expandEquipment } from './equipment.js?v=parts-1';
@@ -15,13 +16,13 @@ const filters = (key, options, all) => '<select data-director-filter="' + key + 
 export function mountRoomDirector(host, { client, onLegacy }) {
   const call = roomClient(client, 'preview');
   let active = true, data, registry, root, stream, frame, stopCountdown, serial = 0;
-  let term = '', category = '', difficulty = '';
+  let term = '', category = '', difficulty = '', stopGiftViewer;
   const sound = new RoomNarrator(
     text => { const result = root?.querySelector('[data-director-caption]'); if (result) result.textContent = text; },
     () => {}, () => defaults, georgeResolver(client));
   const header = stationHeader('#/everlasting', 'Premiere station', false, true);
   const notice = (heading, text) => {
-    stopCountdown?.();
+    stopCountdown?.(); stopGiftViewer?.(); stopGiftViewer=null;
     host.innerHTML = '<main class="ev ev-command">' + header + '<section class="ev-workspace"><h1>' +
       html(heading) + '</h1><p>' + html(text) + '</p>' + action('Retry', 'director-load') + '</section></main>';
   };
@@ -52,6 +53,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       (release.opensAt ? countdownMarkup() : '') +
       '<div class="er-actions"><a class="er-button er-button--accent" href="#/everlasting/anniversary-preview">Enter isolated rehearsal</a>' +
       '<a class="er-button" href="#/everlasting/progress">Storybook progress</a>' + action('Refresh', 'director-load') + '</div>' +
+      '<div data-director-gift-watch></div>' +
       '<details><summary>Release controls</summary><p>Use the release checklist to verify the private gift and player path. The account’s scheduled launch remains in force.</p><div class="er-actions">' +
       action(release.enabled ? 'Return to rehearsal' : 'Select player room', 'director-release', 'data-value="' + (release.enabled ? 'hold' : 'open') + '"') +
       '</div><p data-director-release-status role="status"></p></details>' +
@@ -77,6 +79,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       action('Close', 'director-close') + '</div><section class="er-layer-body" data-director-outcome></section></dialog>' +
       '</div></section></main>';
     root = host.querySelector('.er-replica');
+    stopGiftViewer?.(); stopGiftViewer=mountGiftViewer(root.querySelector('[data-director-gift-watch]'),client);
     const dialog = root.querySelector('dialog');
     dialog.addEventListener('close', () => { cancelAnimationFrame(frame); sound.stop(true); });
     const timer = root.querySelector('[data-premiere-countdown]');
@@ -203,7 +206,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
   host.addEventListener('change', upload);
   void load();
   return () => {
-    active = false; stopCountdown?.(); serial++; sound.destroy(); stream?.pause(); cancelAnimationFrame(frame);
+    active = false; stopGiftViewer?.(); stopCountdown?.(); serial++; sound.destroy(); stream?.pause(); cancelAnimationFrame(frame);
     host.removeEventListener('click', click); host.removeEventListener('input', filter); host.removeEventListener('change', upload);
   };
 }
