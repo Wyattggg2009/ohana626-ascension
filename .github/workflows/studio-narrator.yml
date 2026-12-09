@@ -1,6 +1,6 @@
 name: OHANA Studio narrator
 
-# Resume the existing GitHub voice reference and uploaded clips.
+# Resume missing clips with improved sentence grouping and isolated failures.
 
 on:
   workflow_dispatch:
