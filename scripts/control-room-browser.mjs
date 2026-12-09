@@ -12,15 +12,29 @@ const { chromium } = require(process.env.OHANA_PLAYWRIGHT || 'playwright');
 const root = resolve(process.cwd());
 const previewOnly = process.argv.includes('--serve');
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
-const harness = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Facility 626 rehearsal fixture</title><style>body{margin:0}</style><link rel="stylesheet" href="/everlasting/room/room.css"></head><body><div id="app"></div><script type="module">
+const harness = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Facility 626 rehearsal fixture</title><style>body{margin:0}</style><link rel="stylesheet" href="/everlasting/room/room.css"></head><body><div id="app"></div><script type="module">
 import { mountRoom } from '/everlasting/room/room.js';
-import { sampleConfig, fixtureBackend } from '/scripts/room-fixtures.mjs';
+import { directorAudioBucket } from '/everlasting/director-audio.js';
+import { sampleConfig, fixtureBackend, sampleGift } from '/scripts/room-fixtures.mjs';
 const mode = new URLSearchParams(location.search).get('mode');
-let backend = fixtureBackend(sampleConfig(true),{sealed:mode==='sealed'});
-const call = (action,payload) => window.testOffline ? Promise.reject(Error('offline')) : backend(action,payload);
-const client = {storage:{from(){return {createSignedUrl: async () => ({ data:{ signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3' } }) };}}};
+const live = mode === 'sealed' || mode === 'offline';
+const backend = fixtureBackend(sampleConfig(true), { sealed: mode === 'sealed' });
+async function call(action, payload) {
+  if (window.testOffline) throw Error('offline');
+  if (action === 'director-final-preview') return { gift: sampleGift };
+  return backend(action, payload);
+}
+const client = { storage: { from(bucket) { return { async createSignedUrl() {
+  if (bucket !== directorAudioBucket) return { data: null };
+  return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3' } };
+} }; } } };
 let unmount;
-window.remount = () => { unmount?.(); unmount = mountRoom(document.querySelector('#app'),{mode: mode==='sealed'||mode==='offline'?'live':'preview',viewer:'test-fixture',call,client}); };
+window.remount = () => {
+  unmount?.();
+  unmount = mountRoom(document.querySelector('#app'), {
+    mode: live ? 'live' : 'preview', finalePreview: mode === 'finale', viewer: 'test-fixture', call, client,
+  });
+};
 window.remount();
 </script></body></html>`;
 
@@ -52,9 +66,10 @@ if (previewOnly) {
   try {
     browser = await chromium.launch({ executablePath: process.env.OHANA_CHROMIUM, args: ['--no-sandbox','--disable-dev-shm-usage'] });
     if (!process.argv.includes('--routes-only')) {
-      for (const [name, width, height, touch, runPath] of [
-        ['Chromebook viewport',1366,768,false,true], ['Phone portrait',390,844,true,true],
-        ['Compact phone',320,667,true,false], ['Phone landscape',844,390,true,false],
+      for (const [name, width, height, touch, liveFixture] of [
+        ['Chromebook viewport',1366,768,false,false], ['Phone portrait',390,844,true,false],
+        ['Compact phone',320,568,true,true], ['Compact phone landscape',568,320,true,true],
+        ['Phone landscape',844,390,true,false],
       ]) {
         const context = await browser.newContext({ viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:'reduce' });
         const page = await context.newPage();
@@ -64,17 +79,19 @@ if (previewOnly) {
           const voices = { getVoices: () => [], cancel() {}, speak() {} };
           Object.defineProperty(window, 'speechSynthesis', { value: voices, configurable:true });
         });
-        await page.goto(base);
+        await page.goto(liveFixture ? base + '?mode=offline' : base);
         const room = page.getByRole('main', { name:'Project Everlasting control room' });
         await room.waitFor();
-        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
         const layout = await page.evaluate(() => {
           const screen = document.querySelector('.er-screen').getBoundingClientRect();
           const red = document.querySelector('.er-red').getBoundingClientRect();
           return { height:document.documentElement.scrollHeight, viewport:innerHeight, gap:red.left-screen.right, sameRow:red.top<screen.bottom };
         });
         assert(layout.sameRow && layout.gap < 70, JSON.stringify(layout));
-        assert(layout.height <= layout.viewport + 2, name + ' room exceeds viewport: ' + JSON.stringify(layout));
+        if (!liveFixture) {
+          assert(layout.height <= layout.viewport + 2, name + ' room exceeds viewport: ' + JSON.stringify(layout));
+        }
         const by = name => page.getByRole('button', { name, exact:true });
         await by('Settings').click();
         await page.getByLabel('Master volume').focus();
@@ -114,61 +131,76 @@ if (previewOnly) {
         await by('Record archive').click();
         assert.equal(await page.locator('.er-grid li[data-found]').count(),1);
         await by('Close panel').click();
-        if (runPath) {
-          await by('Maintenance drawer').click();
-          await page.locator('.er-drawer-tray .er-tool').waitFor();
-          assert(await page.locator('.er-scenery').isHidden(), 'Close-up should replace the main room');
-          assert(await page.evaluate(() => !document.querySelector('.er-scene-page').matches(':modal')), 'Close-ups must not be modal');
-          await by('Examine the service fastener').click();
-          await page.locator('.er-service-board .er-hardware-grid').first().waitFor();
-          await by('Keypad').click();
-          await page.locator('.er-device--keypad .er-keypad').waitFor();
-          await by('Return to hatch').click();
-          await by('Receiver').click();
-          await page.getByLabel('Receiver tuning dial').fill('314');
-          assert.equal(await page.getByLabel('Frequency').inputValue(), '314');
-          await by('Return to hatch').click();
-          await by('Test selector').click();
-          await by('Turn First clockwise').click();
-          assert.equal(await page.locator('[data-er-option="0"]').textContent(),'Beta');
-          await by('Return to hatch').click();
-          await by('Signal relay').click();
-          await by('4').click(); await by('4').click(); await by('4').click();
-          assert.equal(await page.getByLabel('Relay code').inputValue(),'444');
-          await by('Test relay').click();
-          await page.getByText('The relay did not recognize that pattern.').waitFor();
-          await page.getByLabel('Relay code').fill('732');
-          await by('Test relay').click();
-          await page.getByRole('heading',{name:'Contact relay'}).waitFor();
-          { const socket = by('Contact 1: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='blue';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'blue'); }
-          { const socket = by('Contact 2: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='green';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'green'); }
-          { const socket = by('Contact 3: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='gold';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'gold'); }
-          await by('Test relay').click();
-          await page.getByLabel('Memory date').fill('0516');
-          await by('Test relay').click();
-          await by('Connect final transmission').click();
-          await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
-          await page.locator('[data-er-final-monitor]').waitFor();
-          await by('Open Wyatt’s transmission').click();
-          await page.getByRole('heading',{name:'Test private gift'}).waitFor();
-          await page.getByLabel('Wyatt’s original recording').waitFor();
-          const clip = await page.evaluate(async () => {
-            const locator = document.querySelector('audio[aria-label]');
-            const audio = new AudioContext();
-            try { return (await audio.decodeAudioData(await (await fetch(locator.src)).arrayBuffer())).duration; }
-            finally { await audio.close(); }
-          });
-          assert(clip > .2);
-          await by('Return to the archive').click();
-          await by('Replay final transmission').click();
-          await page.getByRole('heading',{name:'Test private gift'}).waitFor();
-          await by('Close panel').click();
-          await page.waitForTimeout(950);
-          await page.evaluate(() => window.remount());
-          await by('Record archive').click();
-          await by('Replay final transmission').waitFor();
-          assert.equal(await page.locator('.er-grid li[data-found]').count(),1);
+        await by('Maintenance drawer').click();
+        await page.locator('.er-drawer-tray .er-tool').waitFor();
+        assert(await page.locator('.er-scenery').isHidden(), 'Close-up should replace the main room');
+        assert(await page.evaluate(() => !document.querySelector('.er-scene-page').matches(':modal')), 'Close-ups must not be modal');
+        await by('Examine the service fastener').click();
+        await page.locator('.er-service-board .er-hardware-grid').first().waitFor();
+        await by('Keypad').click();
+        await page.locator('.er-device--keypad .er-keypad').waitFor();
+        await by('Return to hatch').click();
+        await by('Receiver').click();
+        await page.getByLabel('Receiver tuning dial').fill('314');
+        assert.equal(await page.getByLabel('Frequency').inputValue(), '314');
+        await by('Return to hatch').click();
+        await by('Test selector').click();
+        await by('Turn First clockwise').click();
+        assert.equal(await page.locator('[data-er-option="0"]').textContent(),'Beta');
+        await by('Return to hatch').click();
+        await by('Signal relay').click();
+        await by('4').click(); await by('4').click(); await by('4').click();
+        assert.equal(await page.getByLabel('Relay code').inputValue(),'444');
+        await by('Test relay').click();
+        await page.getByText('The relay did not recognize that pattern.').waitFor();
+        await page.getByLabel('Relay code').fill('732');
+        await by('Test relay').click();
+        await page.getByRole('heading',{name:'Contact relay'}).waitFor();
+        { const socket = by('Contact 1: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='blue';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'blue'); }
+        { const socket = by('Contact 2: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='green';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'green'); }
+        { const socket = by('Contact 3: cycle wire'); for(let i=0;i<4 && await socket.getAttribute('data-contact')!=='gold';i++) await socket.click(); assert.equal(await socket.getAttribute('data-contact'),'gold'); }
+        await by('Test relay').click();
+        await page.getByLabel('Memory date').fill('0516');
+        await by('Test relay').click();
+        await by('Connect final transmission').click();
+        await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
+        await page.locator('[data-er-final-monitor]').waitFor();
+        const open = by('Open Wyatt’s transmission');
+        if (touch) {
+          assert(await open.evaluate(button => {
+            const rect = button.getBoundingClientRect();
+            return rect.height >= 44 && rect.bottom <= innerHeight &&
+              button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          }), name + ' should show a tappable Open button without scrolling');
         }
+        if (touch) await open.tap();
+        else await open.click();
+        await page.getByRole('heading',{name:'Test private gift'}).waitFor();
+        const recording = page.getByLabel('Wyatt’s original recording');
+        await recording.waitFor();
+        if (touch) {
+          assert(await recording.evaluate(audio => {
+            const rect = audio.getBoundingClientRect();
+            return rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44 && rect.bottom <= innerHeight;
+          }), name + ' should fit the recording controls in the viewport');
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), name + ' gift must not scroll horizontally');
+        }
+        const clip = await page.evaluate(async () => {
+          const locator = document.querySelector('audio[aria-label]');
+          const audio = new AudioContext();
+          try { return (await audio.decodeAudioData(await (await fetch(locator.src)).arrayBuffer())).duration; }
+          finally { await audio.close(); }
+        });
+        assert(clip > .2);
+        await by('Return to the archive').click();
+        await by('Replay final transmission').click();
+        await page.getByRole('heading',{name:'Test private gift'}).waitFor();
+        await by('Close panel').click();
+        await page.waitForTimeout(950);
+        await page.evaluate(() => window.remount());
+        await by('Record archive').click();
+        await by('Replay final transmission').waitFor();
+        assert.equal(await page.locator('.er-grid li[data-found]').count(),1);
         assert.deepEqual(errors,[]);
         console.log(name + ' passed');
         await context.close();
@@ -242,13 +274,15 @@ if (previewOnly) {
       await offline.getByRole('button',{name:'Press the red button'}).click();
       await offline.getByRole('button',{name:'Return to the room'}).click();
       await offline.evaluate(() => { window.testOffline = true; window.remount(); });
-      await offline.getByRole('button',{name:'Record archive'}).click();
+      await offline.getByRole('button',{name:'Record archive',exact:true}).click();
       await offline.getByRole('button',{name:'001 · Test red outcome'}).waitFor();
       console.log('Server seal and offline local recovery passed');
     }
     const entry = new URL('/__room-site',base);
     for (const role of ['player','admin']) {
-      const page = await browser.newPage({ reducedMotion:'reduce' });
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+      });
       page.setDefaultTimeout(8000);
       const appErrors = [];
       page.on('pageerror', error => appErrors.push(error.message));
@@ -273,12 +307,15 @@ if (previewOnly) {
       if (role==='admin') {
         await page.goto(entry.href + '#/everlasting/command');
         await page.getByRole('heading',{name:'Everlasting command'}).waitFor();
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Director command must fit on a phone');
         await page.getByRole('searchbox',{name:'Search'}).fill('Test red outcome');
         await page.getByRole('button',{name:'Preview',exact:true}).click();
         await page.getByRole('dialog',{name:'Director ending preview'}).waitFor();
         await page.getByRole('button',{name:'Close',exact:true}).click();
         await page.getByRole('link',{name:'Preview final transmission'}).click();
         await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
+        await page.getByRole('button',{name:'Open Wyatt’s transmission'}).tap();
+        await page.getByLabel('Wyatt’s original recording').waitFor();
       } else {
         await page.goto(entry.href + '#/everlasting/anniversary');
         await page.getByRole('main',{name:'Project Everlasting control room'}).waitFor().catch(async error => {

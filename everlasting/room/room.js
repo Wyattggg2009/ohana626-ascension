@@ -637,22 +637,33 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function finalBody(showGift = false, position = 'letter') {
     if (!gift || currentPanel !== 'finale') return;
     const art = '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
-    if (!showGift) {
+    let content;
+    if (showGift) {
+      const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
+      content = '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
+        html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
+        (gift.content?.text ? '<p class="er-finale-letter">' + html(gift.content.text) + '</p>' : '') +
+        '<div data-er-audio></div>' +
+        (scene ? '<h3 tabindex="-1" data-er-finale-scene>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' : '') +
+        (scene?.choices?.length ? '<div class="er-actions">' + scene.choices.map(([label, id]) =>
+          action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
+        '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div>';
+    } else {
       const memories = registry.filter(e => e.personal && Object.hasOwn(found(), e.id));
-      body.innerHTML = art + '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
+      content = '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
         '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>' +
         (memories.length ? '<ul>' + memories.slice(-6).map(e => '<li>' + html(e.title) + '</li>').join('') + '</ul>' : '') +
         '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') + '</div>';
-      finalMonitor();
-      return;
     }
-    const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
-    body.innerHTML = '<article>' + art + '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3>' + html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
-      (gift.content?.text ? '<p>' + html(gift.content.text) + '</p>' : '') +
-      '<div data-er-audio></div>' +
-      (scene ? '<h3>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' +
-        '<div class="er-actions">' + (scene.choices || []).map(([label, id]) => action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
-      '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div></article>';
+    body.innerHTML = '<article class="er-finale-layout">' + art + '<div class="er-finale-copy">' + content + '</div></article>';
+    if (showGift) {
+      if (position === 'letter') {
+        window.scrollTo(0, 0);
+        body.querySelector('h3').focus({ preventScroll: true });
+      } else {
+        body.querySelector('[data-er-finale-scene]')?.focus();
+      }
+    }
     finalMonitor();
   }
 
