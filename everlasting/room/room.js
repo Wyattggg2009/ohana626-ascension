@@ -11,7 +11,7 @@ import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } fro
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=studio-fallback-1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
-import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=cinematic-3';
+import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -669,7 +669,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
       content = '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
         html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
-        (gift.content?.text ? '<p class="er-finale-letter">' + html(gift.content.text) + '</p>' : '') +
+        (gift.content?.text ? '<p class="er-finale-letter">' + html(finaleLetter(gift.content.text)) + '</p>' : '') +
         '<div data-er-audio></div>' +
         (scene ? '<h3 tabindex="-1" data-er-finale-scene>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' : '') +
         (scene?.choices?.length ? '<div class="er-actions">' + scene.choices.map(([label, id]) =>

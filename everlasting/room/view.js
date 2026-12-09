@@ -19,6 +19,12 @@ export const action = (label, id, attr = '', style = '') => {
 };
 export const labelled = (name, body) => '<label class="er-field"><span>' + html(name) + '</span>' + body + '</label>';
 
+// The final relay does not require every optional discovery. Preserve all other private letter copy.
+export function finaleLetter(text) {
+  if (typeof text !== 'string') return '';
+  return text.replace(/\bYou made it through them all,\s+Bunny\./i, 'You found your way to the final transmission, Bunny.');
+}
+
 export function shell(preview) {
   return `<main class="er er--boot" aria-label="Project Everlasting control room">
     <div class="er-scenery">

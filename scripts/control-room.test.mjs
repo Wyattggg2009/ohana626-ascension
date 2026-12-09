@@ -1,3 +1,4 @@
+import { finaleLetter } from '../everlasting/room/view.js';
 import { nextFieldNote, fieldNoteSpeech } from '../everlasting/room/field-notes.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -200,4 +201,13 @@ test('field note speech includes the written clue and distinct chamber humour',(
  assert.match(forge,/eyebrows/);assert.match(moon,/airlock/);
  assert.match(forge,/Try the first lever\./);assert.notEqual(forge,moon);
  assert.doesNotMatch(fieldNoteSpeech(null),/626/);
+});
+
+test('the finale celebrates reaching the transmission without claiming every optional ending', () => {
+  const text = 'The machine has one more message. You made it through them all, Bunny. Keep the rest of this note.';
+  const updated = 'The machine has one more message. You found your way to the final transmission, Bunny. Keep the rest of this note.';
+  assert.equal(finaleLetter(text), updated);
+  assert.equal(finaleLetter(updated), updated);
+  assert.equal(finaleLetter('An older description of all 625 records.'), 'An older description of all 625 records.');
+  assert.equal(finaleLetter(null), '');
 });
