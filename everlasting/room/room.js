@@ -8,7 +8,7 @@ import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } fro
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=studio-2';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
-import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=immersive-2';
+import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=cinematic-3';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -138,6 +138,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const panel = save.value.room;
     get('[data-er-hatch]').classList.toggle('er-hatch-open', panel.open);
     get('[data-er-service]').hidden = !panel.open;
+    for(const entry of room.querySelectorAll('[data-er-destinations],[data-er-scene-destinations]'))entry.disabled=!panel.open;
+    get('[data-er-access]').textContent=panel.open?'OPEN':'LOCKED';
+    for(const counter of room.querySelectorAll('[data-er-hud-count]'))counter.textContent=numbered(count()+Number(Boolean(path?.complete)));
     const screws = get('.er-screws');
     screws.hidden = panel.open;
     room.classList.toggle('er--unpowered', !panel.power);
@@ -278,6 +281,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     title.textContent = heading;
     dialog.dataset.skin = name === 'mechanism' ? (config.controls.find(c => c.id === sub)?.skin || '') : '';
     body.innerHTML = markup;
+    for(const counter of body.querySelectorAll('[data-er-hud-count]'))counter.textContent=numbered(count()+Number(Boolean(path?.complete)));
     if (dialog.hidden) {
       returnFocus = document.activeElement;
       dialog.hidden = false;
@@ -387,17 +391,17 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function service() {
     if (!save.value.room.open) { inspect('screw'); return; }
     const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"><span class="er-hardware-face" aria-hidden="true">' + (roomArt(skin) || '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>') + '</span><b>' + html(label) + '</b></button>';
-    layer('service', 'Service hatch', '<div class="er-service-board"><div class="er-board-rail"><span>AUXILIARY BUS / MK–626</span><i></i><span>LOCAL ACCESS</span></div><p class="er-micro">Local circuits</p><div class="er-hardware-grid">' +
+    layer('service', 'Access chambers and destinations', '<div class="er-cinema-facility"><aside class="er-cinema-left"><div class="er-cinema-paper"><b>DESTINATIONS</b><p>☑ Explore<br>☐ Solve<br>☐ Collect<br>☐ Uncover<br>☐ Repeat...</p><small>FACILITY 626 / FIELD NOTES</small></div><div class="er-cinema-barcode" aria-hidden="true"></div><small class="er-cinema-tag">CLEARANCE 626–A</small><button type="button" class="er-cinema-prop" data-er="inspect" data-source="note" aria-label="Read field notes"><i></i>Maintenance log</button></aside><div class="er-service-board"><div class="er-board-rail"><span>OHANA NETWORK / DESTINATION MATRIX</span><i></i><span>ACCESS GRANTED</span></div><p class="er-micro">Local circuits</p><div class="er-hardware-grid">' +
       [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
          .map(([label, id]) => hardware(label, id, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism')).join('') +
       '</div>' + ['chronology','constellation','command','portal','other'].map(family=>{
         const parts=config.controls.filter(c=>c.kind==='selector'&&(c.equipmentFamily||'other')===family);
         if(!parts.length)return '';
         const label={chronology:'Recovered specimens and workshops',constellation:'Optics and living systems',command:'Special-purpose machines',portal:'Access chambers and destinations',other:'Remaining laboratory equipment'}[family];
-        return '<section class="er-equipment-zone"><p class="er-micro">'+label+'</p><div class="er-hardware-grid">'+parts.map(c=>hardware(c.label,c.id,'mechanism',c.skin)).join('')+'</div></section>';
+        return '<section class="er-equipment-zone" data-er-zone="'+family+'"><p class="er-micro">'+label+'</p><div class="er-hardware-grid">'+parts.map(c=>hardware(c.label,c.id,'mechanism',c.skin)).join('')+'</div></section>';
       }).join('') + '<p class="er-micro">Transmission circuit</p><div class="er-actions">' +
       hardware(path.complete ? 'Revisit transmission' : stageNames[path.stage] || stageNames[3], 'relay-unit', path.complete ? 'final-replay' : 'relay') +
-      hardware('Memory dossier', 'dossier', 'memories') + '</div></div>');
+      hardware('Memory dossier', 'dossier', 'memories') + '</div></div><aside class="er-cinema-right"><div class="er-cinema-tank" aria-hidden="true"><span>626</span><i></i><i></i><i></i><b>CONTAINMENT</b></div><div class="er-cinema-terminal"><small>FACILITY SIGNAL</small><svg viewBox="0 0 120 42" aria-hidden="true"><path d="M0 23h15l7-7 7 16 8-26 8 33 7-16h15l8-9 7 18 9-24 8 15h21" fill="none" stroke="currentColor" stroke-width="2"/></svg><b>RELAY STANDBY</b></div><button type="button" data-er="memories" class="er-cinema-prop">Memory dossier access</button></aside></div><div class="er-cinema-deck"><button type="button" class="er-cinema-dial" data-er="mechanism" data-source="dial" aria-label="Open signal receiver"><i></i><span>SIGNAL</span></button><button type="button" class="er-cinema-switch" data-er="mechanism" data-source="wire" aria-label="Open contact matrix"><i></i><span>CONTACTS</span></button><button type="button" class="er-cinema-activate" data-er="red" aria-label="Activate primary control"><i></i><span>ACTIVATE</span></button><button type="button" class="er-cinema-switch" data-er="mechanism" data-source="keypad" aria-label="Open service keypad"><i></i><span>KEYPAD</span></button><button type="button" class="er-cinema-dial" data-er="settings" aria-label="Open facility settings"><i></i><span>SETTINGS</span></button></div><footer class="er-cinema-hud"><span><b>OBJECTIVE</b> · Select a chamber and explore.</span><span>ENDINGS DISCOVERED <b data-er-hud-count>000</b> / 626</span></footer>');
     playReaction('service');
   }
 
@@ -723,9 +727,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         if (next) setPanelOption(index, next[index]);
         break;
       }
-      case 'commit':
+      case 'commit': {
+        const stage = body.querySelector('.er-world-stage');
+        if(stage){stage.classList.remove('er-energized');void stage.offsetWidth;stage.classList.add('er-energized');}
         if (!interact('commit:' + source)) body.querySelector('[data-er-mechanism-status]').textContent = 'This configuration did not produce a new record.';
         break;
+      }
       case 'cup':
         if (!interact('cup')) setCaption('The cup is still warm.');
         break;
