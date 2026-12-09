@@ -1,3 +1,4 @@
+import { nextFieldNote } from '../everlasting/room/field-notes.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -171,4 +172,24 @@ test('split laboratory preserves record IDs, original order and every puzzle tri
     assert.deepEqual(realRegistry.map(e=>e.id),buildRegistry(realConfig).map(e=>e.id));
     for(const entry of realRegistry) assert.equal(discover(entry,expandedReal,realRegistry)?.id,entry.id);
   }
+});
+
+test('next ending notes prefer reachable related undiscovered records and never disclose record 626',()=>{
+ const registry=buildRegistry(sample);
+ const first=registry[0];
+ const found={[first.id]:'2026-12-09T12:00:00Z'};
+ const next=nextFieldNote(registry,found,first,freshPuzzle(),sample.controls);
+ assert.equal(next.number,2);
+ assert.match(next.hint,/red actuator/);
+ assert.equal(next.destination,'');
+ const all=Object.fromEntries(registry.map(e=>[e.id,'2026-12-09T12:00:00Z']));
+ assert.equal(nextFieldNote([...registry,{id:'final',number:626,final:true}],all,first,freshPuzzle(),sample.controls),null);
+ const remaining=registry.find(e=>e.condition.type==='panel');
+ delete all[remaining.id];
+ const locked=nextFieldNote(registry,all,first,freshPuzzle(),sample.controls);
+ assert.match(locked.hint,/maintenance drawer/);
+ assert.equal(locked.destination,'');
+ const open=nextFieldNote(registry,all,first,{...freshPuzzle(),open:true},sample.controls);
+ assert.equal(open.destination,remaining.condition.panel);
+ assert.match(open.hint,/First to Beta/);
 });
