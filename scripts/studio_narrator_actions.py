@@ -121,15 +121,15 @@ class Director:
 
     def req(self, method, path, *, missing_ok=False, **kwargs):
         extra = kwargs.pop("headers", {})
-        for attempt in range(4):
+        for attempt in range(7):
             self.refresh()
             try:
                 r = self.s.request(method, URL+path, headers={"Authorization":"Bearer "+self.auth["access_token"], **extra}, timeout=90, **kwargs)
             except requests.RequestException:
-                if attempt==3: raise RuntimeError("Network request failed") from None
-                time.sleep(2**attempt); continue
-            if r.status_code in (429,500,502,503,504) and attempt<3:
-                time.sleep(2**attempt); continue
+                if attempt==6: raise RuntimeError("Network request failed") from None
+                time.sleep(min(60,2**(attempt+1))); continue
+            if (r.status_code == 429 or 500 <= r.status_code < 600) and attempt < 6:
+                time.sleep(min(60,2**(attempt+1))); continue
             if missing_ok and r.status_code==404: return None
             if not r.ok: raise RuntimeError("Private service request failed: HTTP "+str(r.status_code))
             return r
@@ -246,14 +246,24 @@ def main():
             m=model(BASE); prompt=clone_prompt(m,ref)
         for i,key in enumerate(todo,1):
             if time.monotonic()-start>4.75*3600: raise RuntimeError("Batch time budget reached; rerun failed jobs to resume")
-            render(m,prompt,lines[key],out);director.upload(key,out)
+            for clip_attempt in range(3):
+                try:
+                    render(m,prompt,lines[key],out)
+                    break
+                except Exception as exc:
+                    if clip_attempt == 2:
+                        raise RuntimeError("Audio generation failed after three attempts: "+type(exc).__name__) from None
+                    print("Retrying audio generation ("+type(exc).__name__+").",flush=True)
+                    gc.collect()
+                    time.sleep(2**clip_attempt)
+            director.upload(key,out)
             print(f"Batch {args.shard+1}: uploaded {len(keys)-len(todo)+i}/{len(keys)}",flush=True)
 
 if __name__=="__main__":
     try: main()
     except Exception as exc:
         # Never expose tracebacks, private text, request payloads, or tokens.
-        if isinstance(exc,RuntimeError) and str(exc).startswith(("Director login","Private service request","Private service unavailable","Network request","Optional ending","Finale unavailable","Public line","Finale scene","Unexpectedly small","Activated library","Partial Colab","Private voice reference","Batch time budget","Activation marker")):
+        if isinstance(exc,RuntimeError) and str(exc).startswith(("Director login","Private service request","Private service unavailable","Network request","Optional ending","Finale unavailable","Public line","Finale scene","Unexpectedly small","Activated library","Partial Colab","Private voice reference","Batch time budget","Activation marker","Audio generation failed")):
             print("Stopped: "+str(exc),flush=True)
         else:
             print("Stopped: "+type(exc).__name__+". Check the runner setup and rerun this batch.",flush=True)
