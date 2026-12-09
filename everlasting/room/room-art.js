@@ -85,7 +85,7 @@ const fixtures={
  vault:()=>dots(5,i=>circle(22+i*14,21,2,'#a7c792','none'))+path('M104 142h112l15 12H89Z','#777e6b','#b1ab8d',1)
 };
 export function roomArt(skin, immersive=false){
- const room=rooms[skin]; if(!room)return '';
+ const room=Object.hasOwn(rooms,skin)?rooms[skin]:null; if(!room)return '';
  const [wall,accent,,draw]=room;
  const id='shade-'+skin+(immersive?'-scene':'-door');
  const defs='<defs><linearGradient id="'+id+'-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+accent+'"/><stop offset=".4" stop-color="'+wall+'"/><stop offset="1" stop-color="#18251e"/></linearGradient><radialGradient id="'+id+'-light"><stop offset="0" stop-color="#f6e9c8" stop-opacity=".18"/><stop offset="1" stop-color="#07100c" stop-opacity=".18"/></radialGradient></defs>';
@@ -106,6 +106,6 @@ const localArt={
  switchboard:()=>rect(37,20,246,137,'#455563','#8aa1ac',5)+screen(51,30,218,49)+dots(8,i=>rect(55+i*27,88,21,39,'#20333c','#738d95',2)+line(65+i*27,99,70+i*27,111,'#c0b69a',5)+circle(65+i*27,119,3,i%2?blue:gold,'none'))+dots(7,i=>circle(66+i*30,140,4,'#8ed8d2','none'))
 };
 export function hardwareArt(id){
- const draw=localArt[id]||localArt.switchboard;
+ const draw=Object.hasOwn(localArt,id)?localArt[id]:localArt.switchboard;
  return '<svg class="er-built-art" viewBox="0 0 320 180" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+rect(0,0,320,180,'#142c39','none')+rect(8,8,304,164,'#203743','#506e7c',4)+draw()+rect(2,2,316,176,'none','#426b7d',2)+'</svg>';
 }
