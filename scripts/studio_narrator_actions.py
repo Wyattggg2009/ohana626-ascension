@@ -73,21 +73,27 @@ def clone_prompt(m, ref):
     a, sr = sf.read(ref, dtype="float32")
     return m.create_voice_clone_prompt(ref_audio=(a, sr), ref_text=REF_TEXT, x_vector_only_mode=False)
 
-def chunks(text):
-    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-        piece = ""
-        for word in sentence.split():
-            if piece and len(piece) + len(word) + 1 > 240:
-                yield piece
-                piece = ""
-            piece += (" " if piece else "") + word
-        if piece:
-            yield piece
+def chunks(text, limit=240):
+    # Keep short sentences together; isolated exclamations can cause silent output.
+    words = text.split()
+    groups = []
+    piece = ""
+    for word in words:
+        if piece and len(piece) + len(word) + 1 > limit:
+            groups.append(piece)
+            piece = ""
+        piece += (" " if piece else "") + word
+    if piece:
+        if groups and len(piece) < 35:
+            groups[-1] += " " + piece
+        else:
+            groups.append(piece)
+    yield from groups
 
-def render(m, prompt, text, mp3):
+def render(m, prompt, text, mp3, limit=240):
     parts = []; rate = None
     with quiet(), torch.inference_mode():
-        for chunk in chunks(text):
+        for chunk in chunks(text,limit):
             waves, sr = m.generate_voice_clone(text=chunk, language="English", voice_clone_prompt=prompt)
             if rate is not None and rate != sr:
                 raise RuntimeError("Sample rate mismatch")
@@ -244,20 +250,30 @@ def main():
         director.download(ref_key,ref)
         with quiet(),torch.inference_mode():
             m=model(BASE); prompt=clone_prompt(m,ref)
+        failed = 0
+        uploaded = len(keys)-len(todo)
         for i,key in enumerate(todo,1):
             if time.monotonic()-start>4.75*3600: raise RuntimeError("Batch time budget reached; rerun failed jobs to resume")
-            for clip_attempt in range(3):
+            success = False
+            for clip_attempt,limit in enumerate((240,160,320)):
                 try:
-                    render(m,prompt,lines[key],out)
+                    render(m,prompt,lines[key],out,limit=limit)
+                    success = True
                     break
                 except Exception as exc:
-                    if clip_attempt == 2:
-                        raise RuntimeError("Audio generation failed after three attempts: "+type(exc).__name__) from None
-                    print("Retrying audio generation ("+type(exc).__name__+").",flush=True)
+                    reason = str(exc) if str(exc) in ("Invalid audio","Invalid MP3 size","Sample rate mismatch","No narration") else type(exc).__name__
+                    print(f"Clip {i}: generation attempt {clip_attempt+1} failed ({reason}).",flush=True)
                     gc.collect()
                     time.sleep(2**clip_attempt)
+            if not success:
+                failed += 1
+                print(f"Clip {i}: deferred; continuing remaining recordings.",flush=True)
+                continue
             director.upload(key,out)
-            print(f"Batch {args.shard+1}: uploaded {len(keys)-len(todo)+i}/{len(keys)}",flush=True)
+            uploaded += 1
+            print(f"Batch {args.shard+1}: uploaded {uploaded}/{len(keys)}",flush=True)
+        if failed:
+            raise RuntimeError(f"Audio generation failed for {failed} deferred clips; remaining successful recordings are saved.")
 
 if __name__=="__main__":
     try: main()
