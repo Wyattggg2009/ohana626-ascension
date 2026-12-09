@@ -18,7 +18,7 @@ const validScene=s=>typeof s==='string'&&s.length<=100;
 const safeSnapshot=s=>({scene:validScene(s?.scene)?s.scene:'Game room',skin:typeof s?.skin==='string'&&/^[a-z-]{0,32}$/.test(s.skin)?s.skin:'',count:Math.max(0,Math.min(626,Number(s?.count)||0)),power:s?.power!==false,open:s?.open===true});
 export function createGiftLink(client, role, {snapshot=()=>({}),onStatus=()=>{},onSnapshot=()=>{}}={}){
  let channel=null,key=null,code='',timer=0,epoch=0,ready=false,ended=false,last=0,connecting=false;
- const report=(message)=>onStatus({message,active:ready,connecting,code});
+ const report=(message)=>onStatus({message,active:ready,connecting:connecting||Boolean(channel&&!ready),code});
  async function send(kind,data={}){
   const ch=channel,k=key;if(!ready||!ch||!k)return;
   const payload=await seal(k,{kind,...data});
@@ -50,7 +50,7 @@ export function createGiftLink(client, role, {snapshot=()=>({}),onStatus=()=>{},
    if(role==='player'){publish();timer=setInterval(publish,1000);}else{await send('refresh');timer=setInterval(()=>{if(last&&Date.now()-last>5000){last=0;onSnapshot(null);report('No recent app updates. Waiting for Bella.');}void send('refresh').catch(()=>{});},3000);}
   }catch(error){if(ticket===epoch){await stop(false);report(error?.message||'Could not connect.');}}
  }
- return {start:()=>role==='player'?connect(hex(crypto.getRandomValues(new Uint8Array(16))).toUpperCase()):Promise.resolve(),join:raw=>role==='admin'?connect(String(raw).trim().toUpperCase()):Promise.resolve(),stop,refresh:()=>role==='player'?publish():void send('refresh').catch(()=>{}),get active(){return ready||connecting;},get code(){return code;}};
+ return {start:()=>role==='player'?connect(hex(crypto.getRandomValues(new Uint8Array(16))).toUpperCase()):Promise.resolve(),join:raw=>role==='admin'?connect(String(raw).trim().toUpperCase()):Promise.resolve(),stop,refresh:()=>role==='player'?publish():void send('refresh').catch(()=>{}),get active(){return Boolean(channel)||connecting;},get code(){return code;}};
 }
 export function giftSnapshotMarkup(target,s){
  if(!target)return;target.replaceChildren();
