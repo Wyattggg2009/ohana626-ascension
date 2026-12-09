@@ -39,7 +39,7 @@ export function createGiftLink(client, role, {snapshot=()=>({}),onStatus=()=>{},
     const message=await open(pair.key,payload);if(ticket!==epoch||!ready||!message||ended)return;
     if(role==='player'&&message.kind==='refresh')publish();
     if(role==='admin'&&message.kind==='state'){last=Date.now();onSnapshot(safeSnapshot(message.snapshot));report('Live app view · updates every second');}
-    if(role==='admin'&&message.kind==='stop'){ended=true;onSnapshot(null);report('Bella stopped sharing.');void stop(false);}
+    if(role==='admin'&&message.kind==='stop'){ended=true;onSnapshot(null);void stop(false).then(()=>report('Bella stopped sharing.'));}
    });
    await new Promise((resolve,reject)=>{let settled=false;const timeout=setTimeout(()=>{if(!settled){settled=true;reject(Error('Connection timed out.'))}},12000);
     ch.subscribe(status=>{if(ticket!==epoch)return;if(status==='SUBSCRIBED'){ready=true;if(!settled){settled=true;clearTimeout(timeout);resolve()}else if(role==='player')publish();else void send('refresh').catch(()=>{})}
