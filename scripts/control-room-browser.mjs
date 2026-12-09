@@ -88,6 +88,16 @@ if (previewOnly) {
         await by('Press the red button').click();
         await page.getByText('Test red outcome', { exact:true }).waitFor();
         await page.locator('[data-er-ending-monitor="001"]').waitFor();
+        const note=page.getByRole('complementary',{name:'Next ending field note'});
+        await note.waitFor();
+        assert.match(await note.textContent(),/Record 002/);
+        const hear=note.getByRole('button',{name:'Hear George’s clue'});
+        await hear.click();
+        assert.match(await note.locator('[data-er-note-status]').textContent(),/muted/);
+        assert(await hear.evaluate(b=>{const r=b.getBoundingClientRect();return r.height>=44&&r.left>=0&&r.right<=innerWidth+1;}),'Narration replay button must fit the viewport');
+        assert(await note.evaluate(n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&n.scrollWidth<=n.clientWidth+2;}),'Field note must fit the viewport');
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Ending scene must not scroll horizontally');
+
         await by('Return to the room').click();
         await page.locator('[data-er-screen][data-record="001"] canvas').waitFor();
         assert(await page.locator('[data-er-monitor]').evaluate(canvas=>canvas.getContext('2d').getImageData(80,80,1,1).data[3]===255));
