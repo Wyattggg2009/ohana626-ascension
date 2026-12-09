@@ -203,25 +203,35 @@ def main():
     ref_key=path_for("ending",REF_KEY)
     marker=path_for("ending",READY)
     if args.mode=="prepare":
-        ref=pathlib.Path("studio-audition.mp3")
+        authorized=False
+        shards=1
         if director:
             lines=director.catalog(); present=director.existing()
-            if marker in present:
-                if set(lines)-present: raise RuntimeError("Activated library incomplete")
-                print("Studio library already complete.")
-                with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("authorized=false\n")
-                return
-            if ref_key in present:
-                director.download(ref_key,ref)
+            if not set(lines).issubset(present):
+                if ref_key not in present:
+                    if marker in present or set(lines)&present:
+                        raise RuntimeError("Private voice reference missing")
+                    with tempfile.TemporaryDirectory() as tmp:
+                        ref=pathlib.Path(tmp)/"private-reference.mp3"
+                        design_reference(ref)
+                        director.upload(ref_key,ref)
+                # Recent personalizations need only a few missing lines. Keep
+                # the current complete library available during these additions.
+                shards=1 if marker in present else 16
+                authorized=True
+                print("Private reference confirmed; rendering only missing clips.")
+            elif marker not in present:
+                if ref_key not in present: raise RuntimeError("Private voice reference missing")
+                authorized=True  # verify and activate an already-rendered library
             else:
-                if set(lines)&present: raise RuntimeError("Partial Colab library exists; do not mix voices")
-                design_reference(ref)
-                director.upload(ref_key,ref)
-            print("Private reference confirmed; batch rendering authorized.")
+                print("Studio library already complete.")
         else:
             print("No Director secret set. Rendering a non-private synthetic audition only.")
-            design_reference(ref)
-        with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("authorized="+str(bool(director)).lower()+"\n")
+            design_reference(pathlib.Path("studio-audition.mp3"))
+        with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+            f.write("authorized="+str(authorized).lower()+"\n")
+            f.write("matrix="+json.dumps(list(range(shards)))+"\n")
+            f.write("shards="+str(shards)+"\n")
         return
     if not director: raise RuntimeError("Director secret required")
     lines=director.catalog(); present=director.existing()
@@ -235,9 +245,6 @@ def main():
         if marker not in director.existing(): raise RuntimeError("Activation marker not verified")
         print("COMPLETE: "+str(len(lines))+" private clips verified and studio activated.")
         return
-    if marker in present:
-        if set(lines)-present: raise RuntimeError("Activated library incomplete")
-        print("Studio already complete.");return
     if ref_key not in present: raise RuntimeError("Private voice reference missing")
     if not 0<=args.shard<args.shards: raise RuntimeError("Invalid shard")
     keys=sorted(lines)[args.shard::args.shards]
