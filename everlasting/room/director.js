@@ -1,4 +1,4 @@
-import { mountGiftViewer } from './gift-watch.js?v=1';
+import { mountGiftViewer } from './gift-watch.js?v=2';
 import { html, easternTime, stationHeader } from '../ui.js';
 import { countdownMarkup, mountCountdown } from '../countdown.js';
 import { expandEquipment } from './equipment.js?v=parts-1';
