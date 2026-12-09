@@ -61,10 +61,10 @@ export function shell(preview) {
         <span class="er-chips"><b data-er-count>000</b> / ${TOTAL_ENDINGS}<br><span data-er-save>Local archive</span></span>
       </footer>
     </div>
-    <dialog class="er-layer" aria-labelledby="er-layer-title">
+    <section class="er-layer er-game-scene" data-er-scene hidden aria-labelledby="er-layer-title">
       <header class="er-layer-head"><h2 id="er-layer-title" tabindex="-1"></h2>${action('← Back to room', 'close', 'aria-label="Close panel"', 'er-close')}</header>
       <section class="er-layer-body" data-er-body></section><p class="er-caption er-modal-caption" data-er-layer-caption role="status"></p>
-    </dialog>
+    </section>
   </main>`;
 }
 
