@@ -44,7 +44,7 @@ export function sampleConfig(fill = false) {
 }
 
 export const sampleGift = {
-  content: { title: 'Test private gift', text: 'This message is exclusively synthetic test data.' },
+  content: { title: 'Test private gift', text: 'This message is exclusively synthetic test data. You made it through them all, Bunny.' },
   scenes: { letter: { title: 'Test letter', narration: 'A letter used to verify delivery.', choices: [] } },
 };
 

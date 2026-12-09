@@ -188,6 +188,8 @@ if (previewOnly) {
         if (touch) await open.tap();
         else await open.click();
         await page.getByRole('heading',{name:'Test private gift'}).waitFor();
+        assert.match(await page.locator('.er-finale-letter').textContent(), /You found your way to the final transmission, Bunny\./);
+        assert.doesNotMatch(await page.locator('.er-finale-letter').textContent(), /made it through them all/i);
         const recording = page.getByLabel('Wyatt’s original recording');
         await recording.waitFor();
         if (touch) {
@@ -207,6 +209,8 @@ if (previewOnly) {
         await by('Return to the archive').click();
         await by('Replay final transmission').click();
         await page.getByRole('heading',{name:'Test private gift'}).waitFor();
+        assert.match(await page.locator('.er-finale-letter').textContent(), /You found your way to the final transmission, Bunny\./);
+        assert.doesNotMatch(await page.locator('.er-finale-letter').textContent(), /made it through them all/i);
         await by('Close panel').click();
         await page.waitForTimeout(950);
         await page.evaluate(() => window.remount());
