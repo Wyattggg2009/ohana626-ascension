@@ -728,6 +728,7 @@ body:has(.er) .ohana-voice-dock{display:none!important}
  font-size:clamp(1.8rem,4vw,3rem);
 }
 .er .er-keepsake .er-micro {color:#b7d4a8}
+.er .er-keepsake .er-button--accent {color:#172b24}
 .er .er-game-scene:has(.er-keepsake) {
  background:radial-gradient(ellipse at 20% 15%,#274b38,#172b24 55%,#0f1f1a);
 }
@@ -761,7 +762,7 @@ body:has(.er) .ohana-voice-dock{display:none!important}
  border-radius:12px;
  background:#203c30;
 }
-.er-keepsake-letter {line-height:1.65}
+.er-keepsake-letter {font:400 1.02rem/1.65 Georgia,serif;white-space:pre-line}
 .er-keepsake-letter p:last-child,.er-keepsake-envelope p:last-child,.er-keepsake-cards p:last-child{margin-bottom:0}
 .er-keepsake-recording {margin-block:1rem}
 .er-keepsake-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
