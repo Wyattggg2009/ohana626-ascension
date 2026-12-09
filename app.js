@@ -134,8 +134,8 @@ function board(){
  shell('<div class="page-title"><div class="kicker">YOUR MEMORY COLLECTION / 20 STORY SPARKS</div><h1>Every world holds <span class="accent">a little magic.</span></h1><p>Restore an archive each day to earn one letter. Find bonus sparks and play the optional minigames for extra keepsakes.</p></div><div class="letter-grid">'+MISSIONS.map(m=>'<div class="'+(solved(m.id)?'lit':'')+'"><small>'+pad(m.id)+'</small><strong>'+(solved(m.id)?e(stamps['d'+m.id]||'?'):'?')+'</strong></div>').join('')+'</div>'+portalMap({canPlay:allow,completed:solved})+'<div class="section-title"><span>YOUR ADVENTURE JOURNAL</span></div><div class="cards">'+MISSIONS.map(mini).join('')+'</div>','/board')
 }
 
-function premiereCard(){
- return '<section class="sheet"><div class="kicker">DECEMBER 14 / ONE FINAL SURPRISE</div><h2>Your anniversary surprise</h2>'+countdownMarkup()
+function premiereCard(caseClosed=false){
+ return '<section class="sheet"'+(caseClosed?' data-oh-case-closed':'')+'><div class="kicker">'+(caseClosed?'CASE CLOSED':'DECEMBER 14 / ONE FINAL SURPRISE')+'</div><h2>'+(caseClosed?'One item not recovered':'Your anniversary surprise')+'</h2>'+countdownMarkup()
   +'<div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN DECEMBER 14 SURPRISE ↗</a></div></section>';
 }
 function vault(){
@@ -146,7 +146,7 @@ function vault(){
   +'<div class="sheet"><div class="kicker">TWENTY-LETTER MEMORY CIPHER</div><div class="letter-grid" style="margin:16px 0">'+letters+'</div>'
   +(unlocked?'<div class="success">FINAL VAULT UNSEALED ♡</div>':n>=20?'<p>Read all twenty stamps in day order. Remove spaces.</p><form id="vault-form" style="display:grid;gap:10px;max-width:420px;margin-top:16px"><input class="field" name="key" required maxlength="30" placeholder="Twenty-letter memory phrase"><button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>UNSEAL THE FINAL VAULT ↗</button></form>':'<p>Recover all twenty cases to activate the final cipher.</p>')+'</div>'
   +(vaultContent?'<section class="sheet"><div class="kicker">MESSAGE RECOVERED / FROM WYATT</div><h2>'+e(vaultContent.heading||'For Bella')+'</h2><p style="white-space:pre-wrap">'+e(vaultContent.letter||'')+'</p></section>':'')
-  +premiereCard(),'/vault');
+  +premiereCard(unlocked),'/vault');
 }
 function admin(){
  const p=profile(),n=count(),events=snapshot?.events||[];
@@ -192,7 +192,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=finale-copy-1').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=case-handoff-1').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
