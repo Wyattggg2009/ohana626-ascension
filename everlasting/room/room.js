@@ -130,6 +130,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!online) status('Offline · saved on this device');
     // No automatic speech on return, refresh or route remount. Start a new player's briefing only after a real gesture.
     firstVisit = !resuming && !save.value.history['voice-intro'];
+    if (!preview && firstVisit) setReadout('Please do not touch anything.', 'ONE ITEM NOT RECOVERED');
     bootTimer = setTimeout(() => room.classList.remove('er--boot'), motion() ? 0 : 1100);
     if (preview && finalePreview) {
       try {
@@ -661,6 +662,15 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     };
     frame(start);
   }
+  function finalHandoff(position) {
+    // Only a completed player room with an authorized final gift reaches this text.
+    if (preview || !path.complete || position !== 'letter') return '';
+    return '<section data-er-final-handoff aria-labelledby="er-handoff-title">' +
+      '<p class="er-micro">ITEM FOUND / OUTSIDE THE STORYBOOK</p>' +
+      '<h3 id="er-handoff-title">Open the envelope marked FOR BUNNY ONLY.</h3>' +
+      '<p>If you don’t have it yet, ask Wyatt.</p></section>';
+  }
+
   function finalBody(showGift = false, position = 'letter') {
     if (!gift || currentPanel !== 'finale') return;
     const art = '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
@@ -670,7 +680,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       content = '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
         html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
         (gift.content?.text ? '<p class="er-finale-letter">' + html(finaleLetter(gift.content.text)) + '</p>' : '') +
-        '<div data-er-audio></div>' +
+        '<div data-er-audio></div>' + finalHandoff(position) +
         (scene ? '<h3 tabindex="-1" data-er-finale-scene>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' : '') +
         (scene?.choices?.length ? '<div class="er-actions">' + scene.choices.map(([label, id]) =>
           action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +

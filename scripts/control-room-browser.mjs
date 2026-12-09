@@ -95,6 +95,8 @@ if (previewOnly) {
         const room = page.getByRole('main', { name:'Project Everlasting control room' });
         await room.waitFor();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+        if (liveFixture) assert.match(await page.locator('[data-er-readout]').textContent(), /ONE ITEM NOT RECOVERED/);
+        assert.equal(await page.locator('[data-er-final-handoff]').count(), 0);
         const layout = await page.evaluate(() => {
           const screen = document.querySelector('.er-screen').getBoundingClientRect();
           const red = document.querySelector('.er-red').getBoundingClientRect();
@@ -177,6 +179,7 @@ if (previewOnly) {
         await by('Connect final transmission').click();
         await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
         await page.locator('[data-er-final-monitor]').waitFor();
+        assert.equal(await page.locator('[data-er-final-handoff]').count(), 0, 'Handoff stays hidden until the authorized gift is opened');
         const open = by('Open Wyatt’s transmission');
         if (touch) {
           assert(await open.evaluate(button => {
@@ -190,6 +193,12 @@ if (previewOnly) {
         await page.getByRole('heading',{name:'Test private gift'}).waitFor();
         assert.match(await page.locator('.er-finale-letter').textContent(), /You found your way to the final transmission, Bunny\./);
         assert.doesNotMatch(await page.locator('.er-finale-letter').textContent(), /made it through them all/i);
+        const handoff = page.locator('[data-er-final-handoff]');
+        assert.equal(await handoff.count(), Number(liveFixture), 'Handoff is visible only for the live, completed room');
+        if (liveFixture) assert(await handoff.evaluate(node => {
+          const bounds = node.getBoundingClientRect();
+          return bounds.height > 0 && bounds.left >= 0 && bounds.right <= innerWidth;
+        }), name + ' handoff must fit the viewport');
         const recording = page.getByLabel('Wyatt’s original recording');
         await recording.waitFor();
         if (touch) {
@@ -209,6 +218,7 @@ if (previewOnly) {
         await by('Return to the archive').click();
         await by('Replay final transmission').click();
         await page.getByRole('heading',{name:'Test private gift'}).waitFor();
+        assert.equal(await handoff.count(), Number(liveFixture), 'Replay preserves the same live-only handoff');
         assert.match(await page.locator('.er-finale-letter').textContent(), /You found your way to the final transmission, Bunny\./);
         assert.doesNotMatch(await page.locator('.er-finale-letter').textContent(), /made it through them all/i);
         await by('Close panel').click();
@@ -351,7 +361,10 @@ if (previewOnly) {
           return {auth:{getSession:async()=>({data:{session:{user:{id:'app-fixture-'+role}}}})},
             storage:{from(){return {createSignedUrl:async()=>({data:{signedUrl:location.origin+'/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3'}})}}},
             async rpc(name,{p_action,p_data}={}){
-              if(name==='ohana_state') return {data:{role,season_version:20,profile:{solved_days:[]}}};
+              if(name==='ohana_state') {
+                const done=new URLSearchParams(location.search).has('fixture-vault');
+                return {data:{role,season_version:20,profile:{solved_days:done?Array.from({length:20},(_,i)=>i+1):[],vault_unlocked:done}}};
+              }
               if(name!=='ohana_room') return {data:{}};
               const fixture=await import(location.origin+'/scripts/room-fixtures.mjs');
               configured??=fixture.sampleConfig(true);backend??=fixture.fixtureBackend(configured);
@@ -375,7 +388,15 @@ if (previewOnly) {
         await page.getByRole('heading',{name:'Final transmission available'}).waitFor();
         await page.getByRole('button',{name:'Open Wyatt’s transmission'}).tap();
         await page.getByLabel('Wyatt’s original recording').waitFor();
+        assert.equal(await page.locator('[data-er-final-handoff]').count(), 0, 'Director rehearsal never shows the real handoff');
       } else {
+        await page.goto(entry.href + '#/vault');
+        await page.getByRole('heading',{name:'Your anniversary surprise'}).waitFor();
+        assert.equal(await page.locator('[data-oh-case-closed]').count(), 0);
+        await page.goto(entry.href + '?fixture-vault=1#/vault');
+        await page.getByRole('heading',{name:'One item not recovered'}).waitFor();
+        await page.locator('[data-oh-case-closed] [data-premiere-countdown]').waitFor();
+        assert.equal(await page.locator('[data-er-final-handoff]').count(), 0);
         await page.goto(entry.href + '#/everlasting/anniversary');
         await page.getByRole('main',{name:'Project Everlasting control room'}).waitFor().catch(async error => {
           throw new Error('Page: ' + (await page.locator('body').innerText()).slice(0,500) + '\nScript errors: ' + appErrors.join(', '), { cause: error });
