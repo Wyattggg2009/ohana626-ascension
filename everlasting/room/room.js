@@ -1,4 +1,4 @@
-import { nextFieldNote } from './field-notes.js?v=1';
+import { nextFieldNote, fieldNoteSpeech } from './field-notes.js?v=2';
 import { createGiftLink } from './gift-watch.js?v=2';
 import { sectionProgress, progressLabels } from './progress-index.js?v=1';
 import { roomArt, roomTitle, hardwareArt } from './room-art.js?v=hardware-5';
@@ -8,7 +8,7 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=studio-2';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=field-7';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, labelled, shell } from './view.js?v=cinematic-3';
@@ -48,10 +48,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const count = () => Object.keys(found()).length;
   const status = text => { if (active && room) get('[data-er-save]').textContent = text; };
   let voiceDetail = '';
+  let displayedFieldNote = null;
   const voiceStatus = text => {
     voiceDetail = text;
     const display = active && body?.querySelector('[data-er-voice-status]');
     if (display) display.textContent = text;
+    const noteStatus = active && body?.querySelector('[data-er-note-status]');
+    if (noteStatus) noteStatus.textContent = narrator?.current?.privateScope === 'field-note' ? text : '';
   };
   const setCaption = text => {
     captionText = text;
@@ -343,8 +346,11 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function fieldNoteMarkup(previous){
     const note=nextFieldNote(registry,found(),previous,save.value.room,config.controls);
-    if(!note)return '<aside class="er-field-note"><small>FACILITY 626 / FIELD NOTE</small><h3>All optional records recovered!</h3><p>Every optional ending in this archive has been discovered. The final transmission follows its own story path.</p></aside>';
-    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p><details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>'+(note.destination?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
+    displayedFieldNote=note;
+    const voiceButton='<button type="button" class="er-note-play" data-er="voice-note">▶ Hear George’s clue</button><p class="er-note-status" data-er-note-status role="status"></p>';
+
+    if(!note)return '<aside class="er-field-note"><small>FACILITY 626 / FIELD NOTE</small><h3>All optional records recovered!</h3><p>Every optional ending in this archive has been discovered. The final transmission follows its own story path.</p>'+voiceButton+'</aside>';
+    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p>'+voiceButton+'<details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>'+(note.destination?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
   }
   function latestFieldNote(){
     const latest=registry.filter(e=>Object.hasOwn(found(),e.id)).sort((a,b)=>String(found()[b.id]).localeCompare(String(found()[a.id]))||b.number-a.number)[0];
@@ -383,7 +389,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
     sound.cue('ending');
     // Discoveries speak once; viewing a previously discovered record is silent unless replay is requested.
-    if (!replay) sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
+    if (!replay) {
+      sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
+      if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
+    }
   }
 
   function interact(type, value) {
@@ -745,6 +754,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'settings': settings(); break;
       case 'voice-opening': narrator.enqueue(opening, { priority: 5, replace: true }); break;
       case 'voice-test': narrator.enqueue('The narrator has been given a microphone. This was a mistake.', { priority: 5, replace: true }); break;
+      case 'voice-note': {
+        if (!preferences.voice || !preferences.master || !preferences.narration) {
+          const status=body.querySelector('[data-er-note-status]');
+          if(status)status.textContent='Narration is muted. Enable it in Settings; the written clue remains available.';
+        } else narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 5, replace: true, privateScope: 'field-note' });
+        break;
+      }
       case 'voice-ending': {
         const ending = registry.find(e => e.id === record);
         if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, privateScope: 'ending' });
