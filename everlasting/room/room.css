@@ -600,3 +600,32 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 .er[data-motion=reduce] .er-cinema-tank i,.er[data-motion=reduce] .er-energized>.er-built-art{animation:none!important}
 @media(max-width:900px){.er-cinema-facility{grid-template-columns:minmax(0,1fr)}.er-cinema-left,.er-cinema-right{position:static;display:none}.er-cinema-rail .er-brand-mark{display:none}.er-cinema-rail .er-rail-right{font-size:.55rem}.er-cinema-nav button{padding:5px}}
 @media(max-width:520px){.er .er-cinema-rail{padding:3px;gap:3px;min-height:32px}.er-cinema-rail .er-brand strong{font-size:13px}.er-cinema-rail .er-brand small{font-size:.42rem}.er-cinema-nav{gap:2px}.er .er-cinema-nav button{padding:5px 4px;font-size:.55rem}.er-cinema-rail .er-rail-right{display:none}.er .er-cinema-scene-rail{padding:7px;gap:5px}.er-scene-nav{order:3;width:100%;justify-content:space-between}.er-scene-nav button{flex:1}.er .er-cinema-facility .er-hardware-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.er-cinema-deck{gap:4px;padding:5px}.er .er-cinema-deck button{font-size:.52rem;min-height:65px}.er-cinema-deck button i{width:30px;height:30px}.er-cinema-activate i{width:42px!important;height:42px!important}.er-cinema-switch i::after{width:8px;left:7px;height:17px}.er-cinema-dial i::after{inset:4px}.er-cinema-hud{font-size:.65rem}}
+
+/* Chamber previews fill their frame instead of occupying a legacy 1/3-width grid cell. */
+.er .er-cinema-facility .er-hardware.er-chamber-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-width:0;width:100%;padding:0;border:2px solid #4bd0e6;border-bottom:4px solid #1d738c;background:#0b1e2c;border-radius:4px;overflow:hidden}
+.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face{display:block!important;position:relative;grid-template-columns:none;grid-template-rows:none;gap:0;align-self:stretch;width:100%;height:auto;min-width:0;aspect-ratio:16/9;padding:0;margin:0;border:0;border-radius:0;overflow:hidden;background:#0b1b25;box-shadow:none;flex:none}
+.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face::before,.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face::after{display:none!important;content:none!important}
+.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face>svg.er-built-art{display:block!important;position:absolute;inset:0;width:100%!important;height:100%!important;min-width:100%;max-width:none!important;max-height:none!important;margin:0;padding:0;object-fit:contain;grid-area:auto}
+.er .er-cinema-facility .er-hardware.er-chamber-card>b{display:flex;align-items:center;justify-content:center;flex:1;width:100%;min-height:42px;margin:0;padding:8px 4px;text-align:center;overflow-wrap:anywhere}
+.er .er-cinema-facility .er-hardware-grid{align-items:stretch;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.er-section-progress{display:flex;flex-direction:column;gap:5px;min-width:0;color:#c8e4ed;font:600 .69rem/1.2 var(--mono)}
+.er-section-progress>span{display:flex;align-items:baseline;gap:5px;justify-content:flex-end}
+.er-section-progress [data-progress-value]{color:#9beaff;font:700 .8rem/1.2 var(--mono);white-space:nowrap}
+.er-section-progress small{font-size:.59rem;color:#94bac8}
+.er-section-progress progress{display:block;width:100%;height:6px;appearance:none;border:0;border-radius:3px;overflow:hidden;background:#203a48;accent-color:#39d0e9}
+.er-section-progress progress::-webkit-progress-bar{background:#203a48;border-radius:3px}
+.er-section-progress progress::-webkit-progress-value{background:linear-gradient(90deg,#2887bc,#66e8ee);border-radius:3px}
+.er-section-progress progress::-moz-progress-bar{background:#54d9ec}
+.er-section-progress.is-complete [data-progress-value]{color:#a9f3b4}
+.er-section-progress.is-complete progress{accent-color:#80e4aa}
+.er-section-progress.is-complete progress::-webkit-progress-value{background:#80e4aa}
+.er .er-hardware>.er-section-progress{width:100%;padding:7px 8px 9px;margin-top:auto;border-top:1px solid #315466;background:#0a1c29}
+.er .er-hardware>.er-section-progress>span{justify-content:center}
+.er-section-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0 12px}
+.er-section-heading>.er-micro{color:#9ae7f4!important;margin:0;font-weight:bold}
+.er-section-heading>.er-section-progress{flex:0 0 min(125px,40%);}
+.er-progress-overview{margin:12px 0 20px;padding:12px;border:1px solid #426b80;background:#081c2b;box-shadow:inset 0 0 16px #122d3c}
+.er .er-progress-overview h3{margin:0 0 10px;color:#b4f2fa;font:700 .84rem var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.er-progress-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+.er-progress-row{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0;padding:9px;border:1px solid #2d4d60;background:#102837;color:#c7e1ea;font:600 .7rem/1.3 var(--mono)}
+@media(max-width:520px){.er .er-cinema-facility .er-hardware-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.er .er-cinema-facility .er-hardware.er-chamber-card>b{min-height:38px;font-size:.64rem}.er-section-heading{align-items:flex-start}.er-section-progress small{font-size:.53rem}.er-progress-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
