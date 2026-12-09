@@ -319,7 +319,17 @@ async function click(btn){const action=btn.dataset.act;if(action==='logout'){win
 }
 root.addEventListener('submit',async ev=>{const form=ev.target.closest('form');if(!form||form.closest('.ev,.er'))return;ev.preventDefault();if(busy)return;busy=true;const submitButton=form.querySelector('[type=submit]');if(submitButton)submitButton.disabled=true;try{await submit(form)}catch(err){console.error(err);if(!snapshot){loginError=err.message||String(err);login()}else{alertMsg(err.message||String(err),true);render()}}finally{busy=false;if(submitButton?.isConnected)submitButton.disabled=false}});
 root.addEventListener('click',async ev=>{const shareBtn=ev.target.closest('[data-share]');if(shareBtn){await handleLiveShare(shareBtn.dataset.share);return}const btn=ev.target.closest('[data-act]');if(!btn||busy)return;busy=true;try{await click(btn)}catch(err){console.warn(err);alertMsg(err.message||String(err),true);render()}finally{busy=false}});
-window.addEventListener('hashchange',()=>{render();if(snapshot){if(!isEverlasting(url()))window.OHANA_VOICE?.route(url());if(!isEverlasting(url()))notifyLiveRoute(url());if(role()==='player'&&prepared()&&!isEverlasting(url()))rpc('ohana_track',{p_page:url()}).catch(()=>{})}});
+window.addEventListener('hashchange',()=>{
+ render();
+ const path=url();
+ if(!snapshot||isEverlasting(path))return;
+ if(role()==='player'&&root.querySelector('.ohana-player-shell')){
+  window.scrollTo({top:0,behavior:'instant'});
+ }
+ window.OHANA_VOICE?.route(path);
+ notifyLiveRoute(path);
+ if(role()==='player'&&prepared())rpc('ohana_track',{p_page:path}).catch(()=>{});
+});
 async function boot(){
  const publicEvent=()=>{
   const path=url();
