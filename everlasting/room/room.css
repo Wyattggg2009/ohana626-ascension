@@ -631,3 +631,13 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 @media(max-width:520px){.er .er-cinema-facility .er-hardware-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.er .er-cinema-facility .er-hardware.er-chamber-card>b{min-height:38px;font-size:.64rem}.er-section-heading{align-items:flex-start}.er-section-progress small{font-size:.53rem}.er-progress-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .er-world-progress{width:min(100%,300px);margin:15px auto 0;padding:9px 14px;background:#0a1e2bea;border:1px solid #4c8a9c;pointer-events:auto}.er-world-progress .er-section-progress>span{justify-content:center}
+
+/* Every destination, including a section containing only one machine, occupies a normal tile. */
+.er .er-cinema-facility .er-hardware-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));align-items:stretch}
+.er .er-cinema-facility .er-hardware.er-chamber-card{max-width:240px;min-height:0;align-self:stretch}
+.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face{transform:none!important;display:block!important;grid-template-columns:none!important;aspect-ratio:16/9;width:100%!important;height:auto!important;background:#142c39;border-radius:0;flex:none}
+.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face>svg{position:absolute;inset:0;width:100%!important;height:100%!important}
+.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face::after,.er .er-cinema-facility .er-hardware.er-chamber-card>.er-hardware-face::before{display:none!important;content:none!important}
+.er .er-cinema-facility .er-hardware.er-chamber-card>b{background:linear-gradient(110deg,#103342,#0a1a28);color:#daf5fb;border-top:1px solid #4bc5dd;min-height:38px}
+.er .er-cinema-facility .er-service-board>.er-actions{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));align-items:stretch;gap:10px}
+@media(max-width:520px){.er .er-cinema-facility .er-hardware-grid,.er .er-cinema-facility .er-service-board>.er-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.er .er-cinema-facility .er-hardware.er-chamber-card{max-width:none}}
