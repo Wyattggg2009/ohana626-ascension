@@ -629,3 +629,5 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 .er-progress-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
 .er-progress-row{display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0;padding:9px;border:1px solid #2d4d60;background:#102837;color:#c7e1ea;font:600 .7rem/1.3 var(--mono)}
 @media(max-width:520px){.er .er-cinema-facility .er-hardware-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.er .er-cinema-facility .er-hardware.er-chamber-card>b{min-height:38px;font-size:.64rem}.er-section-heading{align-items:flex-start}.er-section-progress small{font-size:.53rem}.er-progress-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.er-world-progress{width:min(100%,300px);margin:15px auto 0;padding:9px 14px;background:#0a1e2bea;border:1px solid #4c8a9c;pointer-events:auto}.er-world-progress .er-section-progress>span{justify-content:center}
