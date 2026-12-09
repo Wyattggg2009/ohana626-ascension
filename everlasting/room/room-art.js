@@ -93,3 +93,19 @@ export function roomArt(skin, immersive=false){
  return '<svg class="er-built-art" viewBox="0 0 320 180" '+(immersive?'preserveAspectRatio="xMidYMid slice" ':'')+'aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+defs+rect(0,0,320,180,'url(#'+id+'-wall)','none')+rect(7,7,306,128,wall,accent,3)+trim+path('M0 137h320v43H0Z','#252e2b','none')+dots(7,i=>line(160+(i-3)*23,137,160+(i-3)*62,180,'#435047',1))+line(0,151,320,151,'#546056',1)+line(0,169,320,169,'#435047',1)+draw()+(fixtures[skin]?.()||'')+rect(0,0,320,180,'url(#'+id+'-light)','none')+rect(2,2,316,176,'none',accent,2)+'</svg>';
 }
 export function roomTitle(skin){return rooms[skin]?.[2]||''}
+
+const localArt={
+ keypad:()=>rect(99,21,122,138,'#526878','#95b2b9',6)+rect(111,30,98,27,'#143e48','#64ced7',3)+dots(12,i=>rect(112+(i%3)*32,67+Math.floor(i/3)*21,26,16,'#879995','#c2d0c0',2)),
+ dial:()=>rect(65,38,190,108,'#3d5360','#9aadb2',5)+screen(78,48,164,41)+gear(160,114,22)+dots(5,i=>circle(86+i*12,120,3,blue,'none')),
+ wire:()=>rect(54,29,212,125,'#293b47','#8da5a8',4)+dots(4,i=>{const x=88+i*48,col=['#d8a74f','#78bde5','#92c28a','#d99ab9'][i];return circle(x,48,9,metal,light)+path('M'+x+' 57v50q0 18 13 18','none',col,9)+circle(x+13,126,8,dark,light)}),
+ note:()=>rect(85,15,150,146,'#b59e73','#e5caa0',3)+dots(9,i=>line(99,43+i*11,218-(i%3)*12,43+i*11,'#78674c',2))+rect(130,20,60,12,'#6d766c',light,2),
+ credits:()=>rect(64,42,192,96,'#74684d','#d7bd82',5)+dots(4,i=>circle(76+(i%2)*168,54+Math.floor(i/2)*72,4,'#d0ba87'))+circle(160,85,23,'#a38c52',gold)+path('M160 65l6 13 15 2-11 11 3 15-13-7-13 7 3-15-11-11 15-2Z','#e6c47a','#665631',1)+line(107,117,213,117,'#d4bd89',2),
+ cup:()=>ellipse(160,146,74,13,'#465b60')+ellipse(218,91,27,28,'#b3b8a0',light)+ellipse(218,91,15,17,'#273c47')+path('M107 47h93l-10 84q-37 17-73 0Z','#d3c8ab','#f2ddad',2)+ellipse(153,48,47,12,'#5b4936',light)+path('M144 35q-10 -15 4 -25m17 25q10 -15-4 -25','none','#bccfd0',2),
+ 'relay-unit':()=>rect(46,29,228,122,'#415561','#96b5b3',5)+dots(4,i=>rect(57+i*52,43,43,83,'#1c3037','#648f9a',3)+circle(78+i*52,57,6,i===0?'#8dffb0':'#6d7771',light)+rect(68+i*52,76,22,38,'#7b937f',light,2))+line(60,137,260,137,blue,2),
+ dossier:()=>rect(74,42,178,112,'#886a40','#c9a76c',5)+rect(81,34,156,109,'#b49c6f','#d1bd86',3)+rect(94,26,151,105,'#d7c7a2','#a79a77',2)+rect(106,41,78,14,'#7d8e89')+dots(5,i=>line(107,67+i*9,228-(i%2)*19,67+i*9,'#8a7f66',2))+rect(191,40,38,22,'#9b7867'),
+ switchboard:()=>rect(37,20,246,137,'#455563','#8aa1ac',5)+screen(51,30,218,49)+dots(8,i=>rect(55+i*27,88,21,39,'#20333c','#738d95',2)+line(65+i*27,99,70+i*27,111,'#c0b69a',5)+circle(65+i*27,119,3,i%2?blue:gold,'none'))+dots(7,i=>circle(66+i*30,140,4,'#8ed8d2','none'))
+};
+export function hardwareArt(id){
+ const draw=localArt[id]||localArt.switchboard;
+ return '<svg class="er-built-art" viewBox="0 0 320 180" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">'+rect(0,0,320,180,'#142c39','none')+rect(8,8,304,164,'#203743','#506e7c',4)+draw()+rect(2,2,316,176,'none','#426b7d',2)+'</svg>';
+}
