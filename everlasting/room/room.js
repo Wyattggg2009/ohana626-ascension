@@ -296,11 +296,21 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
     setMonitor(ending);
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
-    layer('outcome', 'Record ' + numbered(ending.number), '<article class="er-outcome">' + art +
+    const resultMarkup = '<article class="er-outcome">' + art +
       '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
       '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' +
-      '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>');
-    const canvas = body.querySelector('canvas'), context = canvas.getContext('2d');
+      '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>';
+    const worldRecord = !replay && currentPanel === 'mechanism' && !dialog.hidden ? body.querySelector('[data-er-world-record]') : null;
+    if (worldRecord) {
+      haltAnimation();
+      worldRecord.hidden = false;
+      worldRecord.innerHTML = resultMarkup;
+      body.querySelector('[data-er-mechanism-status]').textContent = 'RECORD ' + numbered(ending.number) + ' RECOVERED';
+      worldRecord.scrollIntoView({block:'nearest',behavior:motion()?'instant':'smooth'});
+    } else {
+      layer('outcome', 'Record ' + numbered(ending.number), resultMarkup);
+    }
+    const canvas = (worldRecord || body).querySelector('canvas'), context = canvas.getContext('2d');
     if (context) {
       const start = performance.now();
       let previous = -Infinity;
@@ -402,7 +412,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
     if (control && control.skin && roomArt(control.skin)) {
       const selected = panelValues(r, control);
-      const controls = control.groups.map((g, i) => '<section class="er-instrument" data-equipment-group="'+i+'"><span class="er-instrument-label">'+html(g.label)+'</span><output data-er-option="'+i+'" aria-live="polite">'+html(selected[i])+'</output><div class="er-instrument-handles">'+action('−','rotate','data-index="'+i+'" data-value="-1" aria-label="Previous '+html(g.label)+'"','er-instrument-step')+'<button type="button" class="er-instrument-knob" data-er="rotate" data-index="'+i+'" data-value="1" aria-label="Turn '+html(g.label)+'"><i></i></button>'+action('+','rotate','data-index="'+i+'" data-value="1" aria-label="Next '+html(g.label)+'"','er-instrument-step')+'</div><div class="er-instrument-slots">'+g.options.map(option=>'<button type="button" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'" title="'+html(option)+'" aria-label="'+html(option)+'"><i></i><span>'+html(option)+'</span></button>').join('')+'</div></section>').join('');
+      const controls = control.groups.map((g, i) => '<section class="er-instrument" data-equipment-group="'+i+'"><span class="er-instrument-label">'+html(g.label)+'</span><output data-er-option="'+i+'" aria-live="polite">'+html(selected[i])+'</output><div class="er-instrument-handles">'+action('−','rotate','data-index="'+i+'" data-value="-1" aria-label="Previous '+html(g.label)+'"','er-instrument-step')+'<button type="button" class="er-instrument-knob" data-er="rotate" data-index="'+i+'" data-er-detent="'+i+'" data-value="1" style="--detent:'+(g.options.length>1?-135+Math.max(0,g.options.indexOf(selected[i]))*270/(g.options.length-1):0)+'deg" aria-label="Turn '+html(g.label)+'"><i></i></button>'+action('+','rotate','data-index="'+i+'" data-value="1" aria-label="Next '+html(g.label)+'"','er-instrument-step')+'</div><div class="er-instrument-slots">'+g.options.map(option=>'<button type="button" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'" title="'+html(option)+'" aria-label="'+html(option)+'"><i></i><span>'+html(option)+'</span></button>').join('')+'</div></section>').join('');
       const activate = '<button type="button" class="er-world-actuator" data-er="commit" data-source="'+html(id)+'" aria-label="'+html(control.submit || 'Activate module')+'"><i></i><span>'+html(control.submit || 'Activate module')+'</span></button>';
       const environment = '<div class="er-world-stage" data-skin="'+html(control.skin)+'">'+roomArt(control.skin)+'<div class="er-world-vignette"></div><div class="er-world-floor"><div class="er-world-console">'+controls+activate+'</div><p class="er-world-status" data-er-mechanism-status role="status">SYSTEM READY</p></div></div><div class="er-world-record" data-er-world-record hidden></div><button class="er-world-exit" type="button" data-er="service">← Return to corridor</button>';
       layer('mechanism',control.label,environment,id);
