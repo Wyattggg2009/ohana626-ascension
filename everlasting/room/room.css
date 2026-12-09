@@ -513,3 +513,11 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 .er-equipment-zone .er-hardware[data-skin]:has(.er-built-art) .er-hardware-face{border:0;border-bottom:4px solid #79826b;aspect-ratio:16/9}
 .er-equipment-zone .er-hardware[data-skin]:has(.er-built-art)>b{width:100%;padding:10px;background:#222c24;text-transform:uppercase;letter-spacing:.04em}
 @media(max-width:650px){.er-world-stage{min-height:calc(100svh - 62px)}.er-world-stage>.er-built-art{height:55%;object-fit:cover}.er-world-floor{padding:clamp(210px,41vh,350px) 9px 12px}.er-world-console{padding:9px;gap:7px;border-bottom-width:7px}.er-instrument{flex:1 1 132px;padding:7px;gap:5px}.er .er-instrument-knob{width:48px;height:48px}.er-instrument-knob i{height:17px;transform-origin:50% 17px}.er .er-world-actuator{flex:1 1 100%;min-height:80px;flex-direction:row}.er-world-actuator i{width:45px;height:45px}.er-equipment-zone .er-hardware-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.er-equipment-zone .er-hardware[data-skin]:has(.er-built-art){border-width:4px}.er-world-record{margin:10px}}
+
+/* The machine can be operated directly from the scene, with a touch/keyboard target. */
+.er .er-world-machine{position:absolute;top:clamp(54px,14vh,145px);left:50%;transform:translateX(-50%);width:clamp(95px,23vw,250px);height:clamp(110px,27vh,245px);background:transparent;border:1px solid transparent;border-radius:12px;display:flex;align-items:flex-end;justify-content:center;padding:8px;color:#f4e9c7;z-index:1;box-shadow:none}
+.er .er-world-machine span{font:700 .7rem/1.25 var(--mono);text-shadow:0 2px 4px #000;background:#17251de0;border:1px solid #91a080;border-radius:3px;padding:6px 10px;opacity:.85}
+.er .er-world-machine:hover,.er .er-world-machine:focus-visible{border-color:#d4d9a899;background:#e3edb90d;outline:none;box-shadow:inset 0 0 22px #c8e7a51a}
+.er-world-floor{position:relative;z-index:2;pointer-events:none}
+.er-world-console,.er-world-status{pointer-events:auto}
+@media(max-width:650px){.er .er-world-machine{top:40px;height:clamp(100px,23vh,170px);width:38vw}}
