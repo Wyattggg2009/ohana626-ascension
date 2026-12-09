@@ -170,7 +170,7 @@ export class RoomNarrator {
       synthesisUnavailable();
     }
     };
-    if (item.privateScope && this.resolveRecording) {
+    if (item.privateScope && item.privateScope !== 'field-note' && this.resolveRecording) {
       this.onStatus('Preparing George’s recording.');
       let settled = false;
       const finish = url => {
@@ -182,6 +182,8 @@ export class RoomNarrator {
       Promise.resolve().then(()=>this.resolveRecording(item.text,item.privateScope)).then(finish,()=>finish(null));
     } else synthesize();
     };
+    // Field notes are dynamically selected; use the same local George voice even when the fixed studio library is active.
+    if (item.privateScope === 'field-note') return legacy();
     const studio = this.resolveRecording?.studio;
     if (!studio) return legacy();
     let settled=false;
