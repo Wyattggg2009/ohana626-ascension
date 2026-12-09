@@ -22,7 +22,7 @@ export const labelled = (name, body) => '<label class="er-field"><span>' + html(
 export function shell(preview) {
   return `<main class="er er--boot" aria-label="Project Everlasting control room">
     <div class="er-scenery">
-      <header class="er-rail"><div class="er-brand"><span class="er-brand-mark" aria-hidden="true">O</span><span>OHANA INDUSTRIES</span></div><span class="er-rail-right">${preview ? 'Director rehearsal' : 'Facility 626'}</span></header>
+      <header class="er-rail er-cinema-rail"><div class="er-brand"><span class="er-brand-mark" aria-hidden="true">✿</span><span><strong>OHANA-626</strong><small>// EVERLASTING PREMIERE</small></span></div><nav class="er-cinema-nav" aria-label="Facility navigation"><button type="button" data-er="close" aria-current="page">Command</button><button type="button" data-er="service" data-er-destinations disabled aria-label="Access chambers">Chambers <small data-er-access>LOCKED</small></button><button type="button" data-er="archive" aria-label="Open record archive">Endings</button></nav><span class="er-rail-right"><span>${preview ? 'DIRECTOR / REHEARSAL' : 'BUNNY / FACILITY 626'}<small>DECEMBER 14 · PREMIERE</small></span></span></header>
       <div class="er-light-fixture" aria-hidden="true"><div class="er-tube"></div></div>
       <div class="er-station">
         <div class="er-aside">
@@ -41,7 +41,7 @@ export function shell(preview) {
               <div class="er-monitor-edge"><span>PHOSPHOR TERMINAL / TYPE 06</span><button type="button" data-er="inspect" data-source="monitor" aria-label="Inspect monitor corner">SER</button></div>
             </div>
             <div class="er-right-deck">
-              <div class="er-button-well"><small>PRIMARY INPUT</small><div class="er-red-base"><button type="button" class="er-red" data-er="red" aria-label="Press the red button"></button></div><small>MANUAL ACTUATOR</small></div>
+              <div class="er-button-well"><small>PRIMARY INPUT</small><div class="er-red-base"><button type="button" class="er-red" data-er="red" aria-label="Press the red button"></button></div><small>ACTIVATE / MANUAL</small></div>
               <div class="er-right-tools"><button type="button" class="er-speaker" data-er="inspect" data-source="speaker" aria-label="Inspect the speaker"><span aria-hidden="true"></span></button><button type="button" class="er-alarm" data-er="inspect" data-source="light" aria-label="Inspect the emergency light"><span aria-hidden="true"></span></button></div>
             </div>
           </div>
@@ -58,11 +58,11 @@ export function shell(preview) {
       <footer class="er-footer">
         ${action('Record archive', 'archive', '', 'er-archive-link')}
         <p class="er-caption" data-er-caption role="status"></p>
-        <span class="er-chips"><b data-er-count>000</b> / ${TOTAL_ENDINGS}<br><span data-er-save>Local archive</span></span>
+        <span class="er-chips"><small>ENDINGS DISCOVERED</small><b data-er-count>000</b> / ${TOTAL_ENDINGS}<br><span data-er-save>Local archive</span></span>
       </footer>
     </div>
     <section class="er-layer er-game-scene" data-er-scene hidden aria-labelledby="er-layer-title">
-      <header class="er-layer-head"><h2 id="er-layer-title" tabindex="-1"></h2>${action('← Back to room', 'close', 'aria-label="Close panel"', 'er-close')}</header>
+      <header class="er-layer-head er-cinema-scene-rail"><div class="er-scene-identity"><small>OHANA-626 // EVERLASTING</small><h2 id="er-layer-title" tabindex="-1"></h2></div><nav class="er-scene-nav" aria-label="Scene navigation"><button type="button" data-er="service" data-er-scene-destinations disabled aria-label="Return to destinations">Chambers</button><button type="button" data-er="archive" aria-label="Open ending records">Endings</button><button type="button" data-er="settings" aria-label="Scene settings">Settings</button></nav>${action('← Back to room', 'close', 'aria-label="Close panel"', 'er-close')}</header>
       <section class="er-layer-body" data-er-body></section><p class="er-caption er-modal-caption" data-er-layer-caption role="status"></p>
     </section>
   </main>`;
