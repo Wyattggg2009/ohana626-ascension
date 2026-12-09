@@ -1,3 +1,4 @@
+import { createGiftLink } from './gift-watch.js?v=1';
 import { sectionProgress, progressLabels } from './progress-index.js?v=1';
 import { roomArt, roomTitle, hardwareArt } from './room-art.js?v=hardware-5';
 import { html, easternTime } from '../ui.js';
@@ -39,6 +40,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let archive = { category: 'all', sort: 'number', search: '', hint: '' };
   let openedAt = 0, hintShown = false, firstVisit = false, returnFocus;
   const cleanups = [];
+  let giftLink, shareStatus={message:'Private / not sharing',active:false,code:''};
 
   const get = selector => room.querySelector(selector);
   const found = () => save.value.found;
@@ -118,6 +120,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client));
     sound = new RoomSound(() => preferences);
 
+    if(!preview) installGiftShare();
     changePreferences();
     renderCounters();
     if (!online) status('Offline · saved on this device');
@@ -133,6 +136,30 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     } else armIdle();
   }
 
+  function installGiftShare(){
+    const ui=document.createElement('div');ui.className='er-gift-share-bar';
+    ui.innerHTML='<span data-gift-state role="status">Private / not sharing</span><button type="button" data-er="gift-share">Live gift view</button><button type="button" data-er="gift-stop" hidden>Stop sharing</button>';
+    room.prepend(ui);
+    giftLink=createGiftLink(client,'player',{snapshot:()=>{
+      const control=config.controls.find(c=>c.id===currentSub);
+      const scene=currentPanel==='finale'?'Final transmission':currentPanel==='outcome'?'Ending discovered':currentPanel==='mechanism'?(control?.label||'Local equipment'):currentPanel==='prop'?'Inspecting equipment':({service:'Destination chambers',archive:'Ending archive',relay:'Transmission circuit',memories:'Memory dossier',settings:'Settings',share:'Sharing settings'}[currentPanel]||'Main control room');
+      return {scene,skin:currentPanel==='mechanism'?control?.skin||'':'',count:count()+Number(Boolean(path?.complete)),power:save.value.room.power,open:save.value.room.open};
+    },onStatus:s=>{shareStatus=s;updateGiftShare();}});
+  }
+  function updateGiftShare(){
+    if(!room)return;
+    const state=room.querySelector('[data-gift-state]');if(!state)return;
+    state.textContent=shareStatus.active?'LIVE GIFT VIEW ON':shareStatus.connecting?'Connecting…':'Private / not sharing';
+    room.querySelector('.er-gift-share-bar [data-er="gift-stop"]').hidden=!(shareStatus.active||shareStatus.connecting);
+    const code=body?.querySelector('[data-gift-code]');if(code)code.textContent=shareStatus.code||'—';
+    const message=body?.querySelector('[data-gift-message]');if(message)message.textContent=shareStatus.message;
+    const start=body?.querySelector('[data-er="gift-start"]');if(start)start.disabled=Boolean(shareStatus.active||shareStatus.connecting);
+  }
+  function giftShare(){
+    if(preview||!giftLink)return;
+    layer('share','Live gift view','<section class="er-watch-box"><h3>Enjoy the gift together</h3><p>Choose to let Wyatt view your current OHANA game scene and ending count in near real time. This never captures your screen, messages, typed answers, private letter, camera, microphone or other apps. Sharing lasts only until you stop or leave this game. Give the private code only to Wyatt.</p><div class="er-watch-actions"><button type="button" data-er="gift-start">Start sharing my game view</button><button type="button" data-er="gift-stop">Stop sharing</button><button type="button" data-er="gift-copy">Copy private code</button></div><p>Private session code: <strong data-gift-code>—</strong></p><p data-gift-message role="status"></p></section>');
+    updateGiftShare();
+  }
   function progressMarkup(kind, key, progress) {
     const p = progress[kind]?.[key] || {done:0,total:0};
     return '<span class="er-section-progress" data-progress-kind="'+html(kind)+'" data-progress-key="'+html(key)+'"><span><b data-progress-value>'+p.done+' / '+p.total+'</b> <small>endings</small></span><progress aria-label="Endings completed" max="'+Math.max(1,p.total)+'" value="'+p.done+'"></progress></span>';
@@ -693,6 +720,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     firstGesture();
     switch (id) {
       case 'close': dismiss(); break;
+      case 'gift-share': giftShare(); break;
+      case 'gift-start': if(!preview)void giftLink?.start(); break;
+      case 'gift-stop': void giftLink?.stop(); break;
+      case 'gift-copy': if(giftLink?.code)void navigator.clipboard.writeText(giftLink.code).catch(()=>{}); break;
       case 'red': interact('red'); break;
       case 'inspect': inspect(source); break;
       case 'service': service(); break;
@@ -831,6 +862,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!active) return;
     active = false;
     cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation(); cancelAnimationFrame(monitorFrame);
+    void giftLink?.stop();
     narrator?.destroy(); stopPersonal(); sound?.destroy(); save?.close();
     if (document.fullscreenElement === room) document.exitFullscreen?.().catch(() => {});
     dismiss();
