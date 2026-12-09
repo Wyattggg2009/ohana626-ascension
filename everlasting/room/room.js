@@ -1,4 +1,4 @@
-import { createGiftLink } from './gift-watch.js?v=1';
+import { createGiftLink } from './gift-watch.js?v=2';
 import { sectionProgress, progressLabels } from './progress-index.js?v=1';
 import { roomArt, roomTitle, hardwareArt } from './room-art.js?v=hardware-5';
 import { html, easternTime } from '../ui.js';
@@ -140,7 +140,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const ui=document.createElement('div');ui.className='er-gift-share-bar';
     ui.innerHTML='<span data-gift-state role="status">Private / not sharing</span><button type="button" data-er="gift-share">Live gift view</button><button type="button" data-er="gift-stop" hidden>Stop sharing</button>';
     room.prepend(ui);
-    giftLink=createGiftLink(client,'player',{snapshot:()=>{
+    giftLink=createGiftLink(client,'player',{captureElement:()=>room,snapshot:()=>{
       const control=config.controls.find(c=>c.id===currentSub);
       const scene=currentPanel==='finale'?'Final transmission':currentPanel==='outcome'?'Ending discovered':currentPanel==='mechanism'?(control?.label||'Local equipment'):currentPanel==='prop'?'Inspecting equipment':({service:'Destination chambers',archive:'Ending archive',relay:'Transmission circuit',memories:'Memory dossier',settings:'Settings',share:'Sharing settings'}[currentPanel]||'Main control room');
       return {scene,skin:currentPanel==='mechanism'?control?.skin||'':'',count:count()+Number(Boolean(path?.complete)),power:save.value.room.power,open:save.value.room.open};
@@ -149,15 +149,15 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function updateGiftShare(){
     if(!room)return;
     const state=room.querySelector('[data-gift-state]');if(!state)return;
-    state.textContent=shareStatus.active?'LIVE GIFT VIEW ON':shareStatus.connecting?'Connecting…':'Private / not sharing';
+    state.textContent=shareStatus.active?(shareStatus.video?'LIVE OHANA VIDEO ON':'LIVE GIFT VIEW ON'):shareStatus.connecting?'Connecting…':'Private / not sharing';
     room.querySelector('.er-gift-share-bar [data-er="gift-stop"]').hidden=!(shareStatus.active||shareStatus.connecting);
     const code=body?.querySelector('[data-gift-code]');if(code)code.textContent=shareStatus.code||'—';
     const message=body?.querySelector('[data-gift-message]');if(message)message.textContent=shareStatus.message;
-    const start=body?.querySelector('[data-er="gift-start"]');if(start)start.disabled=Boolean(shareStatus.active||shareStatus.connecting);
+    for(const start of body?.querySelectorAll('[data-er="gift-start"],[data-er="gift-video"]')||[])start.disabled=Boolean(shareStatus.active||shareStatus.connecting);
   }
   function giftShare(){
     if(preview||!giftLink)return;
-    layer('share','Live gift view','<section class="er-watch-box"><h3>Enjoy the gift together</h3><p>Choose to let Wyatt view your current OHANA game scene and ending count in near real time. This never captures your screen, messages, typed answers, private letter, camera, microphone or other apps. Sharing lasts only until you stop or leave this game. Give the private code only to Wyatt.</p><div class="er-watch-actions"><button type="button" data-er="gift-start">Start sharing my game view</button><button type="button" data-er="gift-stop">Stop sharing</button><button type="button" data-er="gift-copy">Copy private code</button></div><p>Private session code: <strong data-gift-code>—</strong></p><p data-gift-message role="status"></p></section>');
+    layer('share','Live gift view','<section class="er-watch-box"><h3>Enjoy the gift together</h3><p>Choose what Wyatt can see. Game view sends only the current scene and progress, not your screen or typed answers. OHANA-only video shows the visible game, including anything you open in it, only after you approve the browser prompt. Neither option captures your camera, microphone or other apps. Stop at any time. Share your private code only with Wyatt.</p><div class="er-watch-actions"><button type="button" data-er="gift-start">Start sharing my game view</button><button type="button" data-er="gift-video">Approve OHANA-only video</button><button type="button" data-er="gift-stop">Stop sharing</button><button type="button" data-er="gift-copy">Copy private code</button></div><p>Private session code: <strong data-gift-code>—</strong></p><p data-gift-message role="status"></p></section>');
     updateGiftShare();
   }
   function progressMarkup(kind, key, progress) {
@@ -722,6 +722,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'close': dismiss(); break;
       case 'gift-share': giftShare(); break;
       case 'gift-start': if(!preview)void giftLink?.start(); break;
+      case 'gift-video': if(!preview)void giftLink?.startVideo(); break;
       case 'gift-stop': void giftLink?.stop(); break;
       case 'gift-copy': if(giftLink?.code)void navigator.clipboard.writeText(giftLink.code).catch(()=>{}); break;
       case 'red': interact('red'); break;
@@ -857,6 +858,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     [window,'online',online], [document,'visibilitychange',visibility]]) {
     target.addEventListener(type, listener); cleanups.push(() => target.removeEventListener(type, listener));
   }
+  const stopOnPageHide=()=>{void giftLink?.stop();};window.addEventListener('pagehide',stopOnPageHide);cleanups.push(()=>window.removeEventListener('pagehide',stopOnPageHide));
   void load();
   return () => {
     if (!active) return;
