@@ -1,3 +1,4 @@
+import { nextFieldNote } from './field-notes.js?v=1';
 import { createGiftLink } from './gift-watch.js?v=2';
 import { sectionProgress, progressLabels } from './progress-index.js?v=1';
 import { roomArt, roomTitle, hardwareArt } from './room-art.js?v=hardware-5';
@@ -340,6 +341,15 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     return body;
   }
 
+  function fieldNoteMarkup(previous){
+    const note=nextFieldNote(registry,found(),previous,save.value.room,config.controls);
+    if(!note)return '<aside class="er-field-note"><small>FACILITY 626 / FIELD NOTE</small><h3>All optional records recovered!</h3><p>Every optional ending in this archive has been discovered. The final transmission follows its own story path.</p></aside>';
+    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p><details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>'+(note.destination?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
+  }
+  function latestFieldNote(){
+    const latest=registry.filter(e=>Object.hasOwn(found(),e.id)).sort((a,b)=>String(found()[b.id]).localeCompare(String(found()[a.id]))||b.number-a.number)[0];
+    return fieldNoteMarkup(latest);
+  }
   function afterOutcome(ending, replay = false) {
     if (!replay) {
       save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
@@ -349,7 +359,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
     const resultMarkup = '<article class="er-outcome">' + art +
       '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
-      '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' +
+      '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' + (!replay ? fieldNoteMarkup(ending) : '') +
       '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>';
     const worldRecord = !replay && currentPanel === 'mechanism' && !dialog.hidden ? body.querySelector('[data-er-world-record]') : null;
     if (worldRecord) {
@@ -533,7 +543,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function archiveView(focus = '') {
-    layer('archive', 'Record archive', progressOverview() + archiveMarkup(registry, found(), path.complete, archive));
+    layer('archive', 'Record archive', latestFieldNote() + progressOverview() + archiveMarkup(registry, found(), path.complete, archive));
     if (focus) {
       const element = body.querySelector('[data-er-archive="' + focus + '"]');
       if (element) {
