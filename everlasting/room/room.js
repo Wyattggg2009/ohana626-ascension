@@ -1,3 +1,4 @@
+import { roomArt, roomTitle } from './room-art.js?v=physical-1';
 import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue } from '../console-stage.js';
 import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
@@ -376,7 +377,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function service() {
     if (!save.value.room.open) { inspect('screw'); return; }
-    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"><span class="er-hardware-face" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>' + html(label) + '</b></button>';
+    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"><span class="er-hardware-face" aria-hidden="true">' + (roomArt(skin) || '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>') + '</span><b>' + html(label) + '</b></button>';
     layer('service', 'Service hatch', '<div class="er-service-board"><div class="er-board-rail"><span>AUXILIARY BUS / MK–626</span><i></i><span>LOCAL ACCESS</span></div><p class="er-micro">Local circuits</p><div class="er-hardware-grid">' +
       [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
          .map(([label, id]) => hardware(label, id, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism')).join('') +
@@ -402,7 +403,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
     if (control) {
       const selected = panelValues(r, control);
-      markup = (control.skin ? '<div class="er-special-device" data-skin="'+html(control.skin)+'"><div class="er-device-illustration" aria-hidden="true"><i></i><i></i><i></i></div><p class="er-micro">'+html(control.label.toUpperCase())+' / SELECT SPECIMEN OR SETTING</p></div>' : '') + '<div class="er-selector-bank'+(control.skin?' er-special-selectors':'')+'">' + control.groups.map((g, i) => {
+      markup = (roomArt(control.skin) ? '<div class="er-built-room" data-skin="'+html(control.skin)+'"><div class="er-built-stage">'+roomArt(control.skin)+'<div class="er-room-plaque">'+html(roomTitle(control.skin))+'</div></div><div class="er-room-workbench">' : '') + '<div class="er-selector-bank'+(control.skin?' er-special-selectors':'')+'">' + control.groups.map((g, i) => {
         if (control.skin) {
           return '<section class="er-selection-tray" data-equipment-group="'+i+'"><div class="er-dial-label">'+html(g.label)+'</div><div class="er-selection-items">'+g.options.map(option=>'<button type="button" class="er-equipment-choice" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'"><span aria-hidden="true">'+equipmentGlyph(option)+'</span><b>'+html(option)+'</b></button>').join('')+'</div><output data-er-option="'+i+'">'+html(selected[i])+'</output></section>';
         }
@@ -414,7 +415,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         const select = '<div class="er-dial-label">' + html(g.label) + '</div><output data-er-option="' + i + '" aria-label="' + html(g.label) + '">' + html(selected[i]) + '</output><select hidden data-er-selector="' + i + '" aria-label="' + html(g.label) + '">' + g.options.map(option => '<option ' + (selected[i] === option ? 'selected' : '') + '>' + html(option) + '</option>').join('') + '</select>';
         return '<div class="er-selector-slot"><div class="er-detents">' + left + stage + right + '</div>' + select + '</div>';
       }).join('') + '</div><div class="er-actions">' +
-        action(control.submit || 'Activate module', 'commit', 'data-source="' + html(id) + '"', 'er-button--accent') + '</div>';
+        action(control.submit || 'Activate module', 'commit', 'data-source="' + html(id) + '"', 'er-button--accent er-physical-trigger') + '</div>' + (roomArt(control.skin) ? '</div></div>' : '');
     }
     if (!markup) return;
     layer('mechanism', ({ keypad: 'Service keypad', dial: 'Signal receiver', wire: 'Contact matrix' })[id] || control.label,
