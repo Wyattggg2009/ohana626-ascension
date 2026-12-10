@@ -8,7 +8,7 @@ import { BOLT_LEVELS, makeBolt } from './bolt-difficulty.js';
 import { initVoicePlayer } from './voice-player.js?v=post-voice-1';
 import { ZONES, CHAPTERS, zoneFor, chapterFor, portalMap, worldHero, chapterStory, branchEcho, conclusion, bonusPanel, directorForm, finalLetterForm, miniPattern } from './worlds.js';
 import { mountLiveFinale, unmountLiveFinale } from './finale-live.js';
-import { configureLiveShare, renderLiveShare, refreshLiveShare, handleLiveShare, notifyLiveRoute, shutdownLiveShare } from './live-share.js';
+import { configureLiveShare, renderLiveShare, refreshLiveShare, handleLiveShare, notifyLiveRoute, shutdownLiveShare, watchCard } from './live-share.js?v=watch-together2';
 const cfg=window.OHANA_CONFIG||{},root=document.getElementById('app'),N=MISSIONS.length;
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -41,6 +41,7 @@ const prepared=()=>snapshot?.season_version===20;
 const allow=n=>solved(n)||((snapshot?.test_mode||serverNow()>=openTime(n))&&(n===1||solved(n-1)));
 const nextCase=()=>MISSIONS.find(m=>allow(m.id)&&!solved(m.id))||MISSIONS.find(m=>!solved(m.id))||MISSIONS.at(-1);
 const count=()=>profile().solved_days?.length||0;
+const watchAccess=()=>{const path=url(),mode=snapshot?.role;const day=Number(path.match(/^\/(?:case|evidence)\/(\d+)/)?.[1]||0);return {role:mode, director:mode==='admin'&&path==='/everlasting/command',card:mode==='player'&&(!day||prepared()&&allow(day))?watchCard(path,day?stage(day):0):null}};
 const alertMsg=(msg,bad=false)=>{notice=msg;noticeBad=bad};
 const toast=()=>{if(!notice)return '';const s='<div class="toast '+(noticeBad?'bad':'')+'" role="status">'+e(notice)+'</div>';notice='';return s};
 const stat=(a,b)=>'<div class="stat"><small>'+e(a)+'</small><strong>'+e(b)+'</strong></div>';
@@ -200,6 +201,7 @@ function renderEverlasting(path){
 function render(){
  stopPremiereCard?.();stopPremiereCard=null;stopDailyCountdown?.();stopDailyCountdown=null;
  const path=url();
+ refreshLiveShare();
  const destination=adminFinaleRoute(path,snapshot?.role);
  if(destination!==path){go(destination);return}
  const resume=eventSignInTarget(path);
@@ -224,7 +226,7 @@ function render(){
  if(m)return evidencePage(Number(m[1]),m[2]);go('/dashboard');
 }
 
-async function submit(form){if(form.id==='login-form'){selected=form.elements.agent.value;const email=selected==='admin'?cfg.adminEmail:cfg.playerEmail,password=form.elements.pass.value;if(!email)throw Error('Your existing login email alias is not configured.');const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;snapshot=await rpc('ohana_state');if(snapshot.role!==selected){await client.auth.signOut();snapshot=null;throw Error('This account does not match the selected role.')}worldCache={};miniSession=null;configureLiveShare(client,url);const next=eventSignInTarget(url())??(eventRole(url())==='admin'?url():null);
+async function submit(form){if(form.id==='login-form'){selected=form.elements.agent.value;const email=selected==='admin'?cfg.adminEmail:cfg.playerEmail,password=form.elements.pass.value;if(!email)throw Error('Your existing login email alias is not configured.');const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;snapshot=await rpc('ohana_state');if(snapshot.role!==selected){await client.auth.signOut();snapshot=null;throw Error('This account does not match the selected role.')}worldCache={};miniSession=null;configureLiveShare(client,watchAccess);const next=eventSignInTarget(url())??(eventRole(url())==='admin'?url():null);
  go(next&&eventRole(next)===selected?next:selected==='admin'?'/everlasting/command':'/dashboard');render();window.OHANA_VOICE?.route(url());return}
  if(form.id==='bolt-form'){if(!prepared())throw Error('The 20-day Supabase migration needs to be run first.');const d=Number(form.dataset.day),g=Number(form.dataset.gate),v=form.elements.guess.value;const latest=await rpc('ohana_state');if(latest.bolt_difficulty!==snapshot?.bolt_difficulty){snapshot=latest;alertMsg('The portal puzzle changed difficulty. Try this updated version!');render();return;}const res=await rpc('ohana_door',{p_day:d,p_gate:g,p_guess:v});alertMsg(res.correct?(res.day_complete?'STORY SPARK '+pad(d)+' RESTORED! ♡':'ARCHIVE SEAL '+g+' RESTORED!'):(['Stitch says: Oopsie! Try another answer, Bunny!','Not quite! Simba says to follow your heart and try again.','The band says: Almost! Pick another answer.','That door is being stubborn. Try another choice.','The portal flickers… you can do this, Bunny!'][Math.floor((d-1)/4)])+' '+(res.attempts?'Attempt '+res.attempts+'.':''),!res.correct);await refresh();if(role()==='player'){const stem='D'+pad(d)+'_';window.OHANA_VOICE?.playSequence(res.correct?(res.day_complete?[stem+'SEAL_'+g+'_SUCCESS',stem+'COMPLETE',stem+'NEXT']:[stem+'SEAL_'+g+'_SUCCESS',stem+'SEAL_'+(g+1)+'_START']):[stem+'SEAL_WRONG']);}return}
  if(form.id==='final-letter-form'){
@@ -347,7 +349,12 @@ async function boot(){
  try{
   client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   initVoicePlayer(client,()=>({role:role(),stage,allow,completed:count(),vaultUnlocked:!!profile().vault_unlocked}));
-  configureLiveShare(client,url);
+  configureLiveShare(client,watchAccess);
+  client.auth.onAuthStateChange?.((event)=>{
+   if(event!=='SIGNED_OUT')return;
+   snapshot=null;
+   queueMicrotask(()=>{void shutdownLiveShare();refreshLiveShare();});
+  });
   const {data,error}=await client.auth.getSession();
   if(error)throw error;
   if(data?.session){
