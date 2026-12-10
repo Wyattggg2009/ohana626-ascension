@@ -162,10 +162,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (preview && finalePreview) {
       try {
         const reply = await call('director-final-preview');
-        if (active && reply?.gift) showFinal(reply.gift, false, true);
+        if (active && reply?.gift) showFinal(reply.gift, false, readLocal(finaleCheckpointKey)?.autoResume === true);
         else if (active) status('Finale rehearsal unavailable');
       } catch { status('Finale rehearsal unavailable'); }
-    } else if (!preview && online && path.complete && readLocal(finaleCheckpointKey)) {
+    } else if (!preview && online && path.complete && readLocal(finaleCheckpointKey)?.autoResume === true) {
       // Reauthorize through the existing gift RPC before reading any saved room.
       void finalReplay(true);
     } else armIdle();
@@ -337,7 +337,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
     returnFocus = null;
     if (activeAudio) stopPersonal();
-    if (wasFinale) leaveKeepsake();
+    if (wasFinale) { parkFinale(); leaveKeepsake(); }
     stopEndingReport();
     room.classList.remove('er--finale');
     setCaption(captionText);
@@ -352,7 +352,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!samePanel) {
       haltAnimation();
       if (activeAudio) stopPersonal();
-      if (currentPanel === 'finale') leaveKeepsake();
+      if (currentPanel === 'finale') { parkFinale(); leaveKeepsake(); }
       stopEndingReport();
     }
     clearTimeout(idleTimer);
@@ -960,8 +960,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function rememberFinale(open, position, story) {
     if (!(preview ? finalePreview : path.complete)) return;
     writeLocal(finaleCheckpointKey, {
-      open, position, story, visited: [...visitedRooms], selections: [...roomSelections]
+      open, position, story, autoResume: true, visited: [...visitedRooms], selections: [...roomSelections]
     });
+  }
+
+  function parkFinale() {
+    const checkpoint = readLocal(finaleCheckpointKey);
+    if (checkpoint?.autoResume) writeLocal(finaleCheckpointKey, { ...checkpoint, autoResume: false });
   }
 
   function restoreFinale(checkpoint) {
