@@ -1103,7 +1103,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'keepsake-page-voice': {
         const cue = keepsakePageCue(keepsakeChapter(gift), value);
         if (currentPanel === 'finale' && cue) {
-          stopPersonal();
+          if (activeAudio?.isConnected) {
+            activeAudio.pause();  // Preserve the original's native Play control.
+          } else if (activeAudio) {
+            stopPersonal();
+            const area = body.querySelector('[data-er-audio]');
+            if (area) area.innerHTML = action('Play Wyatt’s original recording', 'final-audio-retry');
+          }
           if (!narrator.resumeBlocked()) announceWing(cue);
         }
         break;
