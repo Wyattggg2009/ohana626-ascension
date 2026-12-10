@@ -188,6 +188,12 @@ class Director:
         if sum(isinstance(v.get("narration"),str) and bool(v["narration"].strip()) for v in scenes.values())<14:
             raise RuntimeError("Finale scene catalog incomplete")
         for scene in scenes.values(): add("final",scene.get("narration"))
+        keepsake = (gift.get("content") or {}).get("roomKeepsake") or {}
+        add("final", (keepsake.get("roomIntro") or {}).get("narration"))
+        for room in (keepsake.get("rooms") or {}).values():
+            add("final", room.get("narration"))
+            for prop in room.get("objects") or []:
+                add("final", prop.get("narration"))
         if len(lines)<700: raise RuntimeError("Unexpectedly small voice catalog")
         return lines
 
