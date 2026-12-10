@@ -113,7 +113,9 @@ export function wingRoomMarkup(id, room, selectedIndex = -1, { handoff = false, 
       'data-index="' + index + '" aria-pressed="' + (index === selectedIndex) + '"')).join('') +
     '</div></fieldset><section class="er-wing-reveal" data-er-wing-reveal aria-live="polite"' + (selected ? '' : ' hidden') + '>' +
     '<h4>' + html(selected?.title || '') + '</h4><p>' + html(selected?.text || '') + '</p>' +
-    '<blockquote' + (selected?.narration ? '' : ' hidden') + '>' + html(selected?.narration || '') + '</blockquote></section>' +
+    '<blockquote' + (selected?.narration ? '' : ' hidden') + '>' + html(selected?.narration || '') + '</blockquote>' +
+    '<div data-er-prop-replay' + (selected?.narration ? '' : ' hidden') + '>' +
+    action('Replay George’s prop line', 'keepsake-prop-voice') + '</div></section>' +
     (id === 'envelope' ? '<div class="er-actions">' + button('See the next chapter', 'next', true) + '</div>' : '') +
     voice(room.narration) + (nextRoom ? '<div class="er-actions er-wing-next">' + button('Next memory room', 'room-' + nextRoom) + '</div>' : '') + '</div></article>';
 }
@@ -132,5 +134,6 @@ export function selectWingProp(container, id, index, item) {
   const caption = reveal.querySelector('blockquote');
   caption.textContent = item.narration || '';
   caption.hidden = !item.narration;
+  reveal.querySelector('[data-er-prop-replay]').hidden = !item.narration;
   reveal.hidden = false;
 }

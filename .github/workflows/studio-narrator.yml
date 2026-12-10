@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/studio-narrator.yml'
+      - 'scripts/studio_narrator_actions.py'
 
 permissions:
   contents: read

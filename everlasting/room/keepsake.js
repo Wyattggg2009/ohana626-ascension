@@ -21,6 +21,24 @@ export const georgeOuttake = [
 
 export const keepsakePages = ['letter', 'timeline', 'memories', 'outtake', 'envelope', 'next', 'note', 'afterword'];
 
+const georgePageNames = new Set(['letter', 'timeline', 'memories', 'next']);
+
+export function keepsakePageCue(chapter, page) {
+  if (!georgePageNames.has(page) || !Object.hasOwn(chapter?.pageNarration || {}, page)) return '';
+  const cue = chapter.pageNarration[page];
+  return typeof cue === 'string' ? cue.trim() : '';
+}
+
+export function keepsakePageVoice(chapter, page) {
+  const cue = keepsakePageCue(chapter, page);
+  if (!cue) return '';
+  return '<aside class="er-wing-page-voice" aria-label="George’s commentary">' +
+    actions(action('Hear George on this page', 'keepsake-page-voice', 'data-value="' + page + '"'),
+      action('Stop George', 'keepsake-room-silence')) +
+    '<p data-er-voice-status role="status"></p><details class="er-wing-transcript">' +
+    '<summary>Read George’s commentary</summary>' + paragraph(cue) + '</details></aside>';
+}
+
 export function keepsakeChapter(gift) {
   const chapter = gift?.content?.roomKeepsake;
   return [1, 2, 3].includes(chapter?.version) && typeof chapter.title === 'string' && typeof chapter.letter === 'string'
