@@ -1170,3 +1170,39 @@ body:has(.er) .ohana-voice-dock{display:none!important}
  .er .er-scene-page[data-scene="finale"] .er-scene-identity small{display:none}
  .er .er-scene-page[data-scene="finale"] .er-scene-identity h2{font-size:1rem}
 }
+
+/* The passport is an optional visual receipt, never an extra puzzle or lock. */
+.er-signal-map{
+ display:grid;grid-template-columns:minmax(170px,1fr) minmax(0,1.65fr);align-items:center;gap:12px;
+ margin:0 0 clamp(14px,2vw,24px);padding:clamp(10px,2vw,20px);
+ border:1px solid #788c72;border-radius:12px;
+ background:repeating-linear-gradient(101deg,#c6dcad06 0 1px,transparent 1px 9px),#162a22;
+}
+.er-signal-map p{margin:0}
+.er-signal-copy strong{color:#f4dfae;font:400 clamp(1.25rem,2.45vw,1.85rem)/1.15 Georgia,serif}
+.er-signal-copy span{display:block;margin-top:.35rem;color:#d8dec5;font-size:.9rem;line-height:1.45}
+.er-signal-map svg{display:block;width:100%;max-height:108px;overflow:visible}
+.er-signal-link{stroke:#a6b398;stroke-width:1.5;stroke-dasharray:3 6;fill:none}
+.er-signal-link[data-ink="true"]{stroke:#e1c581;stroke-dasharray:none;stroke-width:1.85}
+.er-signal-stamp circle{fill:#223a2b;stroke:#91a995;stroke-width:1.1}
+.er-signal-stamp path{stroke:#d1ddc3;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.er-signal-stamp[data-ink="true"] circle{fill:#d9bd79;stroke:#f3d79a;stroke-width:1.5}
+.er-signal-stamp[data-ink="true"] path{stroke:#302d20;stroke-width:1.35}
+.er-paper-handoff{
+ display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.85rem;
+ margin:.9rem 0;padding:.8rem;border:1px solid #ceae6f;border-radius:9px;
+ background:linear-gradient(148deg,#f3e6c6,#dfd0a7);color:#252f24;
+ box-shadow:0 8px 20px #0f1b1366;
+}
+.er-paper-handoff h4{font:700 clamp(1.1rem,2.8vw,1.42rem)/1.18 Georgia,serif;margin:0;color:#223629;overflow-wrap:anywhere}
+.er .er-paper-handoff .er-micro{margin:0 0 .2rem;color:#4b5744}
+.er-paper-handoff p:last-child{font-size:.9rem;line-height:1.35;margin:.35rem 0 0}
+.er-paper-stamp{display:grid;place-items:center;width:2.65rem;aspect-ratio:1;border:3px double #d8bd7c;border-radius:50%;color:#ffe1a2;background:#2b4935;font:700 1rem Georgia,serif;rotate:-8deg}
+@keyframes er-paper-arrive{from{transform:translateY(7px) rotate(-.65deg);opacity:.75}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:no-preference) {
+ .er:not([data-motion="reduce"]) .er-paper-handoff{animation:er-paper-arrive .42s ease-out both}
+}
+@media (max-width:560px) {
+ .er-signal-map{grid-template-columns:minmax(0,1fr);gap:2px}
+ .er-signal-map svg{max-height:78px}
+}

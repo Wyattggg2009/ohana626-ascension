@@ -33,13 +33,52 @@ export function roomObjects(room) {
     typeof item?.label === 'string' && typeof item.title === 'string' && typeof item.text === 'string') : [];
 }
 
+const routeMarks = {
+  hello: [29, 64, 'M-5 1Q-9-7-3-5L0-2L3-5Q9-7 5 1L0 6Z'],
+  line: [86, 36, 'M-7 0H-4L-2-5L1 5L3-2L5 0H7'],
+  studio: [144, 53, 'M4 0A4 4 0 1 1-4 0A4 4 0 1 1 4 0 M-7 4Q0 3 7-4'],
+  baskets: [202, 27, 'M-6-1H6L4 5H-4Z M-3-1Q0-8 3-1'],
+  office: [263, 52, 'M-6-4H6V3H0L-4 6V3H-6Z M-3-1H3'],
+  envelope: [329, 32, 'M-6-4H6V4H-6Z M-6-4L0 1L6-4']
+};
+
+function signalMap(ids, visited) {
+  const known = ids.filter(id => Object.hasOwn(routeMarks, id));
+  const count = known.filter(id => visited.has(id)).length;
+  const links = known.slice(1).map((id, i) => {
+    const from = known[i];
+    const [x1, y1] = routeMarks[from];
+    const [x2, y2] = routeMarks[id];
+    return '<path class="er-signal-link" data-ink="' + (visited.has(from) && visited.has(id)) +
+      '" d="M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + '"/>';
+  }).join('');
+  const nodes = known.map(id => {
+    const [x, y, icon] = routeMarks[id];
+    return '<g class="er-signal-stamp" data-stamp="' + id + '" data-ink="' + visited.has(id) +
+      '" transform="translate(' + x + ' ' + y + ')"><circle r="13"/><path d="' + icon + '"/></g>';
+  }).join('');
+  return '<aside class="er-signal-map" aria-label="Memory passport"><div class="er-signal-copy">' +
+    '<p class="er-micro">OHANA-626 / MEMORY PASSPORT</p><p><strong>' + count + ' of ' + known.length +
+    ' rooms stamped</strong><span>Explore in any order.' +
+    (known.includes('envelope') ? ' The envelope is here when you’re ready.' : '') + '</span></p></div>' +
+    '<svg viewBox="0 0 358 88" aria-hidden="true" focusable="false">' + links + nodes + '</svg></aside>';
+}
+
+function paperHandoff(isPreview) {
+  return '<section class="er-paper-handoff" data-er-final-handoff aria-labelledby="er-paper-title">' +
+    '<span class="er-paper-stamp" aria-hidden="true">626</span><div><p class="er-micro">' +
+    (isPreview ? 'DIRECTOR REHEARSAL / PAPER ENVELOPE CUE' : 'ITEM FOUND / OUTSIDE THE STORYBOOK') +
+    '</p><h4 id="er-paper-title">Open the envelope marked FOR BUNNY ONLY.</h4>' +
+    '<p>No envelope yet? You can still explore the desk and see the next chapter.</p></div></section>';
+}
+
 export function wingMarkup(chapter, ids, visited) {
   const intro = chapter.roomIntro;
   return '<article class="er-keepsake er-memory-wing"><header class="er-wing-heading">' +
     '<p class="er-micro">OHANA-626 · FINAL TRANSMISSION</p>' + title(intro.title) + '<p>' + html(intro.text) + '</p>' +
     '<div class="er-wing-archive">' + button('Read Wyatt’s letter', 'letter') +
     button('Open the memory cards', 'memories') + '</div>' + voice(intro.narration, 'Hear George’s welcome') + '</header>' +
-    '<div class="er-wing-grid" aria-label="Memory rooms">' + ids.map(id => {
+    signalMap(ids, visited) + '<div class="er-wing-grid" aria-label="Memory rooms">' + ids.map(id => {
       const room = chapter.rooms[id];
       return '<button type="button" class="er-wing-door" data-room="' + id + '" data-er="keepsake-page"' +
         ' data-value="room-' + id + '" aria-label="' + html(room.title) + '">' + picture(id) +
@@ -59,7 +98,7 @@ function instrument(id, index) {
   return '';
 }
 
-export function wingRoomMarkup(id, room, selectedIndex = -1) {
+export function wingRoomMarkup(id, room, selectedIndex = -1, { handoff = false, preview = false } = {}) {
   const objects = roomObjects(room);
   const selected = objects[selectedIndex];
   return '<article class="er-keepsake er-wing-room" data-er-wing-room data-room="' + id + '" data-choice="' + selectedIndex + '">' +
@@ -67,7 +106,7 @@ export function wingRoomMarkup(id, room, selectedIndex = -1) {
     button('All memory rooms', 'wing') + button('Read Wyatt’s letter', 'letter') + '</nav>' +
     '<div class="er-wing-photo" aria-hidden="true">' + picture(id, true) + instrument(id, selectedIndex) + '</div>' +
     '<div class="er-finale-copy er-wing-copy"><p class="er-micro">' + html(rooms[id].label) + '</p>' + title(room.title) +
-    '<p>' + html(room.description || '') + '</p>' +
+    '<p>' + html(room.description || '') + '</p>' + (id === 'envelope' && handoff ? paperHandoff(preview) : '') +
     '<fieldset class="er-wing-props"><legend>' + html(rooms[id].control) + '</legend><div>' +
     objects.map((item, index) => action(item.label, 'keepsake-room-prop',
       'data-index="' + index + '" aria-pressed="' + (index === selectedIndex) + '"')).join('') +

@@ -589,6 +589,10 @@ if (previewOnly) {
         await button('Open Wyatt’s transmission').tap();
         await wing.getByRole('heading', { name: 'Test Memory Wing' }).waitFor();
         assert.equal(await wing.locator('.er-wing-door').count(), 6);
+        assert.equal(await wing.locator('[data-stamp]').count(), 6);
+        assert.equal(await wing.locator('[data-stamp][data-ink="true"]').count(), 0);
+        assert.equal(await wing.locator('[data-er-final-handoff]').count(), 0);
+        await wing.getByText('0 of 6 rooms stamped', { exact:true }).waitFor();
         await wing.waitForFunction(() => window.wingPlayed.includes('wing'));
         await button('Test room hello').tap();
         await wing.getByRole('heading', { name: 'Test room hello' }).waitFor();
@@ -601,6 +605,8 @@ if (previewOnly) {
         await wing.getByRole('heading', { name: 'Test first object' }).waitFor();
         await button('All memory rooms').tap();
         assert.match(await button('Test room hello').innerText(), /Visited/);
+        assert.equal(await wing.locator('[data-stamp="hello"]').getAttribute('data-ink'), 'true');
+        await wing.getByText('1 of 6 rooms stamped', { exact:true }).waitFor();
         await button('Test room hello').tap();
         await wing.getByRole('heading', { name: 'Test first object' }).waitFor();
         await button('All memory rooms').tap();
@@ -614,7 +620,13 @@ if (previewOnly) {
         await wing.locator('[data-er-wing-reveal] blockquote').getByText('Test George office reply.', { exact: true }).waitFor();
         await wing.waitForFunction(() => window.wingPlayed.includes('office-reply'));
         await button('All memory rooms').tap();
+        await wing.emulateMedia({ reducedMotion:'reduce' });
         await button('Test room envelope').tap();
+        const paper = wing.locator('[data-er-final-handoff]');
+        await paper.getByRole('heading', { name:'Open the envelope marked FOR BUNNY ONLY.' }).waitFor();
+        await paper.getByText('DIRECTOR REHEARSAL / PAPER ENVELOPE CUE', { exact:true }).waitFor();
+        assert.equal(await paper.evaluate(el => getComputedStyle(el).animationName), 'none');
+        assert(await wing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await button('Inspect the first object').tap();
         await button('See the next chapter').tap();
         await wing.getByRole('heading', { name: 'Test next chapter' }).waitFor();
@@ -633,6 +645,7 @@ if (previewOnly) {
       await sealed.goto(base + '?mode=sealed');
       await sealed.getByRole('heading',{name:'Release sealed'}).waitFor();
       assert.equal(await sealed.getByText('Test private gift',{exact:true}).count(),0);
+      assert.equal(await sealed.locator('[data-er-final-handoff], .er-signal-map').count(), 0);
       const offline = await browser.newPage({ reducedMotion:'reduce' });
       await offline.goto(base + '?mode=offline');
       await offline.getByRole('button',{name:'Press the red button'}).click();
