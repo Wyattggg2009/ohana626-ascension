@@ -29,7 +29,7 @@ const roomConfig = sampleConfig(true);
 if (storyMode) roomConfig.decoration.relationshipStories = {
   version: 1,
   memories: { hello: ['The first test hello', 'I remember the chair beside you.'] },
-  direct: { 'test-red': ['hello', 'A little paper memory appears beside the red button.', 'Wyatt remembers the first hello. I have left the spare chair.'] }
+  direct: { 'test-red': ['hello', 'A little paper memory appears beside the red button.', 'Wyatt remembers the first hello. I have left the spare chair.'], 'test-selector': ['hello', 'The test panel makes room for a paper memory.', 'A private chamber test.'] }
 };
 const backend = fixtureBackend(roomConfig, { sealed: mode === 'sealed' });
 const keepsakeGift = {
@@ -565,6 +565,15 @@ if (previewOnly) {
         const previousStarts = await personal.evaluate(() => window.personalReportStarts);
         await button('Hear George tell this story').tap();
         await personal.waitForFunction(previous => window.personalReportStarts > previous, previousStarts);
+        await button('Return to the room').tap();
+        await button('Maintenance drawer').tap();
+        await button('Examine the service fastener').tap();
+        const chamber = button('Test selector');
+        await chamber.locator('.er-chamber-signature').getByText('The first test hello', { exact:false }).waitFor();
+        assert.equal(await chamber.getAttribute('aria-description'), 'Memory theme: The first test hello');
+        await chamber.tap();
+        await personal.getByLabel('Personal theme').getByText('The first test hello', { exact:true }).waitFor();
+        assert.equal(await personal.getByText('The test panel makes room for a paper memory.', { exact:true }).count(), 0);
         console.log('The personalized story leads the outcome and plays its matching private recording');
       } finally { await personal.close(); }
 
