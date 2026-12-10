@@ -24,7 +24,7 @@ const extended = new URLSearchParams(location.search).has('extended');
 const wing = new URLSearchParams(location.search).has('wing');
 const reportMode = new URLSearchParams(location.search).has('report');
 const storyMode = new URLSearchParams(location.search).has('story');
-const live = mode === 'sealed' || mode === 'offline';
+const live = mode === 'sealed' || mode === 'offline' || mode === 'completed';
 const roomConfig = sampleConfig(true);
 if (new URLSearchParams(location.search).has('archive-sets')) {
   roomConfig.controls.push(...[['chronology',5],['constellation',5],['command',10],['portal',10]].map(([id,n])=>({
@@ -76,6 +76,13 @@ const keepsakeGift = {
 };
 async function call(action, payload) {
   if (window.testOffline) throw Error('offline');
+  if (mode === 'completed' && action === 'load') {
+    return { ...await backend(action,payload), path: { stage:3, complete:true, clues:{} } };
+  }
+  if (mode === 'completed' && action === 'replay') {
+    window.replayCalls = (window.replayCalls || 0) + 1;
+    return new URLSearchParams(location.search).has('deny-replay') ? { sealed: true } : { gift: keepsakeGift };
+  }
   if (action === 'director-final-preview') return { gift: mode === 'keepsake' ? keepsakeGift : sampleGift };
   return backend(action, payload);
 }
@@ -473,7 +480,7 @@ if (previewOnly) {
         await extended.getByText('A detail inside the memory card.').waitFor();
         await extended.getByText('1 of 1 memories opened').waitFor();
         await button('Read George’s incident log').tap();
-        await extended.locator('.er-keepsake-transcript summary').tap();
+        assert.equal(await extended.locator('.er-keepsake-transcript').getAttribute('open'), '');
         await extended.getByText(georgeOuttake[0], { exact: true }).waitFor();
         await button('Play George’s outtake').tap();
         await extended.waitForFunction(clip => window.outtakeClips.some(source => source.endsWith(clip)), roomVoiceFiles[georgeOuttake[0]]);
@@ -704,7 +711,7 @@ if (previewOnly) {
         await button('See the next chapter').tap();
         await wing.getByRole('heading', { name: 'Test next chapter' }).waitFor();
         await wing.waitForFunction(() => window.wingPlayed.includes('next-page'));
-        await wing.getByText('Read George’s commentary', { exact:true }).tap();
+        assert.equal(await wing.locator('.er-wing-page-voice details').getAttribute('open'), '');
         await wing.getByText('Test George on the next page.', { exact:true }).last().waitFor();
         const previousPages = await wing.evaluate(() => window.wingPlayed.filter(cue => cue === 'next-page').length);
         await button('Hear George on this page').tap();
@@ -730,6 +737,54 @@ if (previewOnly) {
         assert.deepEqual(errors, []);
         console.log('Six independent finale rooms, distinct audio cues, tap recovery and object states passed');
       } finally { await wing.close(); }
+
+      const checkpoint = await browser.newPage({ viewport: { width:320,height:568 }, hasTouch:true, isMobile:true, reducedMotion:'reduce' });
+      try {
+        await checkpoint.addInitScript(() => {
+          window.failedMedia = 0;
+          HTMLMediaElement.prototype.play = function () { window.failedMedia++; return Promise.reject(new DOMException('Fixture media failure','NotSupportedError')); };
+          Object.defineProperty(window,'Worker',{ value: undefined });
+        });
+        const pageUrl = base + '?mode=completed&extended&wing';
+        const button = name => checkpoint.getByRole('button',{ name,exact:true });
+        const paper = checkpoint.locator('[data-er-final-handoff]');
+        await checkpoint.goto(pageUrl);
+        await button('Record archive').tap();
+        await button('Replay final transmission').tap();
+        await button('Open Wyatt’s transmission').tap();
+        await button('Test room office').tap();
+        await button('Inspect the second object').tap();
+        await checkpoint.getByText('Test George office reply.',{exact:true}).last().waitFor();
+        await checkpoint.reload();
+        await checkpoint.getByRole('heading',{name:'Test room office',exact:true}).waitFor();
+        await checkpoint.getByText('Picked up where you left off.',{exact:true}).waitFor();
+        await checkpoint.getByRole('heading',{name:'Test second object',exact:true}).waitFor();
+        assert.equal(await checkpoint.evaluate(() => window.replayCalls),1);
+        assert.equal(await checkpoint.evaluate(() => window.failedMedia),0,'Resume should not surprise the player with narration after refresh');
+        await checkpoint.locator('.er-wing-transcript').getByText('Test George in office.',{exact:true}).waitFor();
+        await button('Replay George’s prop line').tap();
+        await checkpoint.waitForFunction(() => window.failedMedia > 0);
+        await button('All memory rooms').tap();
+        await checkpoint.getByText('1 of 6 rooms stamped',{exact:true}).waitFor();
+        await button('Test room envelope').tap();
+        await paper.getByRole('heading',{name:'Open the envelope marked FOR BUNNY ONLY.'}).waitFor();
+        await checkpoint.getByText('George’s audio is unavailable. You can still read the captions.',{exact:true}).waitFor();
+        await paper.getByRole('heading',{name:'Open the envelope marked FOR BUNNY ONLY.'}).waitFor();
+        assert(await checkpoint.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await checkpoint.reload();
+        await paper.getByRole('heading',{name:'Open the envelope marked FOR BUNNY ONLY.'}).waitFor();
+        const saved = await checkpoint.evaluate(() => localStorage.getItem('ohana-everlasting-room-v1:live:test-fixture:finale-checkpoint-v1'));
+        assert.doesNotMatch(saved,/Test George|FOR BUNNY|Test salutation/);
+        await checkpoint.goto(pageUrl + '&deny-replay');
+        await checkpoint.getByText('Reconnect to replay the final transmission',{exact:true}).waitFor();
+        assert.equal(await paper.count(),0);
+        await checkpoint.goto(base + '?mode=sealed&extended&wing');
+        await checkpoint.getByRole('heading',{name:'Release sealed',exact:true}).waitFor();
+        assert.equal(await paper.count(),0);
+        assert.equal(await checkpoint.evaluate(() => window.replayCalls),undefined);
+        console.log('320px live fixture: room and prop resume, quiet reload, spoken or readable replay, envelope despite failed media, replay authorization and premiere lock passed.');
+      } finally { await checkpoint.close(); }
+
 
       const redesign = await browser.newPage({viewport:{width:320,height:568}, hasTouch:true, isMobile:true, reducedMotion:'reduce'});
       try {
