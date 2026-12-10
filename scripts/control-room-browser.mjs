@@ -23,8 +23,15 @@ const mode = new URLSearchParams(location.search).get('mode');
 const extended = new URLSearchParams(location.search).has('extended');
 const wing = new URLSearchParams(location.search).has('wing');
 const reportMode = new URLSearchParams(location.search).has('report');
+const storyMode = new URLSearchParams(location.search).has('story');
 const live = mode === 'sealed' || mode === 'offline';
-const backend = fixtureBackend(sampleConfig(true), { sealed: mode === 'sealed' });
+const roomConfig = sampleConfig(true);
+if (storyMode) roomConfig.decoration.relationshipStories = {
+  version: 1,
+  memories: { hello: ['The first test hello', 'I remember the chair beside you.'] },
+  direct: { 'test-red': ['hello', 'A little paper memory appears beside the red button.', 'Wyatt remembers the first hello. I have left the spare chair.'] }
+};
+const backend = fixtureBackend(roomConfig, { sealed: mode === 'sealed' });
 const keepsakeGift = {
   ...sampleGift, start: 'letter', content: { ...sampleGift.content, roomKeepsake: {
     version: 1, title: 'Test keepsake', dedication: 'For our rehearsal.',
@@ -44,7 +51,8 @@ const keepsakeGift = {
     ...(wing ? {
       version: 3,
       roomIntro: { title: 'Test Memory Wing', text: 'Choose a test room.', narration: 'Test wing welcome.' },
-      roomAfterword: { title: 'Test final transmission', text: 'The relays carried the test signal.', narration: 'Test George afterword.' },
+      roomAfterword: { title: 'Test final transmission', text: 'The relays carried the test signal.', narration: 'Test George afterword.',
+        beats: [{ title: 'A memory for the test', text: 'The fixture holds a little paper note.' }] },
       rooms: Object.fromEntries(['hello', 'line', 'studio', 'baskets', 'office', 'envelope'].map(id => [
         id, { title: 'Test room ' + id, description: 'Test room description.',
           narration: 'Test George in ' + id + '.',
@@ -76,7 +84,9 @@ if (wing) {
 }
 const personalRetry = new URLSearchParams(location.search).has('personal-retry');
 let personalAttempts = 0;
-const reportPath = reportMode && await georgeRecordingPath(endingReport({ ...sampleConfig().endings[0], number: 1 }).narration);
+const reportPath = reportMode && await georgeRecordingPath(
+  endingReport({ ...roomConfig.endings[0], number: 1 }, roomConfig.decoration.relationshipStories).narration
+);
 const client = { storage: { from(bucket) { return { async createSignedUrl(path) {
   if (bucket === georgeBucket && reportMode) {
     if (path !== reportPath) return { data: null };
@@ -521,6 +531,40 @@ if (previewOnly) {
         console.log('Detailed case report, private recording, replay and audio stop passed');
       } finally { await report.close(); }
 
+      const personal = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        await personal.addInitScript(() => {
+          window.personalReportStarts = 0;
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            if (this.src.includes('?case-report')) this.addEventListener('playing', () => window.personalReportStarts++, { once: true });
+            return play.call(this);
+          };
+        });
+        const button = name => personal.getByRole('button', { name, exact: true });
+        await personal.goto(base + '?mode=offline&report&story');
+        await button('Press the red button').tap();
+        await personal.getByRole('heading', { name: 'The first test hello' }).waitFor();
+        await personal.getByText('I remember the chair beside you.', { exact: true }).waitFor();
+        assert(await personal.locator('.er-relationship-scene img').evaluate(img => img.decode().then(() => img.naturalWidth === 512)));
+        await personal.waitForFunction(() => window.personalReportStarts >= 1);
+        const original = personal.locator('.er-case-original');
+        assert.equal(await original.getAttribute('open'), null);
+        await original.locator('summary').tap();
+        await original.getByText(/This text belongs to a synthetic test fixture/).waitFor();
+        assert.equal(await personal.evaluate(() => {
+          const key = Object.keys(localStorage).find(key => key.endsWith(':accessible'));
+          return Boolean(JSON.parse(localStorage.getItem(key)).config.decoration.relationshipStories);
+        }), false);
+        await button('Return to the room').tap();
+        await button('Record archive').tap();
+        await button('001 · Test red outcome').tap();
+        const previousStarts = await personal.evaluate(() => window.personalReportStarts);
+        await button('Hear George tell this story').tap();
+        await personal.waitForFunction(previous => window.personalReportStarts > previous, previousStarts);
+        console.log('The personalized story leads the outcome and plays its matching private recording');
+      } finally { await personal.close(); }
+
       const wing = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
       try {
         const errors = [];
@@ -576,6 +620,8 @@ if (previewOnly) {
         await wing.getByRole('heading', { name: 'Test next chapter' }).waitFor();
         await button('George’s final transmission').tap();
         await wing.getByRole('heading', { name: 'Test final transmission' }).waitFor();
+        await wing.getByText('A memory for the test', { exact: true }).tap();
+        await wing.getByText('The fixture holds a little paper note.', { exact: true }).waitFor();
         await button('Hear George’s final transmission').tap();
         await wing.waitForFunction(() => window.wingPlayed.includes('afterword'));
         assert(await wing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

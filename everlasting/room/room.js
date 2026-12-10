@@ -10,12 +10,12 @@ import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=ending-reports-1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
-import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
+import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-1';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
-import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=4';
+import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=5';
 import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=2';
-import { endingReport } from './ending-report.js?v=1';
-import { reportMarkup } from './ending-report-view.js?v=1';
+import { endingReport } from './ending-report.js?v=2';
+import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -124,7 +124,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (entry?.sealed) return wait('Release sealed', Number.isFinite(Date.parse(entry.opensAt)) ? 'Player clearance opens ' + easternTime(Date.parse(entry.opensAt)) + '.' : 'Check with the Director for access.', true);
       return wait('Room unavailable', entry?.disabled ? 'The Director has not opened this version of the control room.' : statusError, true);
     }
-    if (!preview && online) writeLocal(key + ':accessible', { config: entry.config, path: entry.path, legacy: entry.legacy });
+    if (!preview && online) writeLocal(key + ':accessible', {
+      config: offlineRoomConfig(entry.config), path: entry.path, legacy: entry.legacy
+    });
     config = expandEquipment(entry.config);
     registry = buildRegistry(config);
     path = entry.path ?? { stage: 0, clues: {} };
@@ -381,9 +383,11 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function playEndingReport(ending) {
-    const line = endingReport(ending).narration;
-    if (narrator.current?.text === line && narrator.resumeBlocked()) return;
-    narrator.enqueue(line, { priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: 'Play George’s report' });
+    const report = endingReport(ending, config.decoration?.relationshipStories);
+    if (narrator.current?.text === report.narration && narrator.resumeBlocked()) return;
+    narrator.enqueue(report.narration, {
+      priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+    });
     if (!preferences.voice || !preferences.master || !preferences.narration) {
       voiceStatus('Turn on narration and audio in Settings to hear George.');
     }
@@ -396,11 +400,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       renderCounters();
     }
     setMonitor(ending);
+    const report = endingReport(ending, config.decoration?.relationshipStories);
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
     const resultMarkup = '<article class="er-outcome">' + art +
       '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
-      '<h3>' + html(ending.title) + '</h3><p class="er-case-outcome">' + html(ending.text) + '</p>' +
-      reportMarkup(ending) + (!replay ? fieldNoteMarkup(ending) : '') +
+      '<h3>' + html(ending.title) + '</h3>' + relationshipMarkup(report.relationship) +
+      originalOutcomeMarkup(ending, report.relationship) + reportMarkup(ending, report) + (!replay ? fieldNoteMarkup(ending) : '') +
       '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>';
     const worldRecord = !replay && currentPanel === 'mechanism' && !dialog.hidden ? body.querySelector('[data-er-world-record]') : null;
     if (worldRecord) {
@@ -425,8 +430,14 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     sound.cue('ending');
     // Discoveries speak once; viewing a previously discovered record is silent unless replay is requested.
     if (!replay) {
-      sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
-      if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
+      if (report.relationship) {
+        sayOnce(report.narration, {
+          priority: 3, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+        });
+      } else {
+        sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
+        if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
+      }
     }
   }
 
@@ -912,7 +923,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (!active) return;
       if (!reply?.path) { lastSignal = 'The circuit is still sealed.'; return; }
       path = reply.path;
-      if (!preview) writeLocal(preferenceKey.replace(/:preferences$/, ':accessible'), { config, path });
+      if (!preview) writeLocal(preferenceKey.replace(/:preferences$/, ':accessible'), { config: offlineRoomConfig(config), path });
       if (reply.gift && currentPanel === 'relay') { showFinal(reply.gift); return; }
       if (reply.wrong) lastSignal = 'The relay did not recognize that pattern.';
       else if (reply.limited) lastSignal = 'The relay is cooling. Wait a moment before trying again.';

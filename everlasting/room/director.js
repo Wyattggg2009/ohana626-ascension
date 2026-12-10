@@ -9,8 +9,8 @@ import { RoomNarrator } from './narration.js?v=ending-reports-1';
 import { georgeResolver } from './george-recordings.js?v=studio-2';
 import { roomClient, defaults } from './connection.js';
 import { action, labelled } from './view.js';
-import { endingReport } from './ending-report.js?v=1';
-import { reportMarkup } from './ending-report-view.js?v=1';
+import { endingReport } from './ending-report.js?v=2';
+import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
 const filters = (key, options, all) => '<select data-director-filter="' + key + '"><option value="">' + all +
   '</option>' + options.map(([value, name]) => '<option value="' + html(value) + '">' + html(name) + '</option>').join('') + '</select>';
@@ -105,8 +105,10 @@ export function mountRoomDirector(host, { client, onLegacy }) {
 
   function results() {
     const value = term.trim().toLowerCase();
+    const chapter = data.config.decoration?.relationshipStories;
     const matches = registry.filter(e => (!category || category === e.category) && (!difficulty || difficulty === e.difficulty)
-      && (!value || [e.title, solutionFor(e), numbered(e.number)].some(text => text.toLowerCase().includes(value))));
+      && (!value || [e.title, solutionFor(e), numbered(e.number), endingReport(e, chapter).relationship?.title || '']
+        .some(text => text.toLowerCase().includes(value))));
     root.querySelector('[data-director-results]').innerHTML = '<p>' + matches.length + ' records</p>' +
       matches.map(e => '<article><h3>' + numbered(e.number) + ' · ' + html(e.title) + '</h3><p>' +
         html((classificationLabels[e.category] ?? e.category) + ' · ' + e.difficulty + ' · ' + solutionFor(e)) + '</p>' +
@@ -156,9 +158,10 @@ export function mountRoomDirector(host, { client, onLegacy }) {
     if (!entry) return;
     stream?.pause();
     const layer = root.querySelector('dialog');
+    const report = endingReport(entry, data.config.decoration?.relationshipStories);
     layer.querySelector('[data-director-outcome]').innerHTML = '<article class="er-outcome"><canvas width="640" height="360" role="img" aria-label="Ending monitor"></canvas><h3>' +
-      html(entry.title) + '</h3><p class="er-case-outcome">' + html(entry.text) + '</p>' +
-      reportMarkup(entry) + '<p data-director-caption aria-live="polite"></p></article>';
+      html(entry.title) + '</h3>' + relationshipMarkup(report.relationship) + originalOutcomeMarkup(entry, report.relationship) +
+      reportMarkup(entry, report) + '<p data-director-caption aria-live="polite"></p></article>';
     layer.showModal();
     const context = layer.querySelector('canvas').getContext('2d');
     const start = performance.now();
@@ -168,7 +171,10 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       if (now - start < 7500 && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(animate);
     };
     if (context) animate(start);
-    sound.enqueue(entry.text, { priority: 3, replace: true, privateScope: 'ending' });
+    sound.enqueue(report.relationship ? report.narration : entry.text, {
+      priority: 3, replace: true, privateScope: 'ending',
+      preferBundled: Boolean(report.relationship), resumeOnTap: report.relationship ? reportVoiceLabel(report) : false
+    });
   }
 
   function click(e) {
@@ -183,9 +189,11 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       case 'voice-report': {
         const entry = registry.find(e => e.id === target.dataset.record);
         if (!entry) break;
-        const line = endingReport(entry).narration;
-        if (sound.current?.text !== line || !sound.resumeBlocked()) {
-          sound.enqueue(line, { priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: 'Play George’s report' });
+        const report = endingReport(entry, data.config.decoration?.relationshipStories);
+        if (sound.current?.text !== report.narration || !sound.resumeBlocked()) {
+          sound.enqueue(report.narration, {
+            priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+          });
         }
         break;
       }

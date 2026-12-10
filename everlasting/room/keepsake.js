@@ -117,7 +117,11 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
   }
   if (page === 'afterword' && chapter.roomAfterword?.title) {
     const afterword = chapter.roomAfterword;
-    return heading(afterword.title) + paragraphs(afterword.text) +
+    const beats = entries(afterword.beats);
+    return heading(afterword.title) + '<div class="er-keepsake-letter">' + paragraphs(afterword.text) + '</div>' +
+      (beats.length ? '<div class="er-keepsake-cards er-date-ideas">' + beats.map(beat =>
+        '<details><summary>' + html(beat.title) + '</summary>' + paragraphs(beat.text) + '</details>'
+      ).join('') + '</div>' : '') +
       actions(action('Hear George’s final transmission', 'keepsake-afterword-voice', '', 'er-button--accent'),
         action('Stop George', 'keepsake-room-silence')) +
       '<p data-er-voice-status role="status"></p><details class="er-keepsake-transcript">' +
@@ -134,6 +138,6 @@ export function keepsakeText(chapter) {
     ...Object.values(chapter.rooms || {}).flatMap(room => [room.title, ...entries(room.objects).map(section)]),
     section(chapter.outtake), section(chapter.envelope), chapter.envelope?.message,
     section(chapter.next), ...entries(chapter.next?.ideas).map(section), chapter.closing,
-    section(chapter.roomAfterword), chapter.roomAfterword?.narration]
+    section(chapter.roomAfterword), ...entries(chapter.roomAfterword?.beats).map(section), chapter.roomAfterword?.narration]
     .filter(Boolean).join('\n\n') + '\n';
 }

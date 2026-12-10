@@ -3,8 +3,9 @@ const lower = value => String(value).toLowerCase();
 
 function finish(profile, key, scene, narration) {
   const memory = profile.memories?.[key];
-  if (!memory || typeof scene !== 'string' || typeof narration !== 'string') return null;
-  return { title: memory[0], scene, memory: memory[1], narration };
+  if (!Array.isArray(memory) || typeof memory[0] !== 'string' || typeof memory[1] !== 'string' ||
+      typeof scene !== 'string' || typeof narration !== 'string') return null;
+  return { key, title: memory[0], scene, memory: memory[1], narration };
 }
 
 export function relationshipScene(ending, profile) {

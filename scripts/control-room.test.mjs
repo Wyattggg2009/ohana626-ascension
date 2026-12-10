@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { buildRegistry, CONTACTS, emptySave, freshPuzzle, mergeSaves, OPTIONAL_ENDINGS, step, validateRegistry } from '../everlasting/room/engine.js';
 import { lineFor, opening, roomNarratorLines } from '../everlasting/room/dialogue.js';
 import { roomVoiceFiles } from '../everlasting/room/voice-ready.js';
-import { RoomSave } from '../everlasting/room/connection.js';
+import { offlineRoomConfig, RoomSave } from '../everlasting/room/connection.js';
 import { sampleConfig } from './room-fixtures.mjs';
 import { endingReport } from '../everlasting/room/ending-report.js';
 
@@ -14,16 +14,39 @@ const sample = sampleConfig(true);
 const realConfig = process.env.OHANA_QA_CATALOG ? JSON.parse(await readFile(process.env.OHANA_QA_CATALOG, 'utf8')) : null;
 
 test('each optional ending has its own George report and retains its discovery trigger', () => {
-  const endings = buildRegistry(realConfig || sample);
+  const config = realConfig || sample;
+  const profile = config.decoration?.relationshipStories;
+  const endings = buildRegistry(config);
   const snapshot = JSON.stringify(endings);
-  const reports = endings.map(endingReport);
+  const reports = endings.map(ending => endingReport(ending, profile));
   assert.equal(reports.length, OPTIONAL_ENDINGS);
   assert.equal(new Set(reports.map(report => report.narration)).size, OPTIONAL_ENDINGS);
   assert(reports.every(report => report.inputs.length && report.reconstruction && report.response));
+  if (profile) assert(reports.every(report => report.relationship?.scene && report.relationship.memory));
   assert.equal(JSON.stringify(endings), snapshot);
   const example = endingReport({ number: 8, title: 'Contact test', condition: { type:'sequence', value:['gold','blue','gold'] } });
   assert.deepEqual(example.inputs.map(input => input.value), ['gold', 'blue', 'gold']);
   assert.match(example.response, /first and last socket match/);
+});
+
+test('the private relationship scene uses the record ID and keeps the exact trigger available', () => {
+  const profile = {
+    version: 1, memories: { sample: ['The little chair', 'You sat beside me.'] },
+    direct: { 'test-red': ['sample', 'A chair turns towards the other.', 'I have pulled the chair closer.'] }
+  };
+  const config = { ...sample, decoration: { ...sample.decoration, relationshipStories: profile } };
+  const record = buildRegistry(config)[0];
+  const patched = endingReport(record, config.decoration.relationshipStories);
+  assert.equal(patched.relationship.scene, 'A chair turns towards the other.');
+  assert.equal(patched.relationship.memory, 'You sat beside me.');
+  assert.equal(patched.narration, 'Record 1. I have pulled the chair closer.');
+  assert.deepEqual(patched.inputs, endingReport(record).inputs);
+  assert.match(patched.reconstruction, /red actuator once/);
+  const cache = offlineRoomConfig(config);
+  assert.equal(cache.decoration.relationshipStories, undefined);
+  assert.deepEqual(cache.decoration.notes, config.decoration.notes);
+  assert.equal(config.decoration.relationshipStories, profile);
+  assert.equal(cache.endings, config.endings);
 });
 
 function discover(target, config, registry) {

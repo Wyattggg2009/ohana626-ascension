@@ -393,6 +393,46 @@
 .er-screen--record .er-monitor-feed{display:block;z-index:1}.er-screen--record>.er-screen-kicker,.er-screen--record>h1,.er-screen--record>.er-readout{opacity:0}.er-screen--record[data-live="false"] .er-monitor-feed{visibility:hidden}
 .er-outcome canvas,.er-final-monitor{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#09140f;border:6px solid #26342b;border-radius:18% 18% 18% 18% / 8% 8% 8% 8%;box-shadow:0 0 0 2px #7d8268,inset 0 0 18px #000;margin:0 auto 1.1rem;max-width:850px}.er-final-monitor{border-color:#786346;box-shadow:0 0 0 2px #bda778,0 0 28px #d6a87333}
 .er-case-outcome {white-space:pre-line}
+.er-relationship-scene {
+ margin:1rem 0;
+ padding:clamp(14px,3vw,27px);
+ border:1px solid #d5c6a3;
+ border-radius:12px;
+ background:linear-gradient(135deg,#efe5cf,#e7dbc0);
+ color:#26362d;
+ font:400 1rem/1.6 Georgia,serif;
+}
+.er-relationship-scene-story h4 {
+ margin:0 0 .4rem;
+ color:#234036;
+ font:400 clamp(1.45rem,4vw,2.1rem)/1.12 Georgia,serif;
+}
+.er-relationship-scene-memory {
+ display:grid;
+ grid-template-columns:minmax(76px,20%) minmax(0,1fr);
+ align-items:start;
+ gap:clamp(9px,2vw,17px);
+ border-top:1px solid #a59778;
+ margin-top:.85rem;
+ padding-top:.85rem;
+}
+.er-relationship-scene-memory img {
+ width:100%;
+ height:auto;
+ aspect-ratio:1;
+ object-fit:cover;
+ border:1px solid #a59778;
+ border-radius:7px;
+}
+.er-relationship-scene-memory h5 {
+ margin:0;
+ color:#345848;
+ font:700 .74rem/1.35 var(--mono);
+ text-transform:uppercase;
+}
+.er-relationship-scene-memory p {margin:.3rem 0 0}
+.er-case-original {margin:.5rem 0;color:#dbdfc3}
+.er-case-original summary {min-height:44px;padding:.55rem 0;cursor:pointer}
 .er-case-report {
  display:grid;
  grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
@@ -406,6 +446,8 @@
 .er-case-report>div {min-width:0;padding:clamp(12px,2.5vw,23px)}
 .er-case-report-setup {background:linear-gradient(150deg,#28443a,#1b2e26)}
 .er-case-report-voice {border-inline-start:1px solid #648270}
+.er-case-report--personal .er-case-report-voice {border-inline-start:0}
+.er-case-report--personal .er-case-report-setup {border-inline-start:1px solid #648270}
 .er-case-report h4 {margin:0 0 .4rem;font:400 clamp(1.12rem,3vw,1.45rem)/1.2 Georgia,serif;color:#f5e4b9}
 .er-case-report .er-micro {margin:0 0 .4rem;color:#bdd4b4}
 .er-case-report :is(p,dd) {overflow-wrap:anywhere}
@@ -422,6 +464,8 @@
 @media (max-width:680px) {
  .er-case-report {grid-template-columns:minmax(0,1fr)}
  .er-case-report-voice {border-inline-start:0;border-top:1px solid #648270}
+ .er-case-report--personal .er-case-report-voice {border-top:0}
+ .er-case-report--personal .er-case-report-setup {border-inline-start:0;border-top:1px solid #648270}
 }
 
 /* Expanded facility: purpose-built instruments instead of four oversized experiment selectors. */
