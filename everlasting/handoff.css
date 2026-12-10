@@ -1,0 +1,18 @@
+.oh-handoff{
+  display:grid;grid-template-columns:3.1rem minmax(0,1fr);align-items:start;gap:.95rem;
+  color:#ebf4df;background:linear-gradient(130deg,#223d33,#132b27);
+  border:1px solid #577b5f;border-inline-start:3px solid #a5c584;
+  border-radius:.75rem;padding:clamp(.75rem,2.6vw,1.15rem);text-align:start
+}
+.oh-handoff-mark{
+  display:grid;place-content:center;justify-items:center;aspect-ratio:1;border:1px solid #a5c584;
+  border-radius:50%;color:#d7edb8;line-height:1.15;font:700 .86rem/1.05 ui-monospace,monospace;
+  outline:1px dotted #77986b;outline-offset:-5px;user-select:none
+}
+.oh-handoff-mark span{font-size:.52rem;letter-spacing:.12em;margin-top:.22em}
+.oh-handoff-stamp{font:700 .63rem/1.35 ui-monospace,monospace;letter-spacing:.11em;color:#c5dda9}
+.oh-handoff h2{margin:.3rem 0;color:inherit;font-size:clamp(1.13rem,3vw,1.6rem);line-height:1.15}
+.oh-handoff p{margin:.35rem 0 0;color:#d7e5d4;font-size:.91rem;line-height:1.5}
+.ev .oh-handoff{max-width:37rem;margin:1rem 0}
+#ev-entry[hidden]{display:none}
+@media(max-width:370px){.oh-handoff{gap:.62rem;grid-template-columns:2.55rem minmax(0,1fr)}}

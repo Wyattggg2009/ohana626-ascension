@@ -1,4 +1,4 @@
-import { mountTeaser } from './teaser.js?v=dec10';
+import { mountTeaser } from './teaser.js?v=case-handoff-1';
 import { mountProgress } from './progress.js?v=admin-signout-1';
 import { eventSignIn } from './entry.js';
 import { noticePage } from './event.js?v=storybook-1';
@@ -19,7 +19,7 @@ function mountCurrentRoom(host,{client,role},command=false,finalePreview=false){
     const {mountRoomDirector}=await import('./room/director.js?v=post-voice-1');
     if(active)unmount=mountRoomDirector(host,{client});
    }else{
-    const {mountRoom}=await import('./room/room.js?v=finale-resume-1');
+    const {mountRoom}=await import('./room/room.js?v=case-handoff-1');
     if(active)unmount=mountRoom(host,{client,mode,finalePreview});
    }
   }catch{
@@ -33,12 +33,12 @@ function mountCurrentRoom(host,{client,role},command=false,finalePreview=false){
  return ()=>{active=false;unmount?.();};
 }
 
-export function mountEverlasting(host,route,{client,role,rpc}){
+export function mountEverlasting(host,route,{client,role,storyComplete=false,rpc}){
  const getStatus=()=>rpc('everlasting_signal');
  const current=activeAnniversaryRoute(route,role);
  if(current!==route){location.hash='#'+current;return ()=>{};}
  const exit='<a class="ev-button ev-secondary" href="#/everlasting">Return to station ↗</a>';
- if(route==='/'||route==='/everlasting')return mountTeaser(host,{getStatus,signedIn:Boolean(role),director:role==='admin'});
+ if(route==='/'||route==='/everlasting')return mountTeaser(host,{getStatus,signedIn:Boolean(role),director:role==='admin',storyComplete:role==='player'&&storyComplete});
  if(!role){noticePage(host,'OHANA clearance required','Sign in to access your anniversary surprise.','<a class="ev-button ev-primary" href="'+eventSignIn(route)+'">Secure sign in ↗</a> '+exit);return ()=>{};}
  if((route==='/everlasting/anniversary'&&role==='player')||(route==='/everlasting/anniversary-preview'&&role==='admin'))return mountCurrentRoom(host,{client,role});
  if(route==='/everlasting/anniversary-finale-preview'&&role==='admin')return mountCurrentRoom(host,{client,role},false,true);
