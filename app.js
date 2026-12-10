@@ -5,7 +5,7 @@ import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
 import { EASY_BOLTS } from './easy-bolts.js';
 import { BOLT_LEVELS, makeBolt } from './bolt-difficulty.js';
-import { initVoicePlayer } from './voice-player.js?v=finale-keepsake-2';
+import { initVoicePlayer } from './voice-player.js?v=finale-keepsake-3';
 import { ZONES, CHAPTERS, zoneFor, chapterFor, portalMap, worldHero, chapterStory, branchEcho, conclusion, bonusPanel, directorForm, finalLetterForm, miniPattern } from './worlds.js';
 import { mountLiveFinale, unmountLiveFinale } from './finale-live.js';
 import { configureLiveShare, renderLiveShare, refreshLiveShare, handleLiveShare, notifyLiveRoute, shutdownLiveShare } from './live-share.js';
@@ -192,7 +192,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=finale-keepsake-2').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=finale-keepsake-3').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});

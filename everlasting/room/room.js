@@ -8,11 +8,12 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=finale-keepsake-2';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=finale-keepsake-3';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
-import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=2';
+import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=3';
+import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=1';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -40,7 +41,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
   const seenMemories = new Set();
+  const visitedRooms = new Set();
+  const roomSelections = new Map();
   let keepsakeDraft = '';
+  let heardRoomIntro = false;
   let archive = { category: 'all', sort: 'number', search: '', hint: '' };
   let openedAt = 0, hintShown = false, firstVisit = false, returnFocus;
   const cleanups = [];
@@ -692,6 +696,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function leaveKeepsake() {
     seenMemories.clear();
+    visitedRooms.clear();
+    roomSelections.clear();
+    heardRoomIntro = false;
     keepsakeDraft = '';
     const note = body?.querySelector('[data-er-keepsake-note]');
     if (note) note.value = '';
@@ -727,16 +734,81 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
+  function focusKeepsake() {
+    dialog.scrollTop = 0;
+    window.scrollTo(0, 0);
+    (body.querySelector('[data-er-keepsake-heading], [data-er-finale-scene]') ||
+      body.querySelector('h3'))?.focus({ preventScroll: true });
+  }
+
+  function announceWing(cue) {
+    narrator.enqueue(cue, { priority: 10, replace: true, privateScope: 'final', resumeOnTap: true });
+    if (!preferences.voice || !preferences.master || !preferences.narration) {
+      voiceStatus('Turn on narration and audio in Settings to hear George.');
+    }
+  }
+
+  function enterKeepsake(page) {
+    const chapter = keepsakeChapter(gift);
+    if (!chapter || currentPanel !== 'finale' || typeof page !== 'string') return;
+    const ids = wingRooms(chapter);
+    const id = page.startsWith('room-') ? page.slice(5) : '';
+    if (!keepsakePages.includes(page) && !(page === 'wing' && ids.length) && !ids.includes(id)) return;
+    if (page === 'note' && shareStatus.video) void giftLink.stop();
+    stopPersonal();
+    narrator.stop(true);
+    if (ids.includes(id)) {
+      const first = !visitedRooms.has(id);
+      visitedRooms.add(id);
+      finalBody(true, page);
+      if (first && preferences.voice) announceWing(chapter.rooms[id].narration);
+    } else {
+      finalBody(true, page);
+      if (page === 'wing' && !heardRoomIntro && preferences.voice) {
+        heardRoomIntro = true;
+        announceWing(chapter.roomIntro.narration);
+      }
+    }
+  }
+
+  function touchWingProp(index) {
+    const container = body.querySelector('[data-er-wing-room]');
+    const chapter = keepsakeChapter(gift);
+    const id = container?.dataset.room;
+    if (!wingRooms(chapter).includes(id)) return;
+    const item = roomObjects(chapter.rooms[id])[index];
+    if (!item) return;
+    roomSelections.set(id, index);
+    selectWingProp(container, id, index, item);
+    if (item.narration) announceWing(item.narration);
+  }
+
   function finalBody(showGift = false, position = 'letter', originalStory = false) {
     if (!gift || currentPanel !== 'finale') return;
     const chapter = keepsakeChapter(gift);
+    const ids = wingRooms(chapter);
+    if (showGift && ids.length && !originalStory) {
+      const id = position.startsWith('room-') ? position.slice(5) : '';
+      if (position === 'wing' || ids.includes(id)) {
+        haltAnimation();
+        body.innerHTML = position === 'wing'
+          ? wingMarkup(chapter, ids, visitedRooms)
+          : wingRoomMarkup(id, chapter.rooms[id], roomSelections.get(id));
+        focusKeepsake();
+        return;
+      }
+    }
     const art = chapter && showGift
       ? keepsakeArt(chapter, originalStory ? '' : position, seenMemories)
       : '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
     let content;
     if (showGift && chapter && !originalStory) {
       const originalScene = Object.hasOwn(gift.scenes || {}, gift.start) ? gift.start : null;
-      content = keepsakeMarkup(chapter, position, { originalScene, seen: seenMemories, draft: keepsakeDraft });
+      content = keepsakeMarkup(chapter, position, {
+        originalScene, seen: seenMemories, draft: keepsakeDraft, wing: ids.includes('envelope')
+      });
+      if (ids.length) content += '<div class="er-actions">' +
+        action('All memory rooms', 'keepsake-page', 'data-value="wing"') + '</div>';
     } else if (showGift) {
       const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
       content = (chapter ? '' : '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
@@ -761,17 +833,17 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
     body.innerHTML = '<article class="er-finale-layout' + (chapter && showGift ? ' er-keepsake' : '') + '">' +
       art + '<div class="er-finale-copy">' + content + '</div></article>';
-    if (showGift) {
-      dialog.scrollTop = 0;
-      window.scrollTo(0, 0);
-      (body.querySelector('[data-er-keepsake-heading], [data-er-finale-scene]') ||
-        body.querySelector('h3'))?.focus({ preventScroll: true });
-    }
+    if (showGift) focusKeepsake();
     finalMonitor();
   }
 
-  const finalIntro = () => !keepsakeChapter(gift) && Array.isArray(gift?.narration) &&
-    gift.narration.some(line => typeof line === 'string' && line.trim()) ? gift.narration : finalGeorgeIntro;
+  function finalIntro() {
+    const chapter = keepsakeChapter(gift);
+    if (wingRooms(chapter).length && chapter.roomIntro.narration) return chapter.roomIntro.narration;
+    if (!chapter && Array.isArray(gift?.narration) &&
+      gift.narration.some(line => typeof line === 'string' && line.trim())) return gift.narration;
+    return finalGeorgeIntro;
+  }
 
   function showFinal(value, replay = false) {
     gift = value;
@@ -784,7 +856,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const openLegacyGift = replay && !keepsakeChapter(gift);
     finalBody(openLegacyGift);
     if (openLegacyGift) void personal();
-    if (!replay && !preview) sayOnce(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
+    if (!replay && !preview && !wingRooms(keepsakeChapter(gift)).length) {
+      sayOnce(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
+    }
   }
 
   async function finalReplay() {
@@ -942,19 +1016,34 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       }
       case 'final-replay': void finalReplay(); break;
       case 'final-george':
-        if (currentPanel === 'finale' && gift) narrator.enqueue(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
-        break;
-      case 'final-gift':
-        narrator.stop(true); finalBody(true);
-        if (!keepsakeChapter(gift)) void personal();
-        break;
-      case 'final-audio-retry': if (currentPanel === 'finale') void personal(); break;
-      case 'keepsake-page':
-        if (currentPanel === 'finale' && keepsakeChapter(gift) && keepsakePages.includes(value)) {
-          if (value === 'note' && shareStatus.video) void giftLink.stop();
-          stopPersonal(); narrator.stop(true); finalBody(true, value);
+        if (currentPanel === 'finale' && gift) {
+          if (wingRooms(keepsakeChapter(gift)).length) {
+            heardRoomIntro = true;
+            if (!narrator.resumeBlocked()) announceWing(finalIntro());
+          } else narrator.enqueue(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
         }
         break;
+      case 'final-gift':
+        if (wingRooms(keepsakeChapter(gift)).length) enterKeepsake('wing');
+        else {
+          narrator.stop(true); finalBody(true);
+          if (!keepsakeChapter(gift)) void personal();
+        }
+        break;
+      case 'final-audio-retry': if (currentPanel === 'finale') void personal(); break;
+      case 'keepsake-page': enterKeepsake(value); break;
+      case 'keepsake-room-prop':
+        if (currentPanel === 'finale') touchWingProp(Number(b.dataset.index));
+        break;
+      case 'keepsake-room-voice': {
+        const chapter = keepsakeChapter(gift);
+        if (currentPanel !== 'finale' || !wingRooms(chapter).length) break;
+        if (narrator.resumeBlocked()) break;
+        const id = body.querySelector('[data-er-wing-room]')?.dataset.room;
+        announceWing(id ? chapter.rooms[id].narration : chapter.roomIntro.narration);
+        break;
+      }
+      case 'keepsake-room-silence': if (currentPanel === 'finale') narrator.stop(true); break;
       case 'keepsake-signal':
         if (currentPanel === 'finale') openMemory(Number(b.dataset.memoryIndex));
         break;
@@ -968,7 +1057,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         break;
       case 'keepsake-download': {
         const chapter = currentPanel === 'finale' && keepsakeChapter(gift);
-        if (chapter?.version === 2) downloadKeepsake('OHANA-626-keepsake.txt', keepsakeText(chapter));
+        if (chapter?.version >= 2) downloadKeepsake('OHANA-626-keepsake.txt', keepsakeText(chapter));
         break;
       }
       case 'keepsake-download-note':

@@ -23,12 +23,12 @@ export const keepsakePages = ['letter', 'timeline', 'memories', 'outtake', 'enve
 
 export function keepsakeChapter(gift) {
   const chapter = gift?.content?.roomKeepsake;
-  return [1, 2].includes(chapter?.version) && typeof chapter.title === 'string' && typeof chapter.letter === 'string'
+  return [1, 2, 3].includes(chapter?.version) && typeof chapter.title === 'string' && typeof chapter.letter === 'string'
     ? chapter : null;
 }
 
 export function keepsakeArt(chapter, page, seen) {
-  if (chapter.version === 2 && page === 'memories') {
+  if (chapter.version >= 2 && page === 'memories') {
     const cards = entries(chapter.memories);
     return '<aside class="er-memory-map" aria-labelledby="er-memory-map-title">' +
       '<h4 id="er-memory-map-title">Memory constellation</h4>' +
@@ -42,11 +42,11 @@ export function keepsakeArt(chapter, page, seen) {
 
 export const memoryProgress = (total, opened) => opened + ' of ' + total + ' memories opened';
 
-export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(), draft = '' } = {}) {
+export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(), draft = '', wing = false } = {}) {
   const cards = entries(chapter.memories);
   const timeline = entries(chapter.timeline);
   const ideas = entries(chapter.next?.ideas);
-  const full = chapter.version === 2;
+  const full = chapter.version >= 2;
   const archive = action('Return to the archive', 'archive');
   if (page === 'letter') {
     return '<p class="er-micro">OHANA-626 · FINAL TRANSMISSION</p>' + heading(chapter.title) +
@@ -55,7 +55,7 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
       '<div data-er-audio>' + action('Play Wyatt’s original recording', 'final-audio-retry') + '</div></section>' +
       actions(timeline.length ? go('Look back at our timeline', 'timeline', true) : '',
         cards.length ? go('Open the memory cards', 'memories', !timeline.length) : '',
-        go('Find the green envelope', 'envelope', !cards.length && !timeline.length),
+        go('Find the green envelope', wing ? 'room-envelope' : 'envelope', !cards.length && !timeline.length),
         originalScene ? action('Original story scenes', 'final-scene', 'data-source="' + html(originalScene) + '"') : '');
   }
   if (page === 'timeline') {
@@ -65,7 +65,7 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
         '<h4>' + html(item.title) + '</h4>' + paragraphs(item.text) + '</li>'
       ).join('') + '</ol>' +
       actions(cards.length ? go('Open the memory cards', 'memories', true) : '',
-        go('Find the green envelope', 'envelope'), go('Back to Wyatt’s letter', 'letter'));
+        go('Find the green envelope', wing ? 'room-envelope' : 'envelope'), go('Back to Wyatt’s letter', 'letter'));
   }
   if (page === 'memories') {
     return heading(chapter.memoriesTitle || 'The little things') + paragraph(chapter.memoriesIntro) +
@@ -74,7 +74,7 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
         '<summary>' + symbol(card.motif) + html(card.title) + '</summary>' +
         (card.label ? '<p class="er-micro">' + html(card.label) + '</p>' : '') +
         paragraphs(card.text) + '</details>').join('') + '</div>' +
-      actions(go('Find the green envelope', 'envelope', true),
+      actions(go('Find the green envelope', wing ? 'room-envelope' : 'envelope', true),
         chapter.outtake?.title ? go('Read George’s incident log', 'outtake') : '',
         timeline.length ? go('Back to the timeline', 'timeline') : go('Back to Wyatt’s letter', 'letter'));
   }
@@ -84,7 +84,7 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
       actions(action('Play George’s outtake', 'keepsake-outtake')) +
       '<p data-er-voice-status role="status"></p><details class="er-keepsake-transcript"><summary>Read George’s transcript</summary>' +
       georgeOuttake.map(paragraph).join('') + '</details>' +
-      actions(go('Back to the memories', 'memories'), go('Find the green envelope', 'envelope', true));
+      actions(go('Back to the memories', 'memories'), go('Find the green envelope', wing ? 'room-envelope' : 'envelope', true));
   }
   if (page === 'envelope') {
     const envelope = chapter.envelope;
@@ -104,7 +104,8 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
       ).join('') + '</div>' : '') +
       (chapter.closing ? '<p class="er-keepsake-closing">' + html(chapter.closing) + '</p>' : '') +
       actions(chapter.note?.title ? go('Add my own page', 'note', true) : '',
-        full ? action('Download the keepsake', 'keepsake-download') : '', go('Back to the envelope', 'envelope'), archive);
+        full ? action('Download the keepsake', 'keepsake-download') : '',
+        go('Back to the envelope', wing ? 'room-envelope' : 'envelope'), archive);
   }
   if (page === 'note' && chapter.note?.title) {
     return heading(chapter.note.title) + paragraphs(chapter.note.text) +
@@ -120,6 +121,7 @@ export function keepsakeText(chapter) {
   const section = item => [item?.label, item?.title, item?.text].filter(Boolean).join('\n');
   return [chapter.title, chapter.dedication, chapter.letter,
     ...entries(chapter.timeline).map(section), ...entries(chapter.memories).map(section),
+    ...Object.values(chapter.rooms || {}).flatMap(room => [room.title, ...entries(room.objects).map(section)]),
     section(chapter.outtake), section(chapter.envelope), chapter.envelope?.message,
     section(chapter.next), ...entries(chapter.next?.ideas).map(section), chapter.closing]
     .filter(Boolean).join('\n\n') + '\n';

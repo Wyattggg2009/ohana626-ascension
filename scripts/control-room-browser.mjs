@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.OHANA_PLAYWRIGHT || 'playwright');
 const root = resolve(process.cwd());
 const previewOnly = process.argv.includes('--serve');
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const harness = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Facility 626 rehearsal fixture</title><style>body{margin:0}</style><link rel="stylesheet" href="/everlasting/room/room.css"></head><body><div id="app"></div><script type="module">
 import { mountRoom } from '/everlasting/room/room.js';
 import { directorAudioBucket } from '/everlasting/director-audio.js';
@@ -20,6 +20,7 @@ import { georgeBucket, studioRecordingPath, studioReadyText } from '/everlasting
 import { sampleConfig, fixtureBackend, sampleGift } from '/scripts/room-fixtures.mjs';
 const mode = new URLSearchParams(location.search).get('mode');
 const extended = new URLSearchParams(location.search).has('extended');
+const wing = new URLSearchParams(location.search).has('wing');
 const live = mode === 'sealed' || mode === 'offline';
 const backend = fixtureBackend(sampleConfig(true), { sealed: mode === 'sealed' });
 const keepsakeGift = {
@@ -37,6 +38,19 @@ const keepsakeGift = {
       outtake: { title: 'Test incident log', text: 'The narrator returns for a short outtake.' },
       envelope: { title: 'Test green envelope', text: 'The physical gift goes here.', message: 'A little digital note.' },
       note: { title: 'A test page', text: 'Write one line if you want.' }
+    } : {}),
+    ...(wing ? {
+      version: 3,
+      roomIntro: { title: 'Test Memory Wing', text: 'Choose a test room.', narration: 'Test wing welcome.' },
+      rooms: Object.fromEntries(['hello', 'line', 'studio', 'baskets', 'office', 'envelope'].map(id => [
+        id, { title: 'Test room ' + id, description: 'Test room description.',
+          narration: 'Test George in ' + id + '.',
+          objects: [
+            { label: 'Inspect the first object', title: 'Test first object', text: 'First result.' },
+            { label: 'Inspect the second object', title: 'Test second object', text: 'Second result.',
+              narration: id === 'office' ? 'Test George office reply.' : null }
+          ]}
+      ]))
     } : {})
   } }
 };
@@ -46,10 +60,25 @@ async function call(action, payload) {
   return backend(action, payload);
 }
 const studioMode = new URLSearchParams(location.search).get('studio');
-const marker = studioMode && await studioRecordingPath(studioReadyText);
+const marker = (studioMode || wing) && await studioRecordingPath(studioReadyText);
+const wingClips = new Map();
+window.wingSigned = [];
+if (wing) {
+  wingClips.set(await studioRecordingPath('Test wing welcome.', 'final'), 'wing');
+  wingClips.set(await studioRecordingPath('Test George office reply.', 'final'), 'office-reply');
+  for (const [id, room] of Object.entries(keepsakeGift.content.roomKeepsake.rooms)) {
+    wingClips.set(await studioRecordingPath(room.narration, 'final'), id);
+  }
+}
 const personalRetry = new URLSearchParams(location.search).has('personal-retry');
 let personalAttempts = 0;
 const client = { storage: { from(bucket) { return { async createSignedUrl(path) {
+  if (bucket === georgeBucket && wing) {
+    const cue = path === marker ? 'marker' : wingClips.get(path);
+    if (!cue) return { data: null };
+    window.wingSigned.push(cue);
+    return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3?cue=' + cue } };
+  }
   if (bucket === georgeBucket && studioMode) {
     const signedUrl = path === marker || studioMode === 'missing-media'
       ? location.origin + '/everlasting/world-assets/narration/synthetic-unavailable-fixture.mp3' : null;
@@ -450,6 +479,64 @@ if (previewOnly) {
         assert.deepEqual(errors, []);
         console.log('Expanded finale timeline, memory map, George outtake, digital envelope and private downloads passed');
       } finally { await extended.close(); }
+
+      const wing = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        const errors = [];
+        wing.on('pageerror', error => errors.push(error.message));
+        await wing.addInitScript(() => {
+          window.wingPlayed = [];
+          let helloBlocked = false;
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            const cue = new URL(this.src || location.href).searchParams.get('cue');
+            if (cue === 'hello' && !helloBlocked) {
+              helloBlocked = true;
+              return Promise.reject(new DOMException('A tap is required', 'NotAllowedError'));
+            }
+            if (cue) this.addEventListener('playing', () => window.wingPlayed.push(cue), { once: true });
+            return play.call(this);
+          };
+        });
+        const button = name => wing.getByRole('button', { name, exact: true });
+        await wing.goto(base + '?mode=keepsake&extended&wing');
+        assert.equal(await button('Test room hello').count(), 0);
+        await button('Open Wyatt’s transmission').tap();
+        await wing.getByRole('heading', { name: 'Test Memory Wing' }).waitFor();
+        assert.equal(await wing.locator('.er-wing-door').count(), 6);
+        await wing.waitForFunction(() => window.wingPlayed.includes('wing'));
+        await button('Test room hello').tap();
+        await wing.getByRole('heading', { name: 'Test room hello' }).waitFor();
+        await wing.waitForFunction(() => document.querySelector('.er-wing-photo img')?.naturalWidth === 512);
+        await wing.getByText('Tap Hear George to start playback.').waitFor();
+        await button('Hear George').tap();
+        await wing.waitForFunction(() => window.wingPlayed.includes('hello'));
+        assert.equal(await wing.evaluate(() => window.wingSigned.filter(cue => cue === 'hello').length), 1);
+        await button('Inspect the first object').tap();
+        await wing.getByRole('heading', { name: 'Test first object' }).waitFor();
+        await button('All memory rooms').tap();
+        assert.match(await button('Test room hello').innerText(), /Visited/);
+        await button('Test room hello').tap();
+        await wing.getByRole('heading', { name: 'Test first object' }).waitFor();
+        await button('All memory rooms').tap();
+        await button('Test room studio').tap();
+        await button('Inspect the second object').tap();
+        assert.equal(await wing.locator('[data-er-wing-room]').getAttribute('data-choice'), '1');
+        assert.equal(await button('Inspect the second object').getAttribute('aria-pressed'), 'true');
+        await button('All memory rooms').tap();
+        await button('Test room office').tap();
+        await button('Inspect the second object').tap();
+        await wing.locator('[data-er-wing-reveal] blockquote').getByText('Test George office reply.', { exact: true }).waitFor();
+        await wing.waitForFunction(() => window.wingPlayed.includes('office-reply'));
+        await button('All memory rooms').tap();
+        await button('Test room envelope').tap();
+        await button('Inspect the first object').tap();
+        await button('See the next chapter').tap();
+        await wing.getByRole('heading', { name: 'Test next chapter' }).waitFor();
+        assert(await wing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert.deepEqual(errors, []);
+        console.log('Six independent finale rooms, distinct audio cues, tap recovery and object states passed');
+      } finally { await wing.close(); }
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');

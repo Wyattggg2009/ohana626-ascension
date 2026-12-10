@@ -25,6 +25,7 @@ export class RoomNarrator {
   }
 
   releasePlayback() {
+    this.resumePlayback = null;
     if (this.speaking) {
       this.speaking = false;
       this.onSpeaking(false);
@@ -57,16 +58,22 @@ export class RoomNarrator {
     this.generated.clear();
   }
 
-  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '', preferBundled = false } = {}) {
+  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '', preferBundled = false, resumeOnTap = false } = {}) {
     const content = (Array.isArray(lines) ? lines : [lines]).filter(line => typeof line === 'string' && line.trim());
     if (!content.length) return;
     const now = performance.now();
     if (key && (this.last.get(key) ?? -Infinity) + 900 > now) return;
     if (key) this.last.set(key, now);
     if (replace || (this.current && priority > this.current.priority)) this.stop();
-    this.queue.push(...content.map(text => ({ text, priority, privateScope, preferBundled })));
+    this.queue.push(...content.map(text => ({ text, priority, privateScope, preferBundled, resumeOnTap })));
     if (this.queue.length > 20) this.queue.splice(20);
     if (!this.current) this.next();
+  }
+
+  resumeBlocked() {
+    if (!this.resumePlayback) return false;
+    this.resumePlayback();
+    return true;
   }
 
   next() {
@@ -98,10 +105,23 @@ export class RoomNarrator {
       clearTimeout(this.timer);
       if (generated) this.generatedUrl = source;
       let failed = false;
+      const start = () => {
+        if (ticket !== this.token) return;
+        this.resumePlayback = null;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(fail, 7500);
+        try { Promise.resolve(this.audio.play()).catch(fail); } catch (error) { fail(error); }
+      };
       const fail = error => {
         if (ticket !== this.token || failed) return;
-        failed = true;
         clearTimeout(this.timer);
+        if (error?.name === 'NotAllowedError' && item.resumeOnTap) {
+          this.resumePlayback = start;
+          this.onStatus('Tap Hear George to start playback.');
+          this.timer = setTimeout(end, 60000);
+          return;
+        }
+        failed = true;
         this.releasePlayback();
         if (error?.name === 'NotAllowedError') read('Tap the button to hear George.');
         else onFailure();
@@ -119,8 +139,7 @@ export class RoomNarrator {
       };
       this.audio.volume = settings.master * settings.narration;
       this.audio.src = source;
-      this.timer = setTimeout(fail, 7500);
-      try { Promise.resolve(this.audio.play()).catch(fail); } catch (error) { fail(error); }
+      start();
     };
 
     const synthesize = () => {
