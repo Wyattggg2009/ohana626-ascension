@@ -248,3 +248,18 @@ test('the finale celebrates reaching the transmission without claiming every opt
   assert.equal(finaleLetter('An older description of all 625 records.'), 'An older description of all 625 records.');
   assert.equal(finaleLetter(null), '');
 });
+
+test('the memory passport counts only visited rooms and never locks the envelope', async () => {
+  const { wingMarkup, wingRoomMarkup } = await import('../everlasting/room/keepsake-rooms.js');
+  const room = { title: 'Rehearsal desk', objects: [] };
+  const chapter = { roomIntro: { title: 'Rehearsal' }, rooms: { hello: room, studio: room, envelope: room } };
+  const html = wingMarkup(chapter, ['hello','studio','envelope'], new Set(['hello','missing']));
+  assert.match(html, /1 of 3 rooms stamped/);
+  assert.match(html, /data-stamp="hello" data-ink="true"/);
+  assert.match(html, /data-stamp="envelope" data-ink="false"/);
+  assert.match(html, /data-value="room-envelope"/);
+  assert.doesNotMatch(wingRoomMarkup('envelope', room), /FOR BUNNY ONLY/);
+  assert.doesNotMatch(wingRoomMarkup('hello', room, -1, { handoff:true }), /FOR BUNNY ONLY/);
+  assert.match(wingRoomMarkup('envelope', room, -1, { handoff:true }), /ITEM FOUND \/ OUTSIDE THE STORYBOOK/);
+  assert.match(wingRoomMarkup('envelope', room, -1, { handoff:true, preview:true }), /DIRECTOR REHEARSAL/);
+});
