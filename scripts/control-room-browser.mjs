@@ -560,8 +560,12 @@ if (previewOnly) {
         await personal.goto(base + '?mode=offline&report&story');
         await button('Press the red button').tap();
         assert(await personal.locator('[data-er-postcard]').isHidden());
-        await button('Show postcard now').tap();
+        await personal.waitForTimeout(550);
+        assert.equal(await personal.evaluate(()=>window.personalReportStarts),0,'George must not talk over the monitor');
         await personal.getByRole('heading', { name: 'The first test hello' }).waitFor();
+        await personal.waitForFunction(()=>window.personalReportStarts===1);
+        await button('Go to postcard').tap();
+        assert.equal(await personal.evaluate(()=>window.personalReportStarts),1,'Jumping to the visible card must not replay it');
         assert.equal(await personal.locator('[data-er-postcard] h3').evaluate(el=>document.activeElement===el),true);
         await personal.getByText('I remember the chair beside you.', { exact: true }).waitFor();
         assert(await personal.locator('.er-relationship-scene img').evaluate(img => img.decode().then(() => img.naturalWidth === 512)));
@@ -591,6 +595,29 @@ if (previewOnly) {
         assert.equal(await personal.getByText('The test panel makes room for a paper memory.', { exact:true }).count(), 0);
         console.log('The personalized story leads the outcome and plays its matching private recording');
       } finally { await personal.close(); }
+
+      const blockedPost = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+      try {
+        await blockedPost.addInitScript(()=>{
+          window.postAttempts=0;
+          const play=HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play=function(){
+            if (this.src.includes('?case-report') && ++window.postAttempts===1)
+              return Promise.reject(new DOMException('Needs tap', 'NotAllowedError'));
+            return play.call(this);
+          };
+        });
+        const by=name=>blockedPost.getByRole('button',{name,exact:true});
+        await blockedPost.goto(base+'?mode=offline&report&story');
+        await by('Press the red button').tap();
+        assert.equal(await blockedPost.evaluate(()=>window.postAttempts),0);
+        await by('Show postcard now').tap();
+        await blockedPost.waitForFunction(()=>window.postAttempts===1);
+        await blockedPost.getByText('Tap Hear George tell this story to start playback.',{exact:true}).waitFor();
+        await by('Hear George tell this story').tap();
+        await blockedPost.waitForFunction(()=>window.postAttempts===2);
+        console.log('Bunny can resume the postcard narration if the browser blocks autoplay.');
+      } finally {await blockedPost.close();}
 
       const wing = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
       try {

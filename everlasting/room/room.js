@@ -47,6 +47,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const seenMemories = new Set();
   const visitedRooms = new Set();
   let postcardTimer, depthFrame, depthStage;
+  const postcardCues = new WeakMap();
   const heardPages = new Set();
   let chamberStoryAnchors = new Map();
   const roomSelections = new Map();
@@ -323,6 +324,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
   function afterClose() {
     if (!active || !dialog.hidden) return;
+    clearTimeout(postcardTimer);
     const wasFinale = currentPanel === 'finale';
     haltAnimation();
     currentPanel = ''; currentSub = '';
@@ -341,6 +343,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function layer(name, heading, markup, sub = '') {
+    clearTimeout(postcardTimer);
     const samePanel = !dialog.hidden && currentPanel === name && currentSub === sub;
     if (!samePanel) {
       haltAnimation();
@@ -400,11 +403,15 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function revealPostcard(outcome, focus = false) {
-    if (!active || !outcome?.isConnected) return;
+    if (!active || dialog.hidden || !outcome?.isConnected || !body.contains(outcome)) return;
     const card = outcome.querySelector('[data-er-postcard]');
     if (!card) return;
     clearTimeout(postcardTimer);
+    if (focus && card.hidden) haltAnimation();
     card.hidden = false;
+    const play = postcardCues.get(outcome);
+    postcardCues.delete(outcome);
+    play?.();
     outcome.querySelector('[data-er-postcard-status]').textContent = 'Postcard ready.';
     outcome.querySelector('[data-er="postcard"]').textContent = 'Go to postcard';
     if (focus) {
@@ -417,6 +424,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     stopEndingReport();
     clearTimeout(postcardTimer);
     if (!replay) {
+      narrator.stop(true);
       save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
       renderCounters();
     }
@@ -448,7 +456,6 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       layer('outcome', 'Record ' + numbered(ending.number), resultMarkup);
     }
     const outcome = (worldRecord || body).querySelector('.er-outcome');
-    if (delayedCard) postcardTimer = setTimeout(() => revealPostcard(outcome), 7000);
     const canvas = outcome.querySelector('canvas'), context = canvas.getContext('2d');
     if (context) {
       const start = performance.now();
@@ -460,16 +467,21 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       frame(start);
     }
     sound.cue('ending');
-    // Discoveries speak once; viewing a previously discovered record is silent unless replay is requested.
+    // The monitor finishes before George reads a newly discovered postcard.
+    // Opening a saved card is quiet unless its own replay button is chosen.
     if (!replay) {
-      if (report.relationship) {
-        sayOnce(report.narration, {
-          priority: 3, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
-        });
-      } else {
-        sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
-        if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
-      }
+      postcardCues.set(outcome, () => {
+        if (report.relationship) {
+          sayOnce(report.narration, {
+            priority: 3, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+          });
+        } else {
+          sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
+          if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
+        }
+      });
+      if (delayedCard) postcardTimer = setTimeout(() => revealPostcard(outcome), 7000);
+      else revealPostcard(outcome);
     }
   }
 
