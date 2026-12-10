@@ -1,5 +1,6 @@
 import { html } from '../ui.js';
 import { action } from './view.js';
+import { changePropPlate, propPlate } from './scene-props.js?v=1';
 
 const rooms = {
   hello: { label: 'September afternoon', control: 'Explore the table' },
@@ -98,13 +99,13 @@ function instrument(id, index) {
   return '';
 }
 
-export function wingRoomMarkup(id, room, selectedIndex = -1, { handoff = false, preview = false } = {}) {
+export function wingRoomMarkup(id, room, selectedIndex = -1, { handoff = false, preview = false, nextRoom = '' } = {}) {
   const objects = roomObjects(room);
   const selected = objects[selectedIndex];
   return '<article class="er-keepsake er-wing-room" data-er-wing-room data-room="' + id + '" data-choice="' + selectedIndex + '">' +
     '<nav class="er-wing-archive" aria-label="Finale room navigation">' +
     button('All memory rooms', 'wing') + button('Read Wyatt’s letter', 'letter') + '</nav>' +
-    '<div class="er-wing-photo" aria-hidden="true">' + picture(id, true) + instrument(id, selectedIndex) + '</div>' +
+    '<div class="er-wing-photo" aria-hidden="true">' + picture(id, true) + instrument(id, selectedIndex) + propPlate(id, selectedIndex) + '</div>' +
     '<div class="er-finale-copy er-wing-copy"><p class="er-micro">' + html(rooms[id].label) + '</p>' + title(room.title) +
     '<p>' + html(room.description || '') + '</p>' + (id === 'envelope' && handoff ? paperHandoff(preview) : '') +
     '<fieldset class="er-wing-props"><legend>' + html(rooms[id].control) + '</legend><div>' +
@@ -114,11 +115,12 @@ export function wingRoomMarkup(id, room, selectedIndex = -1, { handoff = false, 
     '<h4>' + html(selected?.title || '') + '</h4><p>' + html(selected?.text || '') + '</p>' +
     '<blockquote' + (selected?.narration ? '' : ' hidden') + '>' + html(selected?.narration || '') + '</blockquote></section>' +
     (id === 'envelope' ? '<div class="er-actions">' + button('See the next chapter', 'next', true) + '</div>' : '') +
-    voice(room.narration) + '</div></article>';
+    voice(room.narration) + (nextRoom ? '<div class="er-actions er-wing-next">' + button('Next memory room', 'room-' + nextRoom) + '</div>' : '') + '</div></article>';
 }
 
 export function selectWingProp(container, id, index, item) {
   container.dataset.choice = String(index);
+  changePropPlate(container, id, index);
   for (const control of container.querySelectorAll('[data-er="keepsake-room-prop"]')) {
     control.setAttribute('aria-pressed', String(Number(control.dataset.index) === index));
   }

@@ -1206,3 +1206,24 @@ body:has(.er) .ohana-voice-dock{display:none!important}
  .er-signal-map{grid-template-columns:minmax(0,1fr);gap:2px}
  .er-signal-map svg{max-height:78px}
 }
+
+/* The stage plate is decoration; the selected prop still has a text reveal. */
+.er-prop-plate{
+ position:absolute;left:7%;top:7%;width:clamp(72px,28%,148px);aspect-ratio:1.13;
+ display:grid;place-items:center;isolation:isolate;pointer-events:none;
+ border:1px solid var(--room-accent);border-radius:8px;box-shadow:0 8px 22px #08190fc0;
+ color:#f5e3b9;background:repeating-linear-gradient(125deg,#f9f0ce08 0 1px,transparent 1px 6px),#21332b;
+}
+.er-prop-plate[hidden]{display:none}
+.er-prop-plate:before{content:"";position:absolute;inset:4px;border:1px solid #e7e8b042;border-radius:5px}
+.er-prop-plate svg{position:relative;width:91%;height:91%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+[data-room="line"] .er-prop-plate{background:#142d37;color:#d4eced}
+[data-room="studio"] .er-prop-plate{background:#263a26}
+[data-room="office"] .er-prop-plate{background:#432b3b;color:#f4d3e8;rotate:-4deg}
+[data-room="envelope"] .er-prop-plate{background:#e6d5a4;color:#2a4935}
+[data-room="envelope"] .er-prop-plate:before{border-color:#7e8b62}
+.er-wing-next{border-top:1px solid #8fa38a66;padding-top:.75rem;margin-top:1rem}
+@keyframes er-prop-arrive{from{opacity:.36;transform:translateY(6px) scale(.88)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){
+ .er:not([data-motion="reduce"]) .er-prop-plate svg{animation:er-prop-arrive .36s ease-out both}
+}
