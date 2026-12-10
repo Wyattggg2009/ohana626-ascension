@@ -1,3 +1,5 @@
+import { relationshipScene } from './relationship-scene.js?v=1';
+
 const digits = value => String(value).padStart(3, '0');
 const spokenDigits = value => String(value).split('').join(' ');
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
@@ -173,7 +175,7 @@ function mechanism(ending) {
   }
 }
 
-export function endingReport(ending) {
+export function endingReport(ending, profile) {
   const [location, inputs, reconstruction, response, line] = mechanism(ending);
   const title = String(ending.title).replace(/\s*[·—–]\s*/g, '. ').replace(/[.!?]+$/, '');
   const personal = ending.personal ? alternate(ending.number, [
@@ -181,8 +183,9 @@ export function endingReport(ending) {
     'I have left the corner of this record clear for Bunny’s keepsake.',
     'The monitor has kept the little dedication in the saved frame.',
   ]) : '';
+  const relationship = relationshipScene(ending, profile);
   return {
-    record: digits(ending.number), location, inputs, reconstruction, response,
-    narration: 'Record ' + ending.number + '. ' + title + '. ' + line + (personal ? ' ' + personal : ''),
+    record: digits(ending.number), location, inputs, reconstruction, response, relationship,
+    narration: 'Record ' + ending.number + '. ' + (relationship?.narration || title + '. ' + line + (personal ? ' ' + personal : '')),
   };
 }
