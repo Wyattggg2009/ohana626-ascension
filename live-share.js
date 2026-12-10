@@ -1,57 +1,219 @@
-/* OHANA-626 live sharing: explicitly opt-in, session-code protected, stop-anytime.
-   No webcam or microphone; getDisplayMedia always requires Bella's browser permission.
-   If screen capture is unsupported on mobile, the live case route can still be shared.
-*/
-let client=null,role='',channel=null,peer=null,stream=null,viewStream=null,code='',mode='',status='',routeProvider=()=>'',pending=[],joined=false;
-const ice={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
-const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const roomKey=v=>'ohana-626-watch-'+String(v).replace(/[^A-Z0-9]/gi,'').toUpperCase();
-const randomCode=()=>{const b=new Uint8Array(10);crypto.getRandomValues(b);return Array.from(b,v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()};
-const signal=async (kind,data={})=>{try{await channel?.send({type:'broadcast',event:'wire',payload:{kind,...data}})}catch{}};
-export function configureLiveShare(supabaseClient,getRoute){client=supabaseClient;routeProvider=getRoute;}
-export function sharingActive(){return Boolean(channel);}
-export function renderLiveShare(r){role=r;const share=r==='player',active=!!channel;return '<section class="share" id="live-share"><div class="kicker">OPTIONAL / LIVE REHEARSAL LINK</div><h3>'+(share?'Let Wyatt watch your mission':'Watch Bella investigate')+'</h3><p>'+(share?'Nothing is shared unless you choose to start. For screen video, your browser asks you to select a tab or screen. You can stop at any time.':'Bella must start sharing and give you a private session code. You cannot turn her screen sharing on from here.')+'</p><p class="privacy">Screen capture may not be supported on some phones. Case View works on phones and shares only the page Bella is viewing—not her whole screen.</p>'+
- (share?'<div class="buttons"><button class="cta" data-share="screen" '+(active?'disabled':'')+'>▣ SHARE MY SCREEN (ASK FIRST)</button><button class="secondary" data-share="case" '+(active?'disabled':'')+'>◉ SHARE CASE VIEW</button><button class="secondary" data-share="stop" '+(!active?'disabled':'')+'>■ STOP SHARING</button></div><div class="session" id="share-code">'+(active?'<small>PRIVATE SESSION CODE</small><strong>'+e(code)+'</strong><button class="tiny" data-share="copy">COPY CODE</button>':'')+'</div>':
- '<div class="buttons"><input id="watch-code" class="field" style="max-width:295px" maxlength="20" autocomplete="off" placeholder="Enter Bella’s session code" aria-label="Bella’s session code"><button class="cta" data-share="join">◉ CONNECT TO BELLA</button><button class="secondary" data-share="leave">■ DISCONNECT</button></div><video id="watch-video" playsinline autoplay muted controls style="display:none"></video><div id="watch-route" class="status"></div>')+
- '<div id="watch-status" class="status" role="status">'+e(status||(share?'PRIVATE / NOT SHARING':'WAITING FOR A SESSION CODE'))+'</div></section>'}
-export function refreshLiveShare(r=role){const el=document.getElementById('live-share');if(!el)return;const holder=document.createElement('div');holder.innerHTML=renderLiveShare(r);el.replaceWith(holder.firstChild);if(viewStream){const v=document.getElementById('watch-video');if(v){v.srcObject=viewStream;v.style.display='block';v.play().catch(()=>{})}}}
-function showStop(){let b=document.getElementById('ohana-stop-sharing');if(!channel||role!=='player'){b?.remove();return;}if(!b){b=document.createElement('button');b.id='ohana-stop-sharing';b.type='button';b.textContent='● SCREEN / CASE SHARING ON — STOP NOW';b.style.cssText='position:fixed;right:12px;bottom:12px;z-index:9999999;background:#a82f51;color:#fff;border:3px solid #fff;border-radius:13px;padding:14px 18px;box-shadow:0 0 0 7px #0009;font:800 12px system-ui;max-width:94vw;cursor:pointer';b.setAttribute('aria-label','Immediately stop sharing my screen or case activity');b.addEventListener('click',()=>handleLiveShare('stop'));document.body.appendChild(b);}}
-function say(t){status=t;const n=document.getElementById('watch-status');if(n)n.textContent=t}
-function newPeer(isHost){if(peer){try{peer.close()}catch{}}peer=new RTCPeerConnection(ice);pending=[];peer.onicecandidate=x=>{if(x.candidate)signal('ice',{candidate:x.candidate.toJSON()})};peer.onconnectionstatechange=()=>{if(peer){say('LIVE LINK: '+peer.connectionState.toUpperCase()+(mode==='case'?' / CASE VIEW':' / SCREEN VIDEO'));if(peer.connectionState==='failed')say('Video could not connect on this network. Case View may still work.')}};if(!isHost){peer.ontrack=ev=>{viewStream=ev.streams?.[0]||new MediaStream([ev.track]);let v=document.getElementById('watch-video');if(v){v.srcObject=viewStream;v.style.display='block';v.play().catch(()=>{})}say('Bella’s screen is live. She controls when sharing stops.')}}else if(stream){for(const track of stream.getTracks())peer.addTrack(track,stream)}return peer}
-async function flush(){if(!peer?.remoteDescription)return;while(pending.length)try{await peer.addIceCandidate(pending.shift())}catch{}}
-async function onWire({payload}){if(!payload)return;try{
- if(payload.kind==='hello'&&role==='player'){
-   await signal('mode',{mode});await signal('page',{route:routeProvider()||'dashboard'});
-   if(mode==='screen'&&stream){const p=newPeer(true);const offer=await p.createOffer();await p.setLocalDescription(offer);await signal('offer',{description:p.localDescription.toJSON()});}else say('Case View connected. Bella is sharing the active page only.');
- }else if(payload.kind==='offer'&&role==='admin'){
-   const p=newPeer(false);await p.setRemoteDescription(new RTCSessionDescription(payload.description));const answer=await p.createAnswer();await p.setLocalDescription(answer);await signal('answer',{description:p.localDescription.toJSON()});await flush();
- }else if(payload.kind==='answer'&&role==='player'&&peer){await peer.setRemoteDescription(new RTCSessionDescription(payload.description));await flush();
- }else if(payload.kind==='ice'&&peer){if(peer.remoteDescription)await peer.addIceCandidate(new RTCIceCandidate(payload.candidate));else pending.push(new RTCIceCandidate(payload.candidate));
- }else if(payload.kind==='page'&&role==='admin'){const node=document.getElementById('watch-route');if(node){let route=String(payload.route||'').slice(0,110);node.textContent='BELLA IS VIEWING: '+route.replace(/^\/|#/g,'');let match=route.match(/^\/(?:case|evidence)\/(\d+)/);if(match){let a=document.createElement('a');a.href='#/director/'+match[1];a.target='_blank';a.rel='noopener';a.textContent=' · OPEN THE MATCHING DIRECTOR PREVIEW ↗';node.appendChild(a);}}
- }else if(payload.kind==='mode'&&role==='admin'){mode=payload.mode; say(mode==='case'?'Bella is sharing Case View. No screen video is captured.':'Bella approved a screen/video share. Connecting…');
- }else if(payload.kind==='bye'&&role==='admin'){viewStream=null;if(peer){peer.close();peer=null}const v=document.getElementById('watch-video');if(v){v.srcObject=null;v.style.display='none'}say('Bella stopped sharing. This session is over.');}
- }catch(err){console.warn('OHANA live share event',err);say('Live share connection issue: '+(err?.message||'Please reconnect.'))}}
-async function subscribe(){if(!client)throw Error('Log into OHANA-626 first.');channel=client.channel(roomKey(code),{config:{broadcast:{self:false}}});channel.on('broadcast',{event:'wire'},onWire);await new Promise((resolve,reject)=>{let settled=false;channel.subscribe((s)=>{if(s==='SUBSCRIBED'&&!settled){settled=true;resolve()}else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(s)&&!settled){settled=true;reject(Error('Federation live channel is unavailable.'))}})});}
-async function close(sendBye=true){const notice=sendBye?signal('bye'):null;const ch=channel;channel=null;if(peer){peer.close();peer=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}viewStream=null;pending=[];mode='';code='';joined=false;say('SHARING OFF / PRIVATE');showStop();refreshLiveShare();await notice;if(ch)try{await client.removeChannel(ch)}catch{}}
-export async function handleLiveShare(action){try{
- if(action==='copy'){if(code){await navigator.clipboard.writeText(code);say('Session code copied. Give it directly to Wyatt.')}return}
- if(action==='stop'||action==='leave'){await close();return}
- if(action==='screen'||action==='case'){
-  if(role!=='player')throw Error('Only Bella can choose to share.');if(channel)await close();
-  if(action==='screen'){
-    if(!navigator.mediaDevices?.getDisplayMedia)throw Error('This browser cannot share its screen. Use SHARE CASE VIEW instead.');
-    // Capturing is initiated directly from Bella’s click. Her browser displays a permission picker.
-    stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:12},audio:false});
-    if(routeProvider().startsWith('/everlasting')){stream.getTracks().forEach(track=>track.stop());stream=null;return;}
-    stream.getVideoTracks()[0]?.addEventListener('ended',()=>{close().catch(()=>{})},{once:true});
+/* Watch Together sends encrypted, allowlisted OHANA case cards, never pixels or input. */
+const STORE='ohana-watch-v2-pairing';
+const areas={dashboard:'Mission desk',worlds:'World map',cases:'Case files',board:'Evidence board'};
+const evidence={dispatch:'Dispatch',registry:'Registry',surveillance:'Surveillance',laboratory:'Laboratory',annex:'Annex'};
+const hex=a=>Array.from(a,n=>n.toString(16).padStart(2,'0')).join('');
+const bytes=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
+const keyPattern=/^[a-f0-9]{32}$/;
+const enc=new TextEncoder(),dec=new TextDecoder();
+const randomCode=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
+const $=id=>document.getElementById(id);
+let client, access=()=>null, currentRole='', session=null, serial=0, pulse=0, expire=0, expiresAt=0;
+let opened=false, prompted=false, lastCard=null, lastAccepted=0, note='', joined=false;
+const idle='Not sharing';
+const remember=()=>{try{const v=localStorage.getItem(STORE);return keyPattern.test(v||'')?v:''}catch{return ''}};
+const store=(v='')=>{try{if(v)localStorage.setItem(STORE,v);else localStorage.removeItem(STORE)}catch{}};
+
+export function watchCard(route,step){
+ if(typeof route!=='string')return null;
+ const area=route.slice(1);
+ if(Object.hasOwn(areas,area))return {area};
+ const m=route.match(/^\/(case|evidence)\/(\d{1,2})(?:\/(dispatch|registry|surveillance|laboratory|annex))?$/);
+ if(!m||m[1]==='case'&&m[3]||m[1]==='evidence'&&!m[3])return null;
+ const day=Number(m[2]);if(!Number.isInteger(day)||day<1||day>20)return null;
+ return {area:m[3]||'case',day,step:[0,1,2,3].includes(step)?step:0};
+}
+export function validCard(c){
+ if(!c||typeof c!=='object')return null;
+ if(Object.hasOwn(areas,c.area))return {area:c.area};
+ if((c.area!=='case'&&!Object.hasOwn(evidence,c.area))||!Number.isInteger(c.day)||c.day<1||c.day>20||![0,1,2,3].includes(c.step))return null;
+ return {area:c.area,day:c.day,step:c.step};
+}
+export async function watchSecrets(code){
+ if(!keyPattern.test(code))throw Error('Enter the same 32-character pairing code.');
+ const topic=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('ohana-watch-topic-v2:'+code))));
+ const keybytes=await crypto.subtle.digest('SHA-256',enc.encode('ohana-watch-key-v2:'+code));
+ const key=await crypto.subtle.importKey('raw',keybytes,'AES-GCM',false,['encrypt','decrypt']);
+ return {topic:'ohana-watch-v2-'+topic,key};
+}
+export async function sealWatch(key,message){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(message)));
+ return {iv:hex(iv),data:hex(new Uint8Array(data))};
+}
+export async function openWatch(key,payload){
+ if(!payload||typeof payload.iv!=='string'||typeof payload.data!=='string'||!(/^[a-f0-9]{24}$/).test(payload.iv)||!(/^(?:[a-f0-9]{2}){16,300}$/).test(payload.data))return null;
+ try{return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(payload.iv)},key,bytes(payload.data))))}catch{return null}
+}
+function eligible(){const live=access()||{};return live.role==='player'?validCard(live.card):null;}
+function readyRole(){const s=access()||{};return s.role==='admin'&&s.director?'admin':(eligible()?'player':'');}
+function running(){return !!(session&&joined&&currentRole==='player');}
+function cardText(card){
+ if(!card)return 'Waiting for Bella to share';
+ if(Object.hasOwn(areas,card.area))return areas[card.area];
+ const base='Case '+String(card.day).padStart(2,'0');
+ return card.area==='case'?base:base+' · '+evidence[card.area];
+}
+export function renderLiveShare(){return '<section class="share"><h3>Watch Together</h3><p>Share a live OHANA case view, not your screen.</p><button class="secondary" data-share="open">Watch Together</button></section>';}
+function mount(){
+ let host=$('ohana-watch-widget');
+ if(host)return host;
+ host=document.createElement('aside');
+ host.id='ohana-watch-widget';
+ host.className='ohanaWatchWidget';
+ host.innerHTML='<button class="ohanaWatchLauncher" type="button" aria-controls="ohana-watch-panel" aria-expanded="false">Watch Together</button><section id="ohana-watch-panel" class="ohanaWatchPanel" aria-label="Watch Together" hidden><header><strong>Watch Together</strong><button type="button" data-ow="dismiss" aria-label="Close Watch Together">×</button></header><p class="ohanaWatchNote"></p><div class="ohanaWatchActions"></div><p class="ohanaWatchStatus" role="status"></p></section>';
+ host.addEventListener('click',async ev=>{
+  const btn=ev.target.closest('button');if(!btn)return;
+  if(btn.classList.contains('ohanaWatchLauncher')){
+   if(running())await handleLiveShare('stop');
+   else{opened=!opened;paint();}
+   return;
   }
-  mode=action==='screen'?'screen':'case';code=randomCode();await subscribe();say(mode==='screen'?'Screen approved. Share the session code with Wyatt. A visible browser sharing indicator stays on.':'Case View is active. Share this session code with Wyatt.');refreshLiveShare();showStop();return;
+  const action=btn.dataset.ow;if(action)await handleLiveShare(action);
+ });
+ host.addEventListener('keydown',ev=>{if(ev.key==='Escape'){opened=false;paint();host.querySelector('.ohanaWatchLauncher').focus();}});
+ document.body.append(host);return host;
+}
+const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.ow=action;return b;};
+function paint(){
+ if(typeof document==='undefined')return;
+ const host=mount();
+ host.hidden=!currentRole;
+ const launcher=host.querySelector('.ohanaWatchLauncher'), panel=$('ohana-watch-panel');
+ panel.hidden=!opened||!currentRole;
+ launcher.textContent=running()?'● Sharing OHANA · Stop':'Watch Together';
+ launcher.classList.toggle('isSharing',running());
+ launcher.setAttribute('aria-expanded',String(opened&&!!currentRole));
+ panel.querySelector('.ohanaWatchStatus').textContent=note||(currentRole==='player'?idle:cardText(lastCard));
+ panel.querySelector('.ohanaWatchNote').textContent=currentRole==='player'?'Shows the OHANA page and case step only. No screen, camera, microphone, or answers.':'Enter the pairing code Bella gives you. Nothing appears until she starts on her device.';
+ const actions=panel.querySelector('.ohanaWatchActions');
+ const previous=actions.querySelector('input[name=pair]')?.value||'';
+ const signature=JSON.stringify([currentRole,!!session,joined,session?.code||'',currentRole==='player'&&!!remember(),lastCard]);
+ if(actions.dataset.watchView===signature)return;
+ actions.dataset.watchView=signature;
+ actions.replaceChildren();
+ if(currentRole==='player'){
+  if(session){
+   actions.append(button('Stop sharing','stop'));
+   if(keyPattern.test(session.code)){
+    const field=document.createElement('code');field.textContent=session.code.toUpperCase();field.className='ohanaWatchCode';
+    actions.append(field,button('Copy pairing code','copy'));
+   }
+   if(joined&&!remember())actions.append(button('Remember this device','remember'));
+  }else{
+   actions.append(button(remember()?'Resume sharing':'Share OHANA','start'));
+   if(!remember()){
+    const alternate=document.createElement('details'), summary=document.createElement('summary');
+    summary.textContent='Use an existing pairing';
+    const input=document.createElement('input');input.name='host-pair';input.maxLength=32;input.autocomplete='off';input.spellcheck=false;
+    input.placeholder='Existing pairing code';input.setAttribute('aria-label','Existing pairing code');
+    alternate.append(summary,input,button('Share with this code','use-pairing'));
+    actions.append(alternate);
+   }
+   if(remember())actions.append(button('Forget pairing','forget'));
+  }
+ }else if(currentRole==='admin'){
+  if(session){actions.append(button('Disconnect','stop'));if(lastCard){const v=document.createElement('div');v.className='ohanaWatchCard';v.textContent=cardText(lastCard)+(lastCard.day?(lastCard.step===3?' · Complete':' · Step '+(lastCard.step+1)):'');actions.append(v);}}
+  else{
+   const input=document.createElement('input');input.name='pair';input.maxLength=32;input.autocomplete='off';input.spellcheck=false;
+   input.placeholder='Pairing code';input.setAttribute('aria-label','Bella’s pairing code');input.value=previous;
+   actions.append(input,button('Connect','join'));
+  }
  }
- if(action==='join'){
-   if(role!=='admin')throw Error('Director access required.');const raw=document.getElementById('watch-code')?.value?.trim().toUpperCase()||'';
-   if(!/^[A-F0-9]{20}$/.test(raw))throw Error('Enter Bella’s full 20-character session code.');
-   if(channel)await close();code=raw;await subscribe();joined=true;await signal('hello');say('Connection requested. Bella must already be sharing.');refreshLiveShare();return;
+}
+async function send(s,kind,card=null,ending=false){
+ if(!s?.key||!s.ch||(!ending&&(s!==session||!joined||readyRole()!==currentRole||document.hidden)))return;
+ const payload=await sealWatch(s.key,{kind,at:Date.now(),id:s.id,card});
+ if(ending||s===session&&joined&&readyRole()===currentRole&&!document.hidden){
+  try{await s.ch.send({type:'broadcast',event:'watch',payload});}catch{}
  }
- }catch(err){if(action==='screen'&&stream&&!channel){stream.getTracks().forEach(t=>t.stop());stream=null}say(err.message||'Live share error');refreshLiveShare();}}
-export function notifyLiveRoute(route){if(role==='player'&&channel)signal('page',{route:String(route||routeProvider()).slice(0,130)})}
-export function shutdownLiveShare(){return close()}
+}
+async function receive(s,payload){
+ if(s!==session||!joined||document.hidden)return;
+ const p=await openWatch(s.key,payload);
+ if(s!==session||!p||!keyPattern.test(p.id||'')||!Number.isSafeInteger(p.at)||Math.abs(Date.now()-p.at)>14000)return;
+ if(currentRole==='player'&&p.kind==='ready'){await send(s,'view',eligible());return;}
+ if(currentRole!=='admin'||p.at<lastAccepted)return;
+ if(p.kind==='end'&&s.host===p.id){lastAccepted=p.at;lastCard=null;s.host='';note='Bella stopped sharing. Waiting for her to resume.';paint();return;}
+ if(p.kind!=='view'||!validCard(p.card)||s.host&&s.host!==p.id&&Date.now()<=expiresAt)return;
+ s.host=p.id;lastAccepted=p.at;expiresAt=Date.now()+11000;lastCard=validCard(p.card);note='Live OHANA case view';paint();
+}
+async function stop(out=''){
+ const s=session;session=null;joined=false;++serial;clearInterval(pulse);clearInterval(expire);lastCard=null;lastAccepted=0;
+ note=out;paint();
+ if(!s)return;
+ if(s.role==='player'&&s.connected){
+  const sent=send(s,'end',null,true).catch(()=>{});
+  await Promise.race([sent,new Promise(resolve=>setTimeout(resolve,450))]);
+ }
+ if(s.ch)try{await client?.removeChannel(s.ch);}catch{}
+}
+async function connect(code){
+ const role=readyRole();
+ if(!role||!client||document.hidden||session)throw Error('Open an OHANA case or Director Command first.');
+ if(!keyPattern.test(code))throw Error('Enter Bella’s full 32-character pairing code.');
+ const stamp=++serial,s={role,code,id:randomCode(),host:'',connected:false,key:null,ch:null};
+ session=s;note='Connecting…';paint();
+ try{
+  const keys=await watchSecrets(code);
+  if(stamp!==serial||readyRole()!==role||document.hidden){if(session===s)await stop();return;}
+  s.key=keys.key;s.ch=client.channel(keys.topic,{config:{broadcast:{self:false}}});
+  s.ch.on('broadcast',{event:'watch'},({payload})=>{receive(s,payload).catch(()=>{});});
+  const up=await new Promise(resolve=>{
+   const timeout=setTimeout(()=>resolve(false),6500);
+   s.ch.subscribe(state=>{
+    if(state==='SUBSCRIBED'){clearTimeout(timeout);resolve(true);}
+    if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state)){clearTimeout(timeout);resolve(false);if(session===s&&s.connected)void stop('Connection lost. Resume when ready.');}
+   });
+  });
+  if(stamp!==serial||session!==s)return;
+  if(!up||readyRole()!==role||document.hidden)throw Error('Not connected. Tap to try again.');
+  joined=true;s.connected=true;
+  note=role==='player'?'Sharing OHANA now':'Waiting for Bella to share';
+  paint();
+  if(role==='player'){
+   await send(s,'view',eligible());
+   if(session===s)pulse=setInterval(()=>{if(!eligible()){void stop('Sharing stopped.');return;}void send(s,'view',eligible()).catch(()=>{});},4000);
+  }else{
+   await send(s,'ready');
+   if(session===s)expire=setInterval(()=>{if(lastCard&&Date.now()>expiresAt){lastCard=null;s.host='';note='Waiting for Bella to share';paint();}},1000);
+  }
+ }catch(error){if(session===s)await stop(error.message||'Could not connect.');}
+}
+export function configureLiveShare(c,getAccess){client=c;access=getAccess;}
+export function refreshLiveShare(){
+ if(typeof document==='undefined')return;
+ const role=readyRole();
+ if(currentRole!==role){
+  if(session)void stop();
+  currentRole=role;opened=false;note='';
+  if(role==='player'&&!prompted){opened=true;prompted=true;}
+  paint();
+ }
+ if(running())void send(session,'view',eligible()).catch(()=>{});
+}
+export function notifyLiveRoute(){refreshLiveShare();}
+export function shutdownLiveShare(){opened=false;return stop();}
+export async function handleLiveShare(action){
+ try{
+  if(action==='open'){refreshLiveShare();opened=true;paint();return;}
+  if(action==='dismiss'){opened=false;paint();return;}
+  if(action==='stop'){opened=false;await stop();return;}
+  if(action==='forget'&&currentRole==='player'){store();note='Pairing removed from this device.';paint();return;}
+  if(action==='remember'&&running()){store(session.code);note='Pairing saved. Sharing still needs you to tap Resume each time.';paint();return;}
+  if(action==='copy'&&running()){await navigator.clipboard.writeText(session.code.toUpperCase());note='Code copied. Give it only to Wyatt.';paint();return;}
+  if((action==='start'||action==='use-pairing')&&currentRole==='player'){
+   opened=true;
+   const supplied=$('ohana-watch-panel').querySelector('[name=host-pair]')?.value?.trim().toLowerCase();
+   await connect(action==='use-pairing'?supplied||'':remember()||randomCode());return;
+  }
+  if(action==='join'&&currentRole==='admin'){opened=true;await connect(($('ohana-watch-panel').querySelector('input[name=pair]')?.value||'').trim().toLowerCase());}
+ }catch(error){note=error.message||'Could not connect.';paint();}
+}
+if(typeof window!=='undefined'){
+ window.addEventListener('pagehide',()=>{if(session)void stop();});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&session&&currentRole==='player'){opened=false;void stop();}
+  else if(!document.hidden){refreshLiveShare();if(currentRole==='player'&&!session&&remember()){opened=true;paint();}}
+ });
+}

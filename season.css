@@ -45,3 +45,17 @@ footer{margin:45px 0 0;text-align:center;font-size:.66rem;color:#98b3c4;letter-s
 
 /* The fixed voice dock can cover sign-in and network recovery actions on phones. */
 body.ohana-auth-screen .ohana-voice-dock{display:none}
+
+/* Compact, visible, opt-in OHANA case sharing. Never covers the entire phone. */
+.ohanaWatchWidget[hidden],.ohanaWatchPanel[hidden]{display:none!important}
+.ohanaWatchWidget{position:fixed;inset:auto auto max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));z-index:1200;max-width:calc(100vw - 20px);font:600 .84rem/1.35 system-ui,sans-serif}
+.ohanaWatchWidget button{min-height:44px;box-sizing:border-box;padding:6px 10px;border-radius:9px;border:1px solid #79aeaa;background:#204950;color:#f8fffc;font:inherit;cursor:pointer}
+.ohanaWatchWidget button:focus-visible,.ohanaWatchWidget input:focus-visible{outline:2px solid #f9db89;outline-offset:2px}
+.ohanaWatchWidget .isSharing{background:#743042;color:#fff5ec;border-color:#ffc2cc}
+.ohanaWatchPanel{position:absolute;bottom:calc(100% + 6px);left:0;width:min(288px,calc(100vw - 20px));max-height:calc(100dvh - 77px);overflow:auto;box-sizing:border-box;background:#102b38;color:#f0f9f3;border:1px solid #79aeaa;border-radius:12px;padding:10px;box-shadow:0 9px 28px #04172399}
+.ohanaWatchPanel header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.ohanaWatchPanel header button{min-width:44px}
+.ohanaWatchPanel p{margin:5px 0;color:#c8e1df}
+.ohanaWatchPanel .ohanaWatchActions{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.ohanaWatchPanel .ohanaWatchCode,.ohanaWatchPanel .ohanaWatchCard,.ohanaWatchPanel input{box-sizing:border-box;width:100%;min-width:0;overflow-wrap:anywhere;padding:7px;border-radius:7px;background:#183f4a;color:#fff8e9}
+.ohanaWatchPanel input{border:1px solid #79aeaa;min-height:44px;font-size:16px}

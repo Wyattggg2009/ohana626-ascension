@@ -8,6 +8,8 @@ on:
       - 'everlasting/**/*.js'
       - 'everlasting/**/*.css'
       - 'app.js'
+      - 'live-share.js'
+      - 'scripts/watch-together-browser.mjs'
       - 'index.html'
       - 'season.css'
       - 'worlds.css'
@@ -40,6 +42,8 @@ jobs:
         run: |
           node scripts/control-room-browser.mjs
           node --test scripts/control-room-db.test.mjs
+      - name: Check explicit phone sharing and safe pairing
+        run: node scripts/watch-together-browser.mjs
       - name: Check the legacy anniversary interface
         if: github.event_name != 'pull_request'
         run: node scripts/browser-ui-smoke.mjs
