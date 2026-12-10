@@ -285,3 +285,14 @@ test('George’s optional page voices stay distinct from the original recording 
   assert.doesNotMatch(keepsakePageVoice(chapter, 'letter'), /data-er="final-audio-retry"/);
   assert.equal(keepsakePageVoice(chapter, 'note'), '');
 });
+
+test('chamber themes follow expanded record controls and never include the story or code', async () => {
+  const { chamberAnchors } = await import('../everlasting/room/chamber-anchors.js');
+  const profile = { version: 1, memories: { m: ['A paper keepsake', 'Private story.'] },
+    direct: { x: ['m', 'Private scene', 'Private audio'] } };
+  const records = [{ id:'x', condition:{ type:'panel', panel:'portal-2', value:['EXAMPLE'] },
+    originalCondition:{ type:'panel', panel:'portal', value:['Ocean station','EXAMPLE'] } }];
+  assert.deepEqual(chamberAnchors([...records, { id:'idle', condition:{type:'idle'} }], profile).get('portal-2'), ['A paper keepsake']);
+  assert.equal(chamberAnchors(records, profile).has('portal'), false);
+  assert.equal(chamberAnchors(records).size, 0);
+});

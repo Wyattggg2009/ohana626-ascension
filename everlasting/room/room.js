@@ -14,6 +14,7 @@ import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, 
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
 import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=george-host-1';
 import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=george-host-1';
+import { chamberAnchors } from './chamber-anchors.js?v=1';
 import { endingReport } from './ending-report.js?v=2';
 import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
@@ -45,6 +46,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const seenMemories = new Set();
   const visitedRooms = new Set();
   const heardPages = new Set();
+  let chamberStoryAnchors = new Map();
   const roomSelections = new Map();
   let keepsakeDraft = '';
   let heardRoomIntro = false;
@@ -130,6 +132,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     });
     config = expandEquipment(entry.config);
     registry = buildRegistry(config);
+    chamberStoryAnchors = chamberAnchors(registry, config.decoration?.relationshipStories);
     path = entry.path ?? { stage: 0, clues: {} };
     preferenceKey = key + ':preferences';
     save = new RoomSave({ key, catalog: registry, initial: entry, call, report: text => { status(text); if (active) renderCounters(); } });
@@ -501,10 +504,20 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       (observation ? '<p class="er-micro">' + html(observation) + '</p>' : '') + clue + '</section></div>', source);
   }
 
+  function chamberSignature(id, compact = false) {
+    const themes = chamberStoryAnchors.get(id);
+    if (!themes?.length) return '';
+    const label = compact ? themes[0] : themes.join(' · ');
+    return compact
+      ? '<span class="er-chamber-signature" aria-hidden="true"><i>✦</i>' + html(label) + '</span>'
+      : '<aside class="er-chamber-placard" aria-label="Personal theme"><span aria-hidden="true">✦</span><div>' +
+          '<small>MEMORY THEMES IN THIS ROOM</small><strong>' + html(label) + '</strong></div></aside>';
+  }
+
   function service() {
     if (!save.value.room.open) { inspect('screw'); return; }
     const progress=sectionProgress(registry,config.controls,found(),Boolean(path?.complete));
-    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + ' er-chamber-card' + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"><span class="er-hardware-face" aria-hidden="true">' + (roomArt(skin) || hardwareArt(id)) + '</span><b>' + html(label) + '</b>' + (progress.chambers[id] ? progressMarkup('chambers',id,progress) : '') + '</button>';
+    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + ' er-chamber-card' + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"' + (chamberStoryAnchors.has(id) ? ' aria-description="Memory theme: ' + html(chamberStoryAnchors.get(id)[0]) + '"' : '') + '><span class="er-hardware-face" aria-hidden="true">' + (roomArt(skin) || hardwareArt(id)) + '</span><b>' + html(label) + '</b>' + chamberSignature(id, true) + (progress.chambers[id] ? progressMarkup('chambers',id,progress) : '') + '</button>';
     layer('service', 'Access chambers and destinations', '<div class="er-cinema-facility"><aside class="er-cinema-left"><div class="er-cinema-paper"><b>DESTINATIONS</b><p>☑ Explore<br>☐ Solve<br>☐ Collect<br>☐ Uncover<br>☐ Repeat...</p><small>FACILITY 626 / FIELD NOTES</small></div><div class="er-cinema-barcode" aria-hidden="true"></div><small class="er-cinema-tag">CLEARANCE 626–A</small><button type="button" class="er-cinema-prop" data-er="inspect" data-source="note" aria-label="Read field notes"><i></i>Maintenance log</button></aside><div class="er-service-board"><div class="er-board-rail"><span>OHANA NETWORK / DESTINATION MATRIX</span><i></i><span>ACCESS GRANTED</span></div>' + progressOverview() + '<div class="er-section-heading"><p class="er-micro">Local circuits</p>'+progressMarkup('groups','local',progress)+'</div><div class="er-hardware-grid">' +
       [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
          .map(([label, id]) => hardware(label, id, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism')).join('') +
@@ -533,7 +546,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       const controls = control.groups.map((g, i) => '<section class="er-instrument" data-equipment-group="'+i+'"><span class="er-instrument-label">'+html(g.label)+'</span><output data-er-option="'+i+'" aria-live="polite">'+html(selected[i])+'</output><div class="er-instrument-handles">'+action('−','rotate','data-index="'+i+'" data-value="-1" aria-label="Previous '+html(g.label)+'"','er-instrument-step')+'<button type="button" class="er-instrument-knob" data-er="rotate" data-index="'+i+'" data-er-detent="'+i+'" data-value="1" style="--detent:'+(g.options.length>1?-135+Math.max(0,g.options.indexOf(selected[i]))*270/(g.options.length-1):0)+'deg" aria-label="Turn '+html(g.label)+'"><i></i></button>'+action('+','rotate','data-index="'+i+'" data-value="1" aria-label="Next '+html(g.label)+'"','er-instrument-step')+'</div><div class="er-instrument-slots">'+g.options.map(option=>'<button type="button" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'" title="'+html(option)+'" aria-label="'+html(option)+'"><i></i><span>'+html(option)+'</span></button>').join('')+'</div></section>').join('');
       const activate = '<button type="button" class="er-world-actuator" data-er="commit" data-source="'+html(id)+'" aria-label="'+html(control.submit || 'Activate module')+'"><i></i><span>'+html(control.submit || 'Activate module')+'</span></button>';
       const environment = '<div class="er-world-stage" data-skin="'+html(control.skin||'switchboard')+'">'+(roomArt(control.skin,true)||hardwareArt(id))+'<div class="er-world-vignette"></div><button type="button" class="er-world-machine" data-er="commit" data-source="'+html(id)+'" aria-label="Operate equipment in scene: '+html(control.submit || control.label)+'"><span>'+html(control.submit || 'Operate equipment')+'</span></button><div class="er-world-floor"><div class="er-world-console">'+controls+activate+'</div><div class="er-world-progress">'+progressMarkup('chambers',id,sectionProgress(registry,config.controls,found(),Boolean(path?.complete)))+'</div><p class="er-world-status" data-er-mechanism-status role="status">SYSTEM READY</p></div></div><div class="er-world-record" data-er-world-record hidden></div><button class="er-world-exit" type="button" data-er="service">← Return to corridor</button>';
-      layer('mechanism',control.label,environment,id);
+      layer('mechanism',control.label,chamberSignature(id) + environment,id);
       return;
     }
     if (control) {
@@ -554,7 +567,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
     if (!markup) return;
     layer('mechanism', ({ keypad: 'Service keypad', dial: 'Signal receiver', wire: 'Contact matrix' })[id] || control.label,
-      '<div class="er-device er-device--' + html(id) + '"><div class="er-board-rail"><span>OHANA INDUSTRIES</span><i></i><span>MODULE / ' + html(id) + '</span></div>' + markup + '</div><p data-er-mechanism-status role="status"></p>' + action('Return to hatch', 'service'), id);
+      '<div class="er-device er-device--' + html(id) + '"><div class="er-board-rail"><span>OHANA INDUSTRIES</span><i></i><span>MODULE / ' + html(id) + '</span></div>' + chamberSignature(id) + markup + '</div><p data-er-mechanism-status role="status"></p>' + action('Return to hatch', 'service'), id);
   }
 
   function setPanelOption(index, option) {

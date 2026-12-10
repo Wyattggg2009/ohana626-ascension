@@ -1233,3 +1233,18 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 .er-wing-page-voice [data-er-voice-status]{margin:.25rem 0}
 .er [data-er-prop-replay]:not([hidden]){margin-top:.65rem}
 .er [data-er-prop-replay] .er-button{min-height:44px}
+
+.er .er-hardware>.er-chamber-signature{
+ display:block;width:100%;text-align:center;padding:4px .35rem 6px;min-height:2.1em;
+ color:#dce9ba;background:#122720;border-top:1px solid #70885c88;
+ font:700 clamp(.68rem,1.25vw,.87rem)/1.25 Georgia,serif;white-space:normal;overflow-wrap:anywhere;
+}
+.er-chamber-signature i{font-style:normal;color:#e5c981;margin-inline-end:.3em}
+.er-chamber-placard{
+ display:flex;gap:.6rem;align-items:center;padding:.45rem .75rem;margin:0 0 .65rem;
+ border:1px solid #a8bb87;background:linear-gradient(105deg,#243e32,#172c25);
+ color:#f2ebce;border-radius:6px;max-width:100%;box-sizing:border-box;min-width:0;
+}
+.er-chamber-placard>span{color:#eed799;font-size:1.1rem}
+.er-chamber-placard small{display:block;font:700 .68rem/1.2 var(--mono);color:#d5dcad;letter-spacing:.06em}
+.er-chamber-placard strong{display:block;font:700 clamp(.92rem,1.8vw,1.2rem)/1.24 Georgia,serif;overflow-wrap:anywhere}
