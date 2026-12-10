@@ -20,7 +20,7 @@ const title = text => '<h3 tabindex="-1" data-er-keepsake-heading>' + html(text)
 const voice = (cue, label = 'Hear George') => typeof cue === 'string' && cue.trim()
   ? '<div class="er-wing-voice">' + action(label, 'keepsake-room-voice') +
     action('Stop George', 'keepsake-room-silence') +
-    '<p data-er-voice-status role="status"></p></div><details class="er-wing-transcript">' +
+    '<p data-er-voice-status role="status"></p></div><details class="er-wing-transcript" open>' +
     '<summary>Read George’s narration</summary><p>' + html(cue) + '</p></details>'
   : '';
 

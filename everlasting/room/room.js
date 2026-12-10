@@ -12,8 +12,8 @@ import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=endi
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-1';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
-import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=george-host-1';
-import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=george-host-1';
+import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=finale-resume-1';
+import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=finale-resume-1';
 import { chamberAnchors } from './chamber-anchors.js?v=1';
 import { archiveSet } from './archive-sets.js?v=board-1';
 import { endingReport } from './ending-report.js?v=2';
@@ -42,7 +42,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const preview = mode === 'preview';
   const exit = back || (preview ? '#/everlasting/command' : '#/dashboard');
   let active = true, save, config, registry, preferences, preferenceKey, currentPanel = '', currentSub = '';
-  let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
+  let room, dialog, body, title, narrator, sound, path, finaleCheckpointKey, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
   const seenMemories = new Set();
   const visitedRooms = new Set();
@@ -138,6 +138,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     chamberStoryAnchors = chamberAnchors(registry, config.decoration?.relationshipStories);
     path = entry.path ?? { stage: 0, clues: {} };
     preferenceKey = key + ':preferences';
+    finaleCheckpointKey = key + ':finale-checkpoint-v1';
     save = new RoomSave({ key, catalog: registry, initial: entry, call, report: text => { status(text); if (active) renderCounters(); } });
     preferences = readPreferences(preferenceKey, save.value.preferences);
     const resuming = Boolean(save.value.updatedAt || Object.keys(save.value.found).length);
@@ -161,9 +162,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (preview && finalePreview) {
       try {
         const reply = await call('director-final-preview');
-        if (active && reply?.gift) showFinal(reply.gift);
+        if (active && reply?.gift) showFinal(reply.gift, false, true);
         else if (active) status('Finale rehearsal unavailable');
       } catch { status('Finale rehearsal unavailable'); }
+    } else if (!preview && online && path.complete && readLocal(finaleCheckpointKey)) {
+      // Reauthorize through the existing gift RPC before reading any saved room.
+      void finalReplay(true);
     } else armIdle();
   }
 
@@ -882,12 +886,14 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const item = roomObjects(chapter.rooms[id])[index];
     if (!item) return;
     roomSelections.set(id, index);
+    rememberFinale(true, 'room-' + id, false);
     selectWingProp(container, id, index, item);
     if (item.narration) announceWing(item.narration);
   }
 
   function finalBody(showGift = false, position = 'letter', originalStory = false) {
     if (!gift || currentPanel !== 'finale') return;
+    rememberFinale(showGift, position, originalStory);
     const chapter = keepsakeChapter(gift);
     const ids = wingRooms(chapter);
     if (showGift && ids.length && !originalStory) {
@@ -950,7 +956,47 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     return finalGeorgeIntro;
   }
 
-  function showFinal(value, replay = false) {
+  // Save navigation only. Never cache the private gift, captions, audio URLs, or notes.
+  function rememberFinale(open, position, story) {
+    if (!(preview ? finalePreview : path.complete)) return;
+    writeLocal(finaleCheckpointKey, {
+      open, position, story, visited: [...visitedRooms], selections: [...roomSelections]
+    });
+  }
+
+  function restoreFinale(checkpoint) {
+    if (!checkpoint || checkpoint.open !== true || typeof checkpoint.position !== 'string') return false;
+    const chapter = keepsakeChapter(gift);
+    const ids = wingRooms(chapter);
+    const page = checkpoint.position;
+    const story = checkpoint.story === true;
+    if (story ? !Object.hasOwn(gift.scenes || {}, page)
+      : chapter ? !(keepsakePages.includes(page) || (page === 'wing' && ids.length) || ids.some(id => page === 'room-' + id))
+      : page !== 'letter') return false;
+    if (Array.isArray(checkpoint.visited)) {
+      for (const id of ids) if (checkpoint.visited.includes(id)) visitedRooms.add(id);
+    }
+    if (Array.isArray(checkpoint.selections)) {
+      for (const pair of checkpoint.selections.slice(0, ids.length)) {
+        if (!Array.isArray(pair)) continue;
+        const [id, index] = pair;
+        if (ids.includes(id) && Number.isInteger(index) && roomObjects(chapter.rooms[id])[index]) roomSelections.set(id, index);
+      }
+    }
+    const currentRoom = ids.find(id => page === 'room-' + id);
+    if (currentRoom && !story) visitedRooms.add(currentRoom);
+    finalBody(true, page, story);
+    const notice = document.createElement('p');
+    notice.className = 'er-resume-notice';
+    notice.setAttribute('role', 'status');
+    notice.textContent = 'Picked up where you left off.';
+    const copy = body.querySelector('.er-finale-copy, .er-wing-heading');
+    if (copy) copy.prepend(notice);
+    return true;
+  }
+
+  function showFinal(value, replay = false, resume = false) {
+    const checkpoint = resume ? readLocal(finaleCheckpointKey) : null;
     gift = value;
     leaveKeepsake();
     renderCounters();
@@ -958,6 +1004,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     sound.update(true, 'dawn');
     setReadout('Transmission ready', 'MEMORY ARCHIVE RESTORED · EXPERIMENT 626 COMPLETE');
     setMonitor({final:true,number:626,title:'Final transmission'});
+    if (restoreFinale(checkpoint)) return;
     const openLegacyGift = replay && !keepsakeChapter(gift);
     finalBody(openLegacyGift);
     if (openLegacyGift) void personal();
@@ -966,15 +1013,15 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
   }
 
-  async function finalReplay() {
+  async function finalReplay(resume = false) {
     if (giftBusy || !path.complete) return;
     giftBusy = true;
     try {
       const reply = await call('replay');
-      if (active && reply?.gift) showFinal(reply.gift, true);
+      if (active && reply?.gift) showFinal(reply.gift, true, resume);
       else if (active) status('Reconnect to replay the final transmission');
     } catch { status('Reconnect to replay the final transmission'); }
-    finally { giftBusy = false; }
+    finally { giftBusy = false; if (resume && currentPanel !== 'finale') armIdle(); }
   }
 
   async function submitRelay(form) {
@@ -1132,7 +1179,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         if (ending && Object.hasOwn(found(), record)) afterOutcome(ending, true);
         break;
       }
-      case 'final-replay': void finalReplay(); break;
+      case 'final-replay': void finalReplay(true); break;
       case 'final-george':
         if (currentPanel === 'finale' && gift) {
           if (wingRooms(keepsakeChapter(gift)).length) {

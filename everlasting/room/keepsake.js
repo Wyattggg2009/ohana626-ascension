@@ -35,7 +35,7 @@ export function keepsakePageVoice(chapter, page) {
   return '<aside class="er-wing-page-voice" aria-label="George’s commentary">' +
     actions(action('Hear George on this page', 'keepsake-page-voice', 'data-value="' + page + '"'),
       action('Stop George', 'keepsake-room-silence')) +
-    '<p data-er-voice-status role="status"></p><details class="er-wing-transcript">' +
+    '<p data-er-voice-status role="status"></p><details class="er-wing-transcript" open>' +
     '<summary>Read George’s commentary</summary>' + paragraph(cue) + '</details></aside>';
 }
 
@@ -100,7 +100,7 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
     return heading(chapter.outtake.title) + '<div class="er-keepsake-letter er-george-log">' +
       paragraphs(chapter.outtake.text) + '</div>' +
       actions(action('Play George’s outtake', 'keepsake-outtake')) +
-      '<p data-er-voice-status role="status"></p><details class="er-keepsake-transcript"><summary>Read George’s transcript</summary>' +
+      '<p data-er-voice-status role="status"></p><details class="er-keepsake-transcript" open><summary>Read George’s transcript</summary>' +
       georgeOuttake.map(paragraph).join('') + '</details>' +
       actions(go('Back to the memories', 'memories'), go('Find the green envelope', wing ? 'room-envelope' : 'envelope', true));
   }
@@ -142,7 +142,7 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
       ).join('') + '</div>' : '') +
       actions(action('Hear George’s final transmission', 'keepsake-afterword-voice', '', 'er-button--accent'),
         action('Stop George', 'keepsake-room-silence')) +
-      '<p data-er-voice-status role="status"></p><details class="er-keepsake-transcript">' +
+      '<p data-er-voice-status role="status"></p><details class="er-keepsake-transcript" open>' +
       '<summary>Read George’s final transcript</summary>' + paragraphs(afterword.narration) + '</details>' +
       actions(go('Back to the next chapter', 'next'), archive);
   }
