@@ -2,11 +2,7 @@
 No private scripts, passwords, or generated story audio are written to the repository or artifacts.
 """
 import argparse, contextlib, gc, hashlib, json, os, pathlib, re, subprocess, tempfile, time
-import numpy as np
 import requests
-import soundfile as sf
-import torch
-from qwen_tts import Qwen3TTSModel
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 URL = "https://movdlqmrhlxvvvyakrfm.supabase.co"
@@ -21,8 +17,6 @@ DESIGN = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
 REF_TEXT = "Ah, splendid. A remarkably expensive machine, and you have found the one button I explicitly told you not to touch. Well, Bella, this is going to be an extraordinarily long afternoon."
 DIRECTION = "Original fictional British male narrator, mature warm mid-low baritone, educated southern English accent, elegant theatrical storytelling, dry understated wit, affectionate exasperation, precise consonants, controlled dynamics and natural comic pauses. Clear professional studio recording, no music, no effects, no other speakers, not an imitation of any real actor."
 INTRO = "Well, Bella. You have done it. Against all reasonable engineering advice, the final transmission is ready. I shall leave the next part to Wyatt."
-torch.set_num_threads(min(4, os.cpu_count() or 2))
-torch.set_num_interop_threads(1)
 
 def path_for(scope, text):
     return scope + "/" + hashlib.sha256((TAG + text).encode("utf-8")).hexdigest() + ".mp3"
@@ -190,6 +184,7 @@ class Director:
         for scene in scenes.values(): add("final",scene.get("narration"))
         keepsake = (gift.get("content") or {}).get("roomKeepsake") or {}
         add("final", (keepsake.get("roomIntro") or {}).get("narration"))
+        add("final", (keepsake.get("roomAfterword") or {}).get("narration"))
         for room in (keepsake.get("rooms") or {}).values():
             add("final", room.get("narration"))
             for prop in room.get("objects") or []:
@@ -289,6 +284,12 @@ def main():
             raise RuntimeError(f"Audio generation failed for {failed} deferred clips; remaining successful recordings are saved.")
 
 if __name__=="__main__":
+    import numpy as np
+    import soundfile as sf
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    torch.set_num_threads(min(4, os.cpu_count() or 2))
+    torch.set_num_interop_threads(1)
     try: main()
     except Exception as exc:
         # Never expose tracebacks, private text, request payloads, or tokens.
