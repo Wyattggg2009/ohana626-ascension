@@ -480,7 +480,7 @@ if (previewOnly) {
         await extended.getByText('A detail inside the memory card.').waitFor();
         await extended.getByText('1 of 1 memories opened').waitFor();
         await button('Read George’s incident log').tap();
-        await extended.locator('.er-keepsake-transcript summary').tap();
+        assert.equal(await extended.locator('.er-keepsake-transcript').getAttribute('open'), '');
         await extended.getByText(georgeOuttake[0], { exact: true }).waitFor();
         await button('Play George’s outtake').tap();
         await extended.waitForFunction(clip => window.outtakeClips.some(source => source.endsWith(clip)), roomVoiceFiles[georgeOuttake[0]]);
