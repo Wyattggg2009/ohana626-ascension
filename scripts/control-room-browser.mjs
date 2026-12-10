@@ -523,7 +523,11 @@ if (previewOnly) {
         const button = name => report.getByRole('button', { name, exact: true });
         await report.goto(base + '?report');
         await button('Press the red button').tap();
+        await report.locator('[data-er-ending-monitor="001"]').waitFor();
+        assert(await report.locator('[data-er-postcard]').isHidden());
         await report.getByRole('heading', { name: 'What the equipment logged' }).waitFor();
+        assert(await report.getByText('Postcard ready.', { exact:true }).isVisible());
+        assert.equal(await report.locator('.er-postmark b').textContent(), '001');
         await report.getByText('See the exact trigger', { exact: true }).tap();
         await report.locator('.er-case-inputs').getByText('red actuator', { exact: true }).waitFor();
         await report.getByText('Read George’s transcript', { exact: true }).tap();
@@ -555,7 +559,10 @@ if (previewOnly) {
         const button = name => personal.getByRole('button', { name, exact: true });
         await personal.goto(base + '?mode=offline&report&story');
         await button('Press the red button').tap();
+        assert(await personal.locator('[data-er-postcard]').isHidden());
+        await button('Show postcard now').tap();
         await personal.getByRole('heading', { name: 'The first test hello' }).waitFor();
+        assert.equal(await personal.locator('[data-er-postcard] h3').evaluate(el=>document.activeElement===el),true);
         await personal.getByText('I remember the chair beside you.', { exact: true }).waitFor();
         assert(await personal.locator('.er-relationship-scene img').evaluate(img => img.decode().then(() => img.naturalWidth === 512)));
         await personal.waitForFunction(() => window.personalReportStarts >= 1);
@@ -716,12 +723,35 @@ if (previewOnly) {
           await scene.waitFor();
           const widthOK=await scene.evaluate(el=>{const b=el.getBoundingClientRect();return b.x>=-1 && b.right<=innerWidth+1 && b.height>0});
           assert(widthOK,'Scene must fit compact phone: '+id);
-          await redesign.locator('.er-world-actuator').waitFor();
+          await redesign.locator('.er-world-console .er-world-actuator').waitFor();
+          assert(await redesign.locator('.er-world-console [data-er-mechanism-status]').isVisible());
+          assert(await redesign.locator('.er-world-console').getByRole('button',{name:'Record archive',exact:true}).isVisible());
+          assert.equal(await scene.locator('.er-depth-hero').evaluate(el=>getComputedStyle(el).transform),'none');
           await button('← Return to corridor').tap();
         }
         assert.deepEqual(errors,[]);
         console.log('Opened all 31 rebuilt archive rooms and checked their controls at 320px.');
       } finally { await redesign.close(); }
+
+      const depth = await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'no-preference'});
+      try {
+        const by=name=>depth.getByRole('button',{name,exact:true});
+        await depth.goto(base+'?archive-sets');
+        await by('Maintenance drawer').click();
+        await by('Examine the service fastener').click();
+        await depth.locator('.er-chamber-card:has([data-archive-set="library"])').click();
+        const stage=depth.locator('.er-world-stage');
+        const b=await stage.boundingBox();
+        await depth.mouse.move(b.x+30,b.y+35);
+        await depth.waitForFunction(()=>document.querySelector('.er-world-stage')?.style.getPropertyValue('--er-look-x'));
+        const layers=await stage.evaluate(el=>['far','near'].map(i=>getComputedStyle(el.querySelector('.er-depth-'+i)).transform));
+        assert.notEqual(layers[0],layers[1]);
+        await depth.getByLabel('Chamber channel').selectOption({label:'Spaceport shuttle'});
+        await by('Tune chamber').click();
+        await stage.locator('[data-archive-set="spaceport"]').waitFor();
+        await depth.emulateMedia({reducedMotion:'reduce'});
+        assert.equal(await stage.locator('.er-depth-near').evaluate(el=>getComputedStyle(el).transform),'none');
+      } finally {await depth.close();}
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');

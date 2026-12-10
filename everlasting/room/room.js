@@ -15,7 +15,7 @@ import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } fro
 import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=george-host-1';
 import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=george-host-1';
 import { chamberAnchors } from './chamber-anchors.js?v=1';
-import { archiveSet } from './archive-sets.js?v=1';
+import { archiveSet } from './archive-sets.js?v=board-1';
 import { endingReport } from './ending-report.js?v=2';
 import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
@@ -46,6 +46,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
   const seenMemories = new Set();
   const visitedRooms = new Set();
+  let postcardTimer, depthFrame, depthStage;
   const heardPages = new Set();
   let chamberStoryAnchors = new Map();
   const roomSelections = new Map();
@@ -398,8 +399,23 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
   }
 
+  function revealPostcard(outcome, focus = false) {
+    if (!active || !outcome?.isConnected) return;
+    const card = outcome.querySelector('[data-er-postcard]');
+    if (!card) return;
+    clearTimeout(postcardTimer);
+    card.hidden = false;
+    outcome.querySelector('[data-er-postcard-status]').textContent = 'Postcard ready.';
+    outcome.querySelector('[data-er="postcard"]').textContent = 'Go to postcard';
+    if (focus) {
+      card.querySelector('h3')?.focus({ preventScroll:true });
+      card.scrollIntoView({block:'start',behavior:motion()?'instant':'smooth'});
+    }
+  }
+
   function afterOutcome(ending, replay = false) {
     stopEndingReport();
+    clearTimeout(postcardTimer);
     if (!replay) {
       save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
       renderCounters();
@@ -407,11 +423,20 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     setMonitor(ending);
     const report = endingReport(ending, config.decoration?.relationshipStories);
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
-    const resultMarkup = '<article class="er-outcome">' + art +
-      '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
-      '<h3>' + html(ending.title) + '</h3>' + relationshipMarkup(report.relationship) +
-      originalOutcomeMarkup(ending, report.relationship) + reportMarkup(ending, report) + (!replay ? fieldNoteMarkup(ending) : '') +
-      '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>';
+    const delayedCard = !replay && !motion() && preferences.graphics === 'full';
+    const resultMarkup = '<article class="er-outcome">' +
+      '<div class="er-ending-screen">' + art + '<nav class="er-postcard-controls" aria-label="Ending controls">' +
+      action(delayedCard ? 'Show postcard now' : 'Go to postcard', 'postcard', 'aria-controls="er-postcard-' + numbered(ending.number) + '"', 'er-button--accent') +
+      action('Return to the room', 'close') + '<span data-er-postcard-status role="status"></span></nav></div>' +
+      '<section class="er-ending-postcard" id="er-postcard-' + numbered(ending.number) + '" data-er-postcard' + (delayedCard ? ' hidden' : '') + '>' +
+      '<header class="er-postcard-header"><div><p class="er-micro">OHANA POST / DISCOVERED ENDING</p><h3 tabindex="-1">' +
+      html(ending.title) + '</h3><p>' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) +
+      '</p></div><span class="er-postmark" aria-label="Record ' + numbered(ending.number) + '"><small>RECORD</small><b>' +
+      numbered(ending.number) + '</b><small>OHANA</small></span></header>' +
+      relationshipMarkup(report.relationship) + originalOutcomeMarkup(ending, report.relationship) +
+      reportMarkup(ending, report) + '</section>' + (!replay ? fieldNoteMarkup(ending) : '') +
+      '<div class="er-actions">' + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') +
+      action('View archive', 'archive') + action('Back to console', 'close') + '</div><p data-er-voice-status role="status"></p></article>';
     const worldRecord = !replay && currentPanel === 'mechanism' && !dialog.hidden ? body.querySelector('[data-er-world-record]') : null;
     if (worldRecord) {
       haltAnimation();
@@ -422,7 +447,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     } else {
       layer('outcome', 'Record ' + numbered(ending.number), resultMarkup);
     }
-    const canvas = (worldRecord || body).querySelector('canvas'), context = canvas.getContext('2d');
+    const outcome = (worldRecord || body).querySelector('.er-outcome');
+    if (delayedCard) postcardTimer = setTimeout(() => revealPostcard(outcome), 7000);
+    const canvas = outcome.querySelector('canvas'), context = canvas.getContext('2d');
     if (context) {
       const start = performance.now();
       let previous = -Infinity;
@@ -546,7 +573,16 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       const selected = panelValues(r, control);
       const controls = control.groups.map((g, i) => '<section class="er-instrument" data-equipment-group="'+i+'"><span class="er-instrument-label">'+html(g.label)+'</span><output data-er-option="'+i+'" aria-live="polite">'+html(selected[i])+'</output><div class="er-instrument-handles">'+action('−','rotate','data-index="'+i+'" data-value="-1" aria-label="Previous '+html(g.label)+'"','er-instrument-step')+'<button type="button" class="er-instrument-knob" data-er="rotate" data-index="'+i+'" data-er-detent="'+i+'" data-value="1" style="--detent:'+(g.options.length>1?-135+Math.max(0,g.options.indexOf(selected[i]))*270/(g.options.length-1):0)+'deg" aria-label="Turn '+html(g.label)+'"><i></i></button>'+action('+','rotate','data-index="'+i+'" data-value="1" aria-label="Next '+html(g.label)+'"','er-instrument-step')+'</div><div class="er-instrument-slots">'+g.options.map(option=>'<button type="button" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'" title="'+html(option)+'" aria-label="'+html(option)+'"><i></i><span>'+html(option)+'</span></button>').join('')+'</div></section>').join('');
       const activate = '<button type="button" class="er-world-actuator" data-er="commit" data-source="'+html(id)+'" aria-label="'+html(control.submit || 'Activate module')+'"><i></i><span>'+html(control.submit || 'Activate module')+'</span></button>';
-      const environment = '<div class="er-world-stage" data-skin="'+html(control.skin||'switchboard')+'">'+(archiveSet(control.skin||'switchboard')||roomArt(control.skin,true)||hardwareArt(id))+'<div class="er-world-vignette"></div><button type="button" class="er-world-machine" data-er="commit" data-source="'+html(id)+'" aria-label="Operate equipment in scene: '+html(control.submit || control.label)+'"><span>'+html(control.submit || 'Operate equipment')+'</span></button><div class="er-world-floor"><div class="er-world-console">'+controls+activate+'</div><div class="er-world-progress">'+progressMarkup('chambers',id,sectionProgress(registry,config.controls,found(),Boolean(path?.complete)))+'</div><p class="er-world-status" data-er-mechanism-status role="status">SYSTEM READY</p></div></div><div class="er-world-record" data-er-world-record hidden></div><button class="er-world-exit" type="button" data-er="service">← Return to corridor</button>';
+      const channels = config.controls.filter(c => c.kind === 'selector' && (c.skin || c.id === 'switchbank'));
+      const dialSelector = '<div class="er-channel-selector"><label>Chamber channel <select data-er-chamber-channel>' +
+        channels.map(c => '<option value="' + html(c.id) + '"' + (c.id === id ? ' selected' : '') + '>' + html(c.label) + '</option>').join('') +
+        '</select></label>' + action('Tune chamber', 'tune-chamber') + '</div>';
+      const boardRail = '<div class="er-board-console-head"><div class="er-board-readout">' +
+        '<small>OHANA / LIVE CIRCUIT</small><strong>' + html(control.label) + '</strong>' +
+        '<output class="er-world-status" data-er-mechanism-status aria-live="polite">SYSTEM READY</output></div>' +
+        '<nav aria-label="Console shortcuts">' + action('Record archive', 'archive') +
+        action('← Return to corridor', 'service') + '</nav>' + dialSelector + '</div>';
+      const environment = '<div class="er-world-stage" data-skin="'+html(control.skin||'switchboard')+'">'+(archiveSet(control.skin||'switchboard')||roomArt(control.skin,true)||hardwareArt(id))+'<div class="er-world-vignette"></div><button type="button" class="er-world-machine" data-er="commit" data-source="'+html(id)+'" aria-label="Operate equipment in scene: '+html(control.submit || control.label)+'"><span>'+html(control.submit || 'Operate equipment')+'</span></button><div class="er-world-floor"><div class="er-world-console">'+boardRail+controls+activate+'<div class="er-world-progress">'+progressMarkup('chambers',id,sectionProgress(registry,config.controls,found(),Boolean(path?.complete)))+'</div></div></div></div><div class="er-world-record" data-er-world-record hidden></div>';
       layer('mechanism',control.label,chamberSignature(id) + environment,id);
       return;
     }
@@ -999,6 +1035,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'service': service(); break;
       case 'mechanism': mechanism(source); break;
       case 'archive': archiveView(); playReaction('archive'); break;
+      case 'postcard': revealPostcard(b.closest('.er-outcome'), true); break;
+      case 'tune-chamber': {
+        const channel = body.querySelector('[data-er-chamber-channel]')?.value;
+        if (save.value.room.open && channel !== currentSub && config.controls.some(c =>
+          c.id === channel && c.kind === 'selector' && (c.skin || c.id === 'switchbank'))) mechanism(channel);
+        break;
+      }
       case 'relay': lastSignal = ''; hintShown = false; relay(); break;
       case 'memories': memories(); break;
       case 'settings': settings(); break;
@@ -1218,9 +1261,38 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
   function visibility() { if (!save) return; if (document.hidden) { clearTimeout(idleTimer); void save.flush(); } else armIdle(); }
 
+  function resetDepth() {
+    cancelAnimationFrame(depthFrame);
+    depthStage?.style.removeProperty('--er-look-x');
+    depthStage?.style.removeProperty('--er-look-y');
+    depthStage = null;
+  }
+
+  function lookIntoArchive(event) {
+    if (event.pointerType !== 'mouse' || currentPanel !== 'mechanism' || motion() ||
+        preferences.graphics !== 'full') return;
+    const stage = event.target.closest?.('.er-world-stage');
+    if (!stage || !stage.querySelector('.er-archive-set')) return;
+    if (stage !== depthStage) { resetDepth(); depthStage = stage; }
+    const x = event.clientX, y = event.clientY;
+    cancelAnimationFrame(depthFrame);
+    depthFrame = requestAnimationFrame(() => {
+      if (depthStage !== stage || !stage.isConnected) return;
+      const box = stage.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const offset = (position, start, span) => Math.max(-1, Math.min(1, 2 * (position - start) / span - 1));
+      stage.style.setProperty('--er-look-x', (offset(x, box.left, box.width) * 13).toFixed(1) + 'px');
+      stage.style.setProperty('--er-look-y', (offset(y, box.top, box.height) * 9).toFixed(1) + 'px');
+    });
+  }
+
+  function leaveArchiveView(event) {
+    if (depthStage && (!(event.relatedTarget instanceof Node) || !depthStage.contains(event.relatedTarget))) resetDepth();
+  }
+
   host.addEventListener('toggle', trackMemory, true);
   cleanups.push(() => host.removeEventListener('toggle', trackMemory, true));
-  for (const [target, type, listener] of [[host,'click',click], [host,'change',change], [host,'submit',submit], [host,'input',input], [document,'keydown',escapePanel],
+  for (const [target, type, listener] of [[host,'click',click], [host,'pointermove',lookIntoArchive], [host,'pointerout',leaveArchiveView], [host,'change',change], [host,'submit',submit], [host,'input',input], [document,'keydown',escapePanel],
     [window,'online',online], [document,'visibilitychange',visibility]]) {
     target.addEventListener(type, listener); cleanups.push(() => target.removeEventListener(type, listener));
   }
@@ -1229,6 +1301,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   return () => {
     if (!active) return;
     active = false;
+    clearTimeout(postcardTimer); resetDepth();
     cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation(); cancelAnimationFrame(monitorFrame);
     void giftLink?.stop();
     narrator?.destroy(); stopPersonal(); sound?.destroy(); save?.close();
