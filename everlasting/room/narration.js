@@ -8,11 +8,12 @@ const recordedVoices = { ...voiceFiles, ...roomVoiceFiles };
 const maxCachedLines = 6;
 
 export class RoomNarrator {
-  constructor(onCaption, onStatus, getSettings, resolveRecording = null) {
+  constructor(onCaption, onStatus, getSettings, resolveRecording = null, onSpeaking = () => {}) {
     this.resolveRecording = resolveRecording;
     this.onCaption = onCaption;
     this.onStatus = onStatus;
     this.getSettings = getSettings;
+    this.onSpeaking = onSpeaking;
     this.queue = [];
     this.token = 0;
     this.last = new Map();
@@ -24,10 +25,10 @@ export class RoomNarrator {
   }
 
   releasePlayback() {
-    if (this.systemSpeech) {
-      this.systemSpeech.onend = this.systemSpeech.onerror = null;
-      window.speechSynthesis?.cancel();
-      this.systemSpeech = null;
+    this.resumePlayback = null;
+    if (this.speaking) {
+      this.speaking = false;
+      this.onSpeaking(false);
     }
     this.audio.onended = this.audio.onerror = this.audio.onplaying = null;
     this.audio.pause();
@@ -57,25 +58,31 @@ export class RoomNarrator {
     this.generated.clear();
   }
 
-  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '' } = {}) {
+  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '', preferBundled = false, resumeOnTap = false } = {}) {
     const content = (Array.isArray(lines) ? lines : [lines]).filter(line => typeof line === 'string' && line.trim());
     if (!content.length) return;
     const now = performance.now();
     if (key && (this.last.get(key) ?? -Infinity) + 900 > now) return;
     if (key) this.last.set(key, now);
     if (replace || (this.current && priority > this.current.priority)) this.stop();
-    this.queue.push(...content.map(text => ({ text, priority, privateScope })));
+    this.queue.push(...content.map(text => ({ text, priority, privateScope, preferBundled, resumeOnTap })));
     if (this.queue.length > 20) this.queue.splice(20);
     if (!this.current) this.next();
+  }
+
+  resumeBlocked() {
+    if (!this.resumePlayback) return false;
+    this.resumePlayback();
+    return true;
   }
 
   next() {
     this.releasePlayback();
     const item = this.queue.shift();
+    const ticket = ++this.token;
     this.current = item ?? null;
     if (!item) return;
 
-    const ticket = ++this.token;
     const settings = this.getSettings();
     const captionTime = Math.min(8500, Math.max(1050, item.text.length * 37));
     this.onCaption(item.text);
@@ -86,31 +93,46 @@ export class RoomNarrator {
     };
     const read = (message = '') => {
       if (ticket !== this.token) return;
-      clearTimeout(this.timer);
       this.onStatus(message);
+      clearTimeout(this.timer);
       this.timer = setTimeout(end, captionTime);
     };
     if (!settings.voice || !settings.master || !settings.narration) return read();
 
-    // Never substitute another speaker for George.
-    const fallback = () => read('George’s recording is not available yet. Captions remain available.');
-    
-    const play = (source, generated = false, onFailure = fallback) => {
+    const unavailable = () => read('George’s audio is unavailable. You can still read the captions.');
+    const play = (source, onFailure, generated = false) => {
       if (ticket !== this.token) return;
       clearTimeout(this.timer);
       if (generated) this.generatedUrl = source;
       let failed = false;
+      const start = () => {
+        if (ticket !== this.token) return;
+        this.resumePlayback = null;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(fail, 7500);
+        try { Promise.resolve(this.audio.play()).catch(fail); } catch (error) { fail(error); }
+      };
       const fail = error => {
         if (ticket !== this.token || failed) return;
+        clearTimeout(this.timer);
+        if (error?.name === 'NotAllowedError' && item.resumeOnTap) {
+          this.resumePlayback = start;
+          const label = typeof item.resumeOnTap === 'string' ? item.resumeOnTap : 'Hear George';
+          this.onStatus('Tap ' + label + ' to start playback.');
+          this.timer = setTimeout(end, 60000);
+          return;
+        }
         failed = true;
         this.releasePlayback();
-        if (error?.name === 'NotAllowedError') read('Tap the speaker to hear George.');
+        if (error?.name === 'NotAllowedError') read('Tap the button to hear George.');
         else onFailure();
       };
       this.audio.onended = end;
       this.audio.onerror = fail;
       this.audio.onplaying = () => {
         if (ticket !== this.token) return;
+        this.speaking = true;
+        this.onSpeaking(true);
         this.onStatus('');
         clearTimeout(this.timer);
         const playbackTime = Number.isFinite(this.audio.duration) ? this.audio.duration * 1000 : captionTime;
@@ -118,85 +140,70 @@ export class RoomNarrator {
       };
       this.audio.volume = settings.master * settings.narration;
       this.audio.src = source;
-      this.timer = setTimeout(fail, 7500);
-      try { this.audio.play().catch(fail); } catch (error) { fail(error); }
+      start();
     };
 
-    const legacy = () => {
-    if (ticket !== this.token) return;
-    if (Object.hasOwn(recordedVoices, item.text)) {
-      return play(new URL('../world-assets/narration/' + recordedVoices[item.text], import.meta.url).href);
-    }
-    const cached = this.generated.get(item.text);
-    if (cached) return play(URL.createObjectURL(cached), true);
-
     const synthesize = () => {
+      const cached = this.generated.get(item.text);
+      if (cached) return play(URL.createObjectURL(cached), unavailable, true);
+      this.synthesize(item.text, ticket, wav => play(URL.createObjectURL(wav), unavailable, true), unavailable);
+    };
+    const request = (lookup, receive) => {
+      let settled = false;
+      const finish = result => {
+        if (settled || ticket !== this.token) return;
+        settled = true;
+        clearTimeout(this.timer);
+        receive(result);
+      };
+      this.onStatus('Preparing George’s recording.');
+      this.timer = setTimeout(() => finish(null), 3500);
+      Promise.resolve().then(lookup).then(finish, () => finish(null));
+    };
+    const legacy = () => {
+      const file = Object.hasOwn(recordedVoices, item.text) && recordedVoices[item.text];
+      if (file) return play(new URL('../world-assets/narration/' + file, import.meta.url).href, synthesize);
+      if (this.resolveRecording && ['ending', 'final'].includes(item.privateScope)) {
+        return request(() => this.resolveRecording(item.text, item.privateScope),
+          url => url ? play(url, synthesize) : synthesize());
+      }
+      synthesize();
+    };
+    const studio = this.resolveRecording?.studio;
+    if (item.preferBundled || item.privateScope === 'field-note' || !studio) return legacy();
+    request(() => studio(item.text, item.privateScope || 'ending'),
+      result => result?.active && result.url ? play(result.url, legacy) : legacy());
+  }
+
+  synthesize(text, ticket, play, fallback) {
     if (ticket !== this.token) return;
     clearTimeout(this.timer);
-    const synthesisUnavailable = fallback;
-    if (performance.now() < this.retryAt || typeof Worker !== 'function') return synthesisUnavailable();
-
-    let worker;
-    try {
-      worker = this.worker ??= new Worker(new URL('../george-worker.js?v=room-2', import.meta.url), { type: 'module' });
-      const workerFailed = () => {
-        if (this.worker !== worker) return;
-        worker.terminate();
-        this.worker = null;
-        this.modelLoaded = false;
-        this.retryAt = performance.now() + 30000;
-        if (ticket === this.token) synthesisUnavailable();
-      };
-      worker.onerror = workerFailed;
-      worker.onmessage = ({ data }) => {
-        if (ticket !== this.token || data?.id !== ticket) return;
-        if (data.type === 'error') return workerFailed();
-        if (data.type !== 'audio' || !(data.wav instanceof Blob) || data.wav.size <= 44) return workerFailed();
-        this.modelLoaded = true;
-        if (data.wav.size <= 2000000) {
-          this.generated.set(item.text, data.wav);
-          if (this.generated.size > maxCachedLines) this.generated.delete(this.generated.keys().next().value);
-        }
-        play(URL.createObjectURL(data.wav), true);
-      };
-      this.onStatus(this.modelLoaded ? 'George is preparing this line.' : 'Loading George’s voice for new dialogue.');
-      this.timer = setTimeout(workerFailed, this.modelLoaded ? 45000 : 180000);
-      worker.postMessage({ type: 'speak', id: ticket, text: item.text });
-    } catch {
-      worker?.terminate();
+    if (performance.now() < this.retryAt || typeof Worker !== 'function') return fallback();
+    const workerFailed = () => {
+      if (ticket !== this.token) return;
+      this.worker?.terminate();
       this.worker = null;
       this.modelLoaded = false;
       this.retryAt = performance.now() + 30000;
-      synthesisUnavailable();
-    }
+      fallback();
     };
-    if (item.privateScope && item.privateScope !== 'field-note' && this.resolveRecording) {
-      this.onStatus('Preparing George’s recording.');
-      let settled = false;
-      const finish = url => {
-        if (settled || ticket !== this.token) return;
-        settled = true; clearTimeout(this.timer);
-        if (url) play(url, false, synthesize); else synthesize();
+    try {
+      const worker = this.worker ??= new Worker(new URL('../george-worker.js?v=room-2', import.meta.url), { type: 'module' });
+      worker.onerror = workerFailed;
+      worker.onmessage = ({ data }) => {
+        if (ticket !== this.token || data?.id !== ticket) return;
+        if (data.type !== 'audio' || !(data.wav instanceof Blob) || data.wav.size <= 44) return workerFailed();
+        this.modelLoaded = true;
+        if (data.wav.size <= 2000000) {
+          this.generated.set(text, data.wav);
+          if (this.generated.size > maxCachedLines) this.generated.delete(this.generated.keys().next().value);
+        }
+        play(data.wav);
       };
-      this.timer=setTimeout(()=>finish(null),6000);
-      Promise.resolve().then(()=>this.resolveRecording(item.text,item.privateScope)).then(finish,()=>finish(null));
-    } else synthesize();
-    };
-    // Field notes are dynamically selected; use the same local George voice even when the fixed studio library is active.
-    if (item.privateScope === 'field-note') return legacy();
-    const studio = this.resolveRecording?.studio;
-    if (!studio) return legacy();
-    let settled=false;
-    const choose = result => {
-      if(settled||ticket!==this.token)return;
-      settled=true;clearTimeout(this.timer);
-      // Library readiness does not guarantee that this line is still reachable.
-      // Keep George audible via the original resolver; never substitute system TTS.
-      if(result?.active && result.url)return play(result.url,false,legacy);
-      legacy();
-    };
-    this.timer=setTimeout(()=>choose(null),6000);
-    Promise.resolve().then(()=>studio(item.text,item.privateScope||'ending')).then(choose,()=>choose(null));
+      this.onStatus(this.modelLoaded ? 'George is preparing this line.' : 'Loading George’s voice for new dialogue.');
+      this.timer = setTimeout(workerFailed, this.modelLoaded ? 45000 : 180000);
+      worker.postMessage({ type: 'speak', id: ticket, text });
+    } catch { workerFailed(); }
   }
 }
 

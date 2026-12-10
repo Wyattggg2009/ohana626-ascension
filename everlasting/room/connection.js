@@ -8,6 +8,13 @@ export const defaults = {
 
 export const roomCacheKey = (mode, uid) => 'ohana-everlasting-room-v1:' + mode + ':' + uid;
 
+export function offlineRoomConfig(config) {
+  if (!config?.decoration || !Object.hasOwn(config.decoration, 'relationshipStories')) return config;
+  const decoration = { ...config.decoration };
+  delete decoration.relationshipStories;
+  return { ...config, decoration };
+}
+
 export function readLocal(key) {
   try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
 }

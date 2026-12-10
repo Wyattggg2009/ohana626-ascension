@@ -5,37 +5,106 @@ import { createRequire } from 'node:module';
 import { resolve, sep, extname } from 'node:path';
 
 import { opening } from '../everlasting/room/dialogue.js';
+import { georgeOuttake } from '../everlasting/room/keepsake.js';
 import { roomVoiceFiles } from '../everlasting/room/voice-ready.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.OHANA_PLAYWRIGHT || 'playwright');
 const root = resolve(process.cwd());
 const previewOnly = process.argv.includes('--serve');
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const harness = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Facility 626 rehearsal fixture</title><style>body{margin:0}</style><link rel="stylesheet" href="/everlasting/room/room.css"></head><body><div id="app"></div><script type="module">
 import { mountRoom } from '/everlasting/room/room.js';
 import { directorAudioBucket } from '/everlasting/director-audio.js';
-import { georgeBucket, studioRecordingPath, studioReadyText } from '/everlasting/room/george-recordings.js';
+import { georgeBucket, georgeRecordingPath, studioRecordingPath, studioReadyText } from '/everlasting/room/george-recordings.js';
+import { endingReport } from '/everlasting/room/ending-report.js';
 import { sampleConfig, fixtureBackend, sampleGift } from '/scripts/room-fixtures.mjs';
 const mode = new URLSearchParams(location.search).get('mode');
+const extended = new URLSearchParams(location.search).has('extended');
+const wing = new URLSearchParams(location.search).has('wing');
+const reportMode = new URLSearchParams(location.search).has('report');
+const storyMode = new URLSearchParams(location.search).has('story');
 const live = mode === 'sealed' || mode === 'offline';
-const backend = fixtureBackend(sampleConfig(true), { sealed: mode === 'sealed' });
+const roomConfig = sampleConfig(true);
+if (storyMode) roomConfig.decoration.relationshipStories = {
+  version: 1,
+  memories: { hello: ['The first test hello', 'I remember the chair beside you.'] },
+  direct: { 'test-red': ['hello', 'A little paper memory appears beside the red button.', 'Wyatt remembers the first hello. I have left the spare chair.'] }
+};
+const backend = fixtureBackend(roomConfig, { sealed: mode === 'sealed' });
+const keepsakeGift = {
+  ...sampleGift, start: 'letter', content: { ...sampleGift.content, roomKeepsake: {
+    version: 1, title: 'Test keepsake', dedication: 'For our rehearsal.',
+    letter: 'Test salutation.\x5cn\x5cnThis letter is part of the fixture.',
+    memories: [{ title: 'A test memory', motif: 'planet', text: 'A detail inside the memory card.' }],
+    envelope: { title: 'Test green envelope', text: 'The physical gift goes here.' },
+    next: { title: 'Test next chapter', text: 'A new memory, whenever you like.',
+      ideas: extended ? [{ title: 'Paint a test planet', text: 'Choose two colors.' }] : [] },
+    closing: 'End of rehearsal.',
+    ...(extended ? { version: 2,
+      introduction: 'The test relay is ready.',
+      timeline: [{ label: 'September', title: 'The first event', text: 'This entry belongs to the test.' }],
+      outtake: { title: 'Test incident log', text: 'The narrator returns for a short outtake.' },
+      envelope: { title: 'Test green envelope', text: 'The physical gift goes here.', message: 'A little digital note.' },
+      note: { title: 'A test page', text: 'Write one line if you want.' }
+    } : {}),
+    ...(wing ? {
+      version: 3,
+      roomIntro: { title: 'Test Memory Wing', text: 'Choose a test room.', narration: 'Test wing welcome.' },
+      roomAfterword: { title: 'Test final transmission', text: 'The relays carried the test signal.', narration: 'Test George afterword.',
+        beats: [{ title: 'A memory for the test', text: 'The fixture holds a little paper note.' }] },
+      rooms: Object.fromEntries(['hello', 'line', 'studio', 'baskets', 'office', 'envelope'].map(id => [
+        id, { title: 'Test room ' + id, description: 'Test room description.',
+          narration: 'Test George in ' + id + '.',
+          objects: [
+            { label: 'Inspect the first object', title: 'Test first object', text: 'First result.' },
+            { label: 'Inspect the second object', title: 'Test second object', text: 'Second result.',
+              narration: id === 'office' ? 'Test George office reply.' : null }
+          ]}
+      ]))
+    } : {})
+  } }
+};
 async function call(action, payload) {
   if (window.testOffline) throw Error('offline');
-  if (action === 'director-final-preview') return { gift: sampleGift };
+  if (action === 'director-final-preview') return { gift: mode === 'keepsake' ? keepsakeGift : sampleGift };
   return backend(action, payload);
 }
 const studioMode = new URLSearchParams(location.search).get('studio');
-const marker = studioMode && await studioRecordingPath(studioReadyText);
+const marker = (studioMode || wing) && await studioRecordingPath(studioReadyText);
+const wingClips = new Map();
+window.wingSigned = [];
+if (wing) {
+  wingClips.set(await studioRecordingPath('Test wing welcome.', 'final'), 'wing');
+  wingClips.set(await studioRecordingPath('Test George office reply.', 'final'), 'office-reply');
+  wingClips.set(await studioRecordingPath('Test George afterword.', 'final'), 'afterword');
+  for (const [id, room] of Object.entries(keepsakeGift.content.roomKeepsake.rooms)) {
+    wingClips.set(await studioRecordingPath(room.narration, 'final'), id);
+  }
+}
 const personalRetry = new URLSearchParams(location.search).has('personal-retry');
 let personalAttempts = 0;
+const reportPath = reportMode && await georgeRecordingPath(
+  endingReport({ ...roomConfig.endings[0], number: 1 }, roomConfig.decoration.relationshipStories).narration
+);
 const client = { storage: { from(bucket) { return { async createSignedUrl(path) {
+  if (bucket === georgeBucket && reportMode) {
+    if (path !== reportPath) return { data: null };
+    return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3?case-report' } };
+  }
+  if (bucket === georgeBucket && wing) {
+    const cue = path === marker ? 'marker' : wingClips.get(path);
+    if (!cue) return { data: null };
+    window.wingSigned.push(cue);
+    return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3?cue=' + cue } };
+  }
   if (bucket === georgeBucket && studioMode) {
     const signedUrl = path === marker || studioMode === 'missing-media'
       ? location.origin + '/everlasting/world-assets/narration/synthetic-unavailable-fixture.mp3' : null;
     return { data: signedUrl ? { signedUrl } : null };
   }
   if (bucket !== directorAudioBucket) return { data: null };
+  if (mode === 'keepsake') await new Promise(resolve => setTimeout(resolve, 600));
   if (personalRetry && ++personalAttempts === 1) return { data: null };
   if (personalRetry && personalAttempts === 2) return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/synthetic-personal-error.mp3' } };
   return { data: { signedUrl: location.origin + '/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3' } };
@@ -44,7 +113,7 @@ let unmount;
 window.remount = () => {
   unmount?.();
   unmount = mountRoom(document.querySelector('#app'), {
-    mode: live ? 'live' : 'preview', finalePreview: mode === 'finale', viewer: 'test-fixture', call, client,
+    mode: live ? 'live' : 'preview', finalePreview: mode === 'finale' || mode === 'keepsake', viewer: 'test-fixture', call, client,
   });
 };
 window.remount();
@@ -334,6 +403,232 @@ if (previewOnly) {
         console.log('Finale recording retries authorization and missing media without leaving the scene');
       } finally { await retryContext.close(); }
 
+      const keepsake = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+      try {
+        const errors = [];
+        keepsake.on('pageerror', error => errors.push(error.message));
+        const button = name => keepsake.getByRole('button', { name, exact: true });
+        await keepsake.goto(base + '?mode=keepsake');
+        await button('Open Wyatt’s transmission').tap();
+        await keepsake.getByRole('heading', { name: 'Test keepsake' }).waitFor();
+        assert.equal(await keepsake.locator('.er-keepsake-letter p').count(), 2);
+        assert.equal(await keepsake.locator('[data-er-audio] audio').count(), 0);
+        await button('Play Wyatt’s original recording').tap();
+        await button('Open the memory cards').tap();
+        await keepsake.locator('.er-keepsake-cards summary').filter({ hasText: 'A test memory' }).tap();
+        await keepsake.getByText('A detail inside the memory card.').waitFor();
+        await button('Find the green envelope').tap();
+        await keepsake.getByRole('heading', { name: 'Test green envelope' }).waitFor();
+        await button('One more page').tap();
+        await keepsake.getByRole('heading', { name: 'Test next chapter' }).waitFor();
+        assert.equal(await keepsake.locator('audio[aria-label]').count(), 0);
+        assert(await keepsake.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await button('Back to the envelope').tap();
+        await button('Back to the memories').tap();
+        await button('Back to Wyatt’s letter').tap();
+        await button('Play Wyatt’s original recording').tap();
+        const audio = keepsake.getByLabel('Wyatt’s original recording');
+        await audio.waitFor();
+        await keepsake.waitForFunction(() => document.querySelector('[data-er-audio] audio')?.readyState >= 2);
+        await button('Original story scenes').tap();
+        await keepsake.getByRole('heading', { name: 'Test letter' }).waitFor();
+        assert.equal(await audio.count(), 0);
+        assert.deepEqual(errors, []);
+        console.log('Keepsake memory cards, envelope, classic scenes and delayed recording handoff passed');
+      } finally { await keepsake.close(); }
+
+      const extended = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        const errors = [];
+        extended.on('pageerror', error => errors.push(error.message));
+        await extended.addInitScript(() => {
+          window.outtakeClips = [];
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            const source = this.src;
+            this.addEventListener('playing', () => window.outtakeClips.push(source), { once: true });
+            return play.call(this);
+          };
+        });
+        const button = name => extended.getByRole('button', { name, exact: true });
+        await extended.goto(base + '?mode=keepsake&extended');
+        await extended.getByText('The test relay is ready.').waitFor();
+        await button('Open Wyatt’s transmission').tap();
+        await button('Look back at our timeline').tap();
+        await extended.getByRole('heading', { name: 'The first event' }).waitFor();
+        await button('Open the memory cards').tap();
+        const star = extended.locator('.er-memory-map button');
+        await star.tap();
+        await extended.getByText('A detail inside the memory card.').waitFor();
+        await extended.getByText('1 of 1 memories opened').waitFor();
+        await button('Read George’s incident log').tap();
+        await extended.locator('.er-keepsake-transcript summary').tap();
+        await extended.getByText(georgeOuttake[0], { exact: true }).waitFor();
+        await button('Play George’s outtake').tap();
+        await extended.waitForFunction(clip => window.outtakeClips.some(source => source.endsWith(clip)), roomVoiceFiles[georgeOuttake[0]]);
+        await button('Back to the memories').tap();
+        assert.equal(await star.getAttribute('data-seen'), 'true');
+        await button('Find the green envelope').tap();
+        await extended.locator('.er-keepsake-envelope-fold summary').tap();
+        await extended.getByText('A little digital note.').waitFor();
+        await button('One more page').tap();
+        await extended.locator('.er-date-ideas summary').tap();
+        await extended.getByText('Choose two colors.').waitFor();
+        const keepsakeDownload = extended.waitForEvent('download');
+        await button('Download the keepsake').tap();
+        const keepsakeFile = await keepsakeDownload;
+        assert.equal(keepsakeFile.suggestedFilename(), 'OHANA-626-keepsake.txt');
+        assert.match(await readFile(await keepsakeFile.path(), 'utf8'), /A little digital note/);
+        await button('Add my own page').tap();
+        const note = extended.getByRole('textbox', { name: 'Your page' });
+        const save = button('Download my page');
+        assert(await save.isDisabled());
+        await note.fill('A note written only on this device.');
+        await button('Back to the next chapter').tap();
+        await button('Add my own page').tap();
+        assert.equal(await note.inputValue(), 'A note written only on this device.');
+        const download = extended.waitForEvent('download');
+        await save.tap();
+        const file = await download;
+        assert.equal(file.suggestedFilename(), 'OHANA-626-my-page.txt');
+        assert.match(await readFile(await file.path(), 'utf8'), /A note written only on this device/);
+        assert(await extended.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await button('Close panel').tap();
+        assert.equal(await extended.locator('[data-er-keepsake-note]').inputValue(), '');
+        assert.deepEqual(errors, []);
+        console.log('Expanded finale timeline, memory map, George outtake, digital envelope and private downloads passed');
+      } finally { await extended.close(); }
+
+      const report = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        await report.addInitScript(() => {
+          window.archiveAudio = null;
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            if (this.src.includes('?case-report')) this.addEventListener('playing', () => { window.archiveAudio = this; }, { once: true });
+            return play.call(this);
+          };
+        });
+        const button = name => report.getByRole('button', { name, exact: true });
+        await report.goto(base + '?report');
+        await button('Press the red button').tap();
+        await report.getByRole('heading', { name: 'What the equipment logged' }).waitFor();
+        await report.getByText('See the exact trigger', { exact: true }).tap();
+        await report.locator('.er-case-inputs').getByText('red actuator', { exact: true }).waitFor();
+        await report.getByText('Read George’s transcript', { exact: true }).tap();
+        assert.match(await report.locator('.er-case-report-voice details p').textContent(), /Record 1\. Test red outcome\. You operated the red actuator once/);
+        await button('Play George’s report').tap();
+        await report.waitForFunction(() => window.archiveAudio && !window.archiveAudio.paused);
+        await button('Return to the room').tap();
+        await report.waitForFunction(() => window.archiveAudio.paused && !window.archiveAudio.getAttribute('src'));
+        await button('Record archive').tap();
+        await button('001 · Test red outcome').tap();
+        await button('Play George’s report').tap();
+        await report.waitForFunction(() => window.archiveAudio && !window.archiveAudio.paused);
+        await button('Stop George').tap();
+        await report.waitForFunction(() => window.archiveAudio.paused);
+        assert(await report.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        console.log('Detailed case report, private recording, replay and audio stop passed');
+      } finally { await report.close(); }
+
+      const personal = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        await personal.addInitScript(() => {
+          window.personalReportStarts = 0;
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            if (this.src.includes('?case-report')) this.addEventListener('playing', () => window.personalReportStarts++, { once: true });
+            return play.call(this);
+          };
+        });
+        const button = name => personal.getByRole('button', { name, exact: true });
+        await personal.goto(base + '?mode=offline&report&story');
+        await button('Press the red button').tap();
+        await personal.getByRole('heading', { name: 'The first test hello' }).waitFor();
+        await personal.getByText('I remember the chair beside you.', { exact: true }).waitFor();
+        assert(await personal.locator('.er-relationship-scene img').evaluate(img => img.decode().then(() => img.naturalWidth === 512)));
+        await personal.waitForFunction(() => window.personalReportStarts >= 1);
+        const original = personal.locator('.er-case-original');
+        assert.equal(await original.getAttribute('open'), null);
+        await original.locator('summary').tap();
+        await original.getByText(/This text belongs to a synthetic test fixture/).waitFor();
+        assert.equal(await personal.evaluate(() => {
+          const key = Object.keys(localStorage).find(key => key.endsWith(':accessible'));
+          return Boolean(JSON.parse(localStorage.getItem(key)).config.decoration.relationshipStories);
+        }), false);
+        await button('Return to the room').tap();
+        await button('Record archive').tap();
+        await button('001 · Test red outcome').tap();
+        const previousStarts = await personal.evaluate(() => window.personalReportStarts);
+        await button('Hear George tell this story').tap();
+        await personal.waitForFunction(previous => window.personalReportStarts > previous, previousStarts);
+        console.log('The personalized story leads the outcome and plays its matching private recording');
+      } finally { await personal.close(); }
+
+      const wing = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        const errors = [];
+        wing.on('pageerror', error => errors.push(error.message));
+        await wing.addInitScript(() => {
+          window.wingPlayed = [];
+          let helloBlocked = false;
+          const play = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            const cue = new URL(this.src || location.href).searchParams.get('cue');
+            if (cue === 'hello' && !helloBlocked) {
+              helloBlocked = true;
+              return Promise.reject(new DOMException('A tap is required', 'NotAllowedError'));
+            }
+            if (cue) this.addEventListener('playing', () => window.wingPlayed.push(cue), { once: true });
+            return play.call(this);
+          };
+        });
+        const button = name => wing.getByRole('button', { name, exact: true });
+        await wing.goto(base + '?mode=keepsake&extended&wing');
+        assert.equal(await button('Test room hello').count(), 0);
+        await button('Open Wyatt’s transmission').tap();
+        await wing.getByRole('heading', { name: 'Test Memory Wing' }).waitFor();
+        assert.equal(await wing.locator('.er-wing-door').count(), 6);
+        await wing.waitForFunction(() => window.wingPlayed.includes('wing'));
+        await button('Test room hello').tap();
+        await wing.getByRole('heading', { name: 'Test room hello' }).waitFor();
+        await wing.waitForFunction(() => document.querySelector('.er-wing-photo img')?.naturalWidth === 512);
+        await wing.getByText('Tap Hear George to start playback.').waitFor();
+        await button('Hear George').tap();
+        await wing.waitForFunction(() => window.wingPlayed.includes('hello'));
+        assert.equal(await wing.evaluate(() => window.wingSigned.filter(cue => cue === 'hello').length), 1);
+        await button('Inspect the first object').tap();
+        await wing.getByRole('heading', { name: 'Test first object' }).waitFor();
+        await button('All memory rooms').tap();
+        assert.match(await button('Test room hello').innerText(), /Visited/);
+        await button('Test room hello').tap();
+        await wing.getByRole('heading', { name: 'Test first object' }).waitFor();
+        await button('All memory rooms').tap();
+        await button('Test room studio').tap();
+        await button('Inspect the second object').tap();
+        assert.equal(await wing.locator('[data-er-wing-room]').getAttribute('data-choice'), '1');
+        assert.equal(await button('Inspect the second object').getAttribute('aria-pressed'), 'true');
+        await button('All memory rooms').tap();
+        await button('Test room office').tap();
+        await button('Inspect the second object').tap();
+        await wing.locator('[data-er-wing-reveal] blockquote').getByText('Test George office reply.', { exact: true }).waitFor();
+        await wing.waitForFunction(() => window.wingPlayed.includes('office-reply'));
+        await button('All memory rooms').tap();
+        await button('Test room envelope').tap();
+        await button('Inspect the first object').tap();
+        await button('See the next chapter').tap();
+        await wing.getByRole('heading', { name: 'Test next chapter' }).waitFor();
+        await button('George’s final transmission').tap();
+        await wing.getByRole('heading', { name: 'Test final transmission' }).waitFor();
+        await wing.getByText('A memory for the test', { exact: true }).tap();
+        await wing.getByText('The fixture holds a little paper note.', { exact: true }).waitFor();
+        await button('Hear George’s final transmission').tap();
+        await wing.waitForFunction(() => window.wingPlayed.includes('afterword'));
+        assert(await wing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert.deepEqual(errors, []);
+        console.log('Six independent finale rooms, distinct audio cues, tap recovery and object states passed');
+      } finally { await wing.close(); }
+
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
       await sealed.getByRole('heading',{name:'Release sealed'}).waitFor();
@@ -383,6 +678,9 @@ if (previewOnly) {
         await page.getByRole('searchbox',{name:'Search'}).fill('Test red outcome');
         await page.getByRole('button',{name:'Preview',exact:true}).click();
         await page.getByRole('dialog',{name:'Director ending preview'}).waitFor();
+        await page.getByRole('heading',{name:'What the equipment logged'}).waitFor();
+        await page.getByRole('button',{name:'Play George’s report'}).tap();
+        await page.locator('[data-director-caption]').getByText(/Test red outcome.*red actuator once/).waitFor();
         await page.getByRole('button',{name:'Close',exact:true}).click();
         await page.getByRole('link',{name:'Preview final transmission'}).click();
         await page.getByRole('heading',{name:'Final transmission available'}).waitFor();

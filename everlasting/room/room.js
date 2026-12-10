@@ -8,10 +8,14 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=studio-fallback-1';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=ending-reports-1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
-import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
+import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-1';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
+import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=5';
+import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=2';
+import { endingReport } from './ending-report.js?v=2';
+import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -37,7 +41,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const exit = back || (preview ? '#/everlasting/command' : '#/dashboard');
   let active = true, save, config, registry, preferences, preferenceKey, currentPanel = '', currentSub = '';
   let room, dialog, body, title, narrator, sound, path, caption, captionText = '', bootTimer, armedAt = 0, idleTimer;
-  let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, animationFrame, monitorFrame, monitorEnding;
+  let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
+  const seenMemories = new Set();
+  const visitedRooms = new Set();
+  const roomSelections = new Map();
+  let keepsakeDraft = '';
+  let heardRoomIntro = false;
   let archive = { category: 'all', sort: 'number', search: '', hint: '' };
   let openedAt = 0, hintShown = false, firstVisit = false, returnFocus;
   const cleanups = [];
@@ -52,9 +61,16 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const voiceStatus = text => {
     voiceDetail = text;
     const display = active && body?.querySelector('[data-er-voice-status]');
-    if (display) display.textContent = text;
+    const reportReading = narrator?.current?.privateScope === 'ending' && narrator.current.resumeOnTap;
+    if (display) display.textContent = reportReading ? '' : text;
+    const reportStatus = active && body?.querySelector('[data-er-report-status]');
+    if (reportStatus) reportStatus.textContent = reportReading ? text : '';
     const noteStatus = active && body?.querySelector('[data-er-note-status]');
     if (noteStatus) noteStatus.textContent = narrator?.current?.privateScope === 'field-note' ? text : '';
+  };
+  const updateFinalScore = (speaking = false) => {
+    const recordingPlaying = activeAudio && !activeAudio.paused && !activeAudio.ended;
+    if (currentPanel === 'finale') sound.update(true, speaking || recordingPlaying ? null : 'dawn');
   };
   const setCaption = text => {
     captionText = text;
@@ -79,7 +95,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const sizes = { normal: '1rem', large: '1.2rem', largest: '1.4rem' };
     room.style.setProperty('--caption-size', sizes[preferences.captionSize]);
     setCaption(captionText);
-    sound?.update(!save.value.room.power || currentPanel === 'finale');
+    if (currentPanel === 'finale') updateFinalScore(narrator?.speaking);
+    else sound?.update(!save.value.room.power);
     if (activeAudio) activeAudio.volume = preferences.master;
   };
 
@@ -107,7 +124,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (entry?.sealed) return wait('Release sealed', Number.isFinite(Date.parse(entry.opensAt)) ? 'Player clearance opens ' + easternTime(Date.parse(entry.opensAt)) + '.' : 'Check with the Director for access.', true);
       return wait('Room unavailable', entry?.disabled ? 'The Director has not opened this version of the control room.' : statusError, true);
     }
-    if (!preview && online) writeLocal(key + ':accessible', { config: entry.config, path: entry.path, legacy: entry.legacy });
+    if (!preview && online) writeLocal(key + ':accessible', {
+      config: offlineRoomConfig(entry.config), path: entry.path, legacy: entry.legacy
+    });
     config = expandEquipment(entry.config);
     registry = buildRegistry(config);
     path = entry.path ?? { stage: 0, clues: {} };
@@ -121,7 +140,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     body = get('[data-er-body]');
     title = get('#er-layer-title');
     caption = get('[data-er-caption]');
-    narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client));
+    narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client), updateFinalScore);
     sound = new RoomSound(() => preferences);
 
     if(!preview) installGiftShare();
@@ -306,7 +325,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
     returnFocus = null;
     if (activeAudio) stopPersonal();
-    if (wasFinale) narrator.stop(true);
+    if (wasFinale) leaveKeepsake();
+    stopEndingReport();
     room.classList.remove('er--finale');
     setCaption(captionText);
     sound.update(!save.value.room.power);
@@ -319,7 +339,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!samePanel) {
       haltAnimation();
       if (activeAudio) stopPersonal();
-      if (currentPanel === 'finale') narrator.stop(true);
+      if (currentPanel === 'finale') leaveKeepsake();
+      stopEndingReport();
     }
     clearTimeout(idleTimer);
     cancelAnimationFrame(monitorFrame);
@@ -357,16 +378,34 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const latest=registry.filter(e=>Object.hasOwn(found(),e.id)).sort((a,b)=>String(found()[b.id]).localeCompare(String(found()[a.id]))||b.number-a.number)[0];
     return fieldNoteMarkup(latest);
   }
+  function stopEndingReport() {
+    if (narrator?.current?.resumeOnTap && narrator.current.privateScope === 'ending') narrator.stop(true);
+  }
+
+  function playEndingReport(ending) {
+    const report = endingReport(ending, config.decoration?.relationshipStories);
+    if (narrator.current?.text === report.narration && narrator.resumeBlocked()) return;
+    narrator.enqueue(report.narration, {
+      priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+    });
+    if (!preferences.voice || !preferences.master || !preferences.narration) {
+      voiceStatus('Turn on narration and audio in Settings to hear George.');
+    }
+  }
+
   function afterOutcome(ending, replay = false) {
+    stopEndingReport();
     if (!replay) {
       save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
       renderCounters();
     }
     setMonitor(ending);
+    const report = endingReport(ending, config.decoration?.relationshipStories);
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
     const resultMarkup = '<article class="er-outcome">' + art +
       '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
-      '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' + (!replay ? fieldNoteMarkup(ending) : '') +
+      '<h3>' + html(ending.title) + '</h3>' + relationshipMarkup(report.relationship) +
+      originalOutcomeMarkup(ending, report.relationship) + reportMarkup(ending, report) + (!replay ? fieldNoteMarkup(ending) : '') +
       '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>';
     const worldRecord = !replay && currentPanel === 'mechanism' && !dialog.hidden ? body.querySelector('[data-er-world-record]') : null;
     if (worldRecord) {
@@ -391,8 +430,14 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     sound.cue('ending');
     // Discoveries speak once; viewing a previously discovered record is silent unless replay is requested.
     if (!replay) {
-      sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
-      if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
+      if (report.relationship) {
+        sayOnce(report.narration, {
+          priority: 3, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+        });
+      } else {
+        sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
+        if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
+      }
     }
   }
 
@@ -584,30 +629,28 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function stopPersonal() {
     audioSerial++;
+    clearTimeout(audioTimer);
     if (activeAudio) {
-      activeAudio.pause(); activeAudio.removeAttribute('src'); activeAudio.load(); activeAudio = null;
+      const audio = activeAudio;
+      activeAudio = null;
+      audio.pause(); audio.removeAttribute('src'); audio.load();
+      updateFinalScore();
     }
   }
 
-  async function personal(slot) {
-    if (slot !== 'final' || !client?.storage) return;
+  async function personal() {
     const area = body.querySelector('[data-er-audio]');
     if (!area) return;
     const keepFocus = area.contains(document.activeElement);
     stopPersonal();
-    narrator.stop();
-    sound.update(true);
+    narrator.stop(true);
     const serial = audioSerial;
     const audio = document.createElement('audio');
-    const restoreSound = () => {
-      if (currentPanel === 'finale') sound.update(true, 'dawn');
-      else sound.update(!save.value.room.power);
-    };
     const offerRetry = message => {
       if (!active || serial !== audioSerial || !area.isConnected) return;
       const restoreFocus = keepFocus || area.contains(document.activeElement);
       stopPersonal();
-      restoreSound();
+      updateFinalScore();
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       status.textContent = message;
@@ -620,27 +663,40 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (restoreFocus) retry.focus();
     };
     audio.controls = true;
+    audio.preload = 'metadata';
     audio.volume = preferences.master;
     audio.setAttribute('aria-label', 'Wyatt’s original recording');
     activeAudio = audio;
     area.textContent = 'Authorizing Wyatt’s recording…';
+    audioTimer = setTimeout(() => offerRetry('The recording is taking too long to load. Check your connection and retry.'), 12000);
     try {
-      const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath(slot), 90);
+      if (!client?.storage) throw Error('Unavailable');
+      const { data, error } = await client.storage.from(directorAudioBucket).createSignedUrl(directorAudioPath('final'), 300);
       if (!active || serial !== audioSerial || !area.isConnected) return;
       if (error || !data?.signedUrl) throw Error('Unavailable');
-      audio.addEventListener('playing', () => { if (activeAudio === audio) sound.update(true); });
-      audio.addEventListener('ended', () => {
+      audio.addEventListener('playing', () => {
         if (activeAudio !== audio) return;
-        activeAudio = null;
-        restoreSound();
-      }, { once: true });
+        clearTimeout(audioTimer);
+        narrator.stop(true);
+        updateFinalScore(true);
+      });
+      for (const event of ['pause', 'ended']) {
+        audio.addEventListener(event, () => { if (activeAudio === audio) updateFinalScore(); });
+      }
       audio.addEventListener('error', () => offerRetry('Playback could not start. You can retry without leaving this scene.'), { once: true });
       audio.src = data.signedUrl; area.replaceChildren(audio);
       if (keepFocus) audio.focus();
       await audio.play().catch(error => {
         if (error?.name === 'NotAllowedError') {
-          if (activeAudio === audio) restoreSound();
-          return; // Keep native Play controls available if autoplay was denied.
+          if (activeAudio !== audio) return;
+          clearTimeout(audioTimer);
+          const hint = document.createElement('p');
+          hint.setAttribute('role', 'status');
+          hint.textContent = 'Tap Play on the recording to start audio.';
+          area.append(hint);
+          audio.addEventListener('playing', () => hint.remove(), { once: true });
+          updateFinalScore();
+          return;
         }
         offerRetry('Playback could not start. You can retry without leaving this scene.');
       });
@@ -671,49 +727,171 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       '<p>If you don’t have it yet, ask Wyatt.</p></section>';
   }
 
-  function finalBody(showGift = false, position = 'letter') {
+  function leaveKeepsake() {
+    seenMemories.clear();
+    visitedRooms.clear();
+    roomSelections.clear();
+    heardRoomIntro = false;
+    keepsakeDraft = '';
+    const note = body?.querySelector('[data-er-keepsake-note]');
+    if (note) note.value = '';
+    narrator.stop(true);
+  }
+
+  function trackMemory(event) {
+    const card = event.target;
+    if (currentPanel !== 'finale' || !card.isConnected || !card.matches('details[data-memory-index]') || !card.open) return;
+    const index = Number(card.dataset.memoryIndex);
+    seenMemories.add(index);
+    card.dataset.seen = 'true';
+    const star = body.querySelector('button[data-memory-index="' + index + '"]');
+    if (star) star.dataset.seen = 'true';
+    const counter = body.querySelector('[data-er-memory-count]');
+    if (counter) counter.textContent = memoryProgress(body.querySelectorAll('details[data-memory-index]').length, seenMemories.size);
+  }
+
+  function openMemory(index) {
+    if (!Number.isInteger(index)) return;
+    const card = body.querySelector('details[data-memory-index="' + index + '"]');
+    if (!card) return;
+    card.open = true;
+    card.querySelector('summary')?.focus();
+  }
+
+  function downloadKeepsake(filename, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function focusKeepsake() {
+    dialog.scrollTop = 0;
+    window.scrollTo(0, 0);
+    (body.querySelector('[data-er-keepsake-heading], [data-er-finale-scene]') ||
+      body.querySelector('h3'))?.focus({ preventScroll: true });
+  }
+
+  function announceWing(cue) {
+    narrator.enqueue(cue, { priority: 10, replace: true, privateScope: 'final', resumeOnTap: true });
+    if (!preferences.voice || !preferences.master || !preferences.narration) {
+      voiceStatus('Turn on narration and audio in Settings to hear George.');
+    }
+  }
+
+  function enterKeepsake(page) {
+    const chapter = keepsakeChapter(gift);
+    if (!chapter || currentPanel !== 'finale' || typeof page !== 'string') return;
+    const ids = wingRooms(chapter);
+    const id = page.startsWith('room-') ? page.slice(5) : '';
+    if (!keepsakePages.includes(page) && !(page === 'wing' && ids.length) && !ids.includes(id)) return;
+    if (page === 'note' && shareStatus.video) void giftLink.stop();
+    stopPersonal();
+    narrator.stop(true);
+    if (ids.includes(id)) {
+      const first = !visitedRooms.has(id);
+      visitedRooms.add(id);
+      finalBody(true, page);
+      if (first && preferences.voice) announceWing(chapter.rooms[id].narration);
+    } else {
+      finalBody(true, page);
+      if (page === 'wing' && !heardRoomIntro && preferences.voice) {
+        heardRoomIntro = true;
+        announceWing(chapter.roomIntro.narration);
+      }
+    }
+  }
+
+  function touchWingProp(index) {
+    const container = body.querySelector('[data-er-wing-room]');
+    const chapter = keepsakeChapter(gift);
+    const id = container?.dataset.room;
+    if (!wingRooms(chapter).includes(id)) return;
+    const item = roomObjects(chapter.rooms[id])[index];
+    if (!item) return;
+    roomSelections.set(id, index);
+    selectWingProp(container, id, index, item);
+    if (item.narration) announceWing(item.narration);
+  }
+
+  function finalBody(showGift = false, position = 'letter', originalStory = false) {
     if (!gift || currentPanel !== 'finale') return;
-    const art = '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
+    const chapter = keepsakeChapter(gift);
+    const ids = wingRooms(chapter);
+    if (showGift && ids.length && !originalStory) {
+      const id = position.startsWith('room-') ? position.slice(5) : '';
+      if (position === 'wing' || ids.includes(id)) {
+        haltAnimation();
+        body.innerHTML = position === 'wing'
+          ? wingMarkup(chapter, ids, visitedRooms)
+          : wingRoomMarkup(id, chapter.rooms[id], roomSelections.get(id));
+        focusKeepsake();
+        return;
+      }
+    }
+    const art = chapter && showGift
+      ? keepsakeArt(chapter, originalStory ? '' : position, seenMemories)
+      : '<canvas class="er-final-monitor" width="640" height="360" role="img" aria-label="Final transmission monitor" data-er-final-monitor></canvas>';
     let content;
-    if (showGift) {
+    if (showGift && chapter && !originalStory) {
+      const originalScene = Object.hasOwn(gift.scenes || {}, gift.start) ? gift.start : null;
+      content = keepsakeMarkup(chapter, position, {
+        originalScene, seen: seenMemories, draft: keepsakeDraft, wing: ids.includes('envelope')
+      });
+      if (ids.length) content += '<div class="er-actions">' +
+        action('All memory rooms', 'keepsake-page', 'data-value="wing"') + '</div>';
+    } else if (showGift) {
       const scene = Object.hasOwn(gift.scenes || {}, position) ? gift.scenes[position] : null;
-      content = '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
+      content = (chapter ? '' : '<p class="er-micro">PROJECT EVERLASTING · RECORD 626</p><h3 tabindex="-1">' +
         html(gift.content?.title || gift.record?.title || 'Final transmission') + '</h3>' +
         (gift.content?.text ? '<p class="er-finale-letter">' + html(finaleLetter(gift.content.text)) + '</p>' : '') +
-        '<div data-er-audio></div>' + finalHandoff(position) +
+        '<div data-er-audio></div>' + finalHandoff(position)) +
         (scene ? '<h3 tabindex="-1" data-er-finale-scene>' + html(scene.title) + '</h3><p>' + html(scene.narration) + '</p>' : '') +
         (scene?.choices?.length ? '<div class="er-actions">' + scene.choices.map(([label, id]) =>
           action(label, 'final-scene', 'data-source="' + html(id) + '"')).join('') + '</div>' : '') +
-        '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div>';
+        '<div class="er-actions">' + (chapter
+          ? action('Back to Wyatt’s letter', 'keepsake-page', 'data-value="letter"')
+          : action('Return to the archive', 'archive')) + '</div><p data-er-voice-status role="status"></p>';
     } else {
       const memories = registry.filter(e => e.personal && Object.hasOwn(found(), e.id));
       content = '<p class="er-micro">Project Everlasting</p><h3>Final transmission available</h3>' +
-        '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>' +
+        (typeof chapter?.introduction === 'string'
+          ? '<p>' + html(chapter.introduction) + '</p>'
+          : '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>') +
         (memories.length ? '<ul>' + memories.slice(-6).map(e => '<li>' + html(e.title) + '</li>').join('') + '</ul>' : '') +
-        '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') + '</div>';
+        '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') +
+        action('Hear George’s introduction', 'final-george') + '</div><p data-er-voice-status role="status"></p>';
     }
-    body.innerHTML = '<article class="er-finale-layout">' + art + '<div class="er-finale-copy">' + content + '</div></article>';
-    if (showGift) {
-      if (position === 'letter') {
-        window.scrollTo(0, 0);
-        body.querySelector('h3').focus({ preventScroll: true });
-      } else {
-        body.querySelector('[data-er-finale-scene]')?.focus();
-      }
-    }
+    body.innerHTML = '<article class="er-finale-layout' + (chapter && showGift ? ' er-keepsake' : '') + '">' +
+      art + '<div class="er-finale-copy">' + content + '</div></article>';
+    if (showGift) focusKeepsake();
     finalMonitor();
+  }
+
+  function finalIntro() {
+    const chapter = keepsakeChapter(gift);
+    if (wingRooms(chapter).length && chapter.roomIntro.narration) return chapter.roomIntro.narration;
+    if (!chapter && Array.isArray(gift?.narration) &&
+      gift.narration.some(line => typeof line === 'string' && line.trim())) return gift.narration;
+    return finalGeorgeIntro;
   }
 
   function showFinal(value, replay = false) {
     gift = value;
+    leaveKeepsake();
     renderCounters();
     layer('finale', 'Final transmission', '');
     sound.update(true, 'dawn');
     setReadout('Transmission ready', 'MEMORY ARCHIVE RESTORED · EXPERIMENT 626 COMPLETE');
     setMonitor({final:true,number:626,title:'Final transmission'});
-    finalBody(replay);
-    if (replay) void personal('final');
-    if (!replay) sayOnce(Array.isArray(gift.narration) && gift.narration.length ? gift.narration : finalGeorgeIntro, { priority: 10, replace: true, privateScope: 'final' });
+    const openLegacyGift = replay && !keepsakeChapter(gift);
+    finalBody(openLegacyGift);
+    if (openLegacyGift) void personal();
+    if (!replay && !preview && !wingRooms(keepsakeChapter(gift)).length) {
+      sayOnce(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
+    }
   }
 
   async function finalReplay() {
@@ -745,7 +923,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (!active) return;
       if (!reply?.path) { lastSignal = 'The circuit is still sealed.'; return; }
       path = reply.path;
-      if (!preview) writeLocal(preferenceKey.replace(/:preferences$/, ':accessible'), { config, path });
+      if (!preview) writeLocal(preferenceKey.replace(/:preferences$/, ':accessible'), { config: offlineRoomConfig(config), path });
       if (reply.gift && currentPanel === 'relay') { showFinal(reply.gift); return; }
       if (reply.wrong) lastSignal = 'The relay did not recognize that pattern.';
       else if (reply.limited) lastSignal = 'The relay is cooling. Wait a moment before trying again.';
@@ -781,7 +959,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function click(event) {
     const b = event.target.closest('[data-er]');
     if (!b || !host.contains(b)) return;
-    const { er: id, source, value, record, slot } = b.dataset;
+    const { er: id, source, value, record } = b.dataset;
     if (id === 'load') { void load(); return; }
     if (!save) return;
     firstGesture();
@@ -814,6 +992,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, privateScope: 'ending' });
         break;
       }
+      case 'voice-report': {
+        const ending = registry.find(e => e.id === record);
+        if (ending && Object.hasOwn(found(), record)) playEndingReport(ending);
+        break;
+      }
+      case 'voice-report-stop': narrator.stop(true); break;
       case 'relay-digit': {
         const input = body.querySelector('[data-er-relay-input]');
         if (input) input.value = value === 'CLR' ? '' : value === '⌫' ? input.value.slice(0,-1) : (input.value + value).slice(0,input.maxLength);
@@ -870,12 +1054,66 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         break;
       }
       case 'final-replay': void finalReplay(); break;
-      case 'final-gift': narrator.stop(true); finalBody(true); void personal('final'); break;
-      case 'final-audio-retry': if (currentPanel === 'finale') void personal('final'); break;
+      case 'final-george':
+        if (currentPanel === 'finale' && gift) {
+          if (wingRooms(keepsakeChapter(gift)).length) {
+            heardRoomIntro = true;
+            if (!narrator.resumeBlocked()) announceWing(finalIntro());
+          } else narrator.enqueue(finalIntro(), { priority: 10, replace: true, privateScope: 'final' });
+        }
+        break;
+      case 'final-gift':
+        if (wingRooms(keepsakeChapter(gift)).length) enterKeepsake('wing');
+        else {
+          narrator.stop(true); finalBody(true);
+          if (!keepsakeChapter(gift)) void personal();
+        }
+        break;
+      case 'final-audio-retry': if (currentPanel === 'finale') void personal(); break;
+      case 'keepsake-page': enterKeepsake(value); break;
+      case 'keepsake-room-prop':
+        if (currentPanel === 'finale') touchWingProp(Number(b.dataset.index));
+        break;
+      case 'keepsake-room-voice': {
+        const chapter = keepsakeChapter(gift);
+        if (currentPanel !== 'finale' || !wingRooms(chapter).length) break;
+        if (narrator.resumeBlocked()) break;
+        const id = body.querySelector('[data-er-wing-room]')?.dataset.room;
+        announceWing(id ? chapter.rooms[id].narration : chapter.roomIntro.narration);
+        break;
+      }
+      case 'keepsake-room-silence': if (currentPanel === 'finale') narrator.stop(true); break;
+      case 'keepsake-afterword-voice': {
+        const afterword = keepsakeChapter(gift)?.roomAfterword;
+        if (currentPanel === 'finale' && afterword?.narration && !narrator.resumeBlocked()) announceWing(afterword.narration);
+        break;
+      }
+      case 'keepsake-signal':
+        if (currentPanel === 'finale') openMemory(Number(b.dataset.memoryIndex));
+        break;
+      case 'keepsake-outtake':
+        if (currentPanel === 'finale' && keepsakeChapter(gift)?.outtake) {
+          narrator.enqueue(georgeOuttake, { priority: 10, replace: true, preferBundled: true });
+          if (!preferences.voice || !preferences.master || !preferences.narration) {
+            voiceStatus('Turn on narration and audio in Settings to hear George.');
+          }
+        }
+        break;
+      case 'keepsake-download': {
+        const chapter = currentPanel === 'finale' && keepsakeChapter(gift);
+        if (chapter?.version >= 2) downloadKeepsake('OHANA-626-keepsake.txt', keepsakeText(chapter));
+        break;
+      }
+      case 'keepsake-download-note':
+        if (currentPanel === 'finale' && keepsakeDraft.trim()) {
+          downloadKeepsake('OHANA-626-my-page.txt', 'OHANA-626\n\n' + keepsakeDraft.trim() + '\n');
+        }
+        break;
       case 'final-scene': {
-        stopPersonal(); finalBody(true, source);
-        const line = gift?.scenes?.[source]?.narration;
-        if (typeof line === 'string') sayOnce(line, { priority: 9, replace: true, privateScope: 'final' });
+        if (currentPanel !== 'finale' || !Object.hasOwn(gift?.scenes || {}, source)) break;
+        stopPersonal(); narrator.stop(true); finalBody(true, source, true);
+        const line = gift.scenes[source]?.narration;
+        if (typeof line === 'string') narrator.enqueue(line, { priority: 9, replace: true, privateScope: 'final' });
         break;
       }
       case 'certificate': certificate(registry, found(), path.complete); break;
@@ -885,8 +1123,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
   }
 
-  function radioInput(event) {
+  function input(event) {
     const target = event.target;
+    if (target.matches('[data-er-keepsake-note]')) {
+      keepsakeDraft = target.value;
+      body.querySelector('[data-er="keepsake-download-note"]').disabled = !keepsakeDraft.trim();
+      return;
+    }
     if (!target.matches('[data-er-radio-slider],[data-er-frequency]')) return;
     const value = Math.max(0, Math.min(999, Number(target.value) || 0));
     const other = body.querySelector(target.matches('[data-er-radio-slider]') ? '[data-er-frequency]' : '[data-er-radio-slider]');
@@ -929,7 +1172,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
   function visibility() { if (!save) return; if (document.hidden) { clearTimeout(idleTimer); void save.flush(); } else armIdle(); }
 
-  for (const [target, type, listener] of [[host,'click',click], [host,'change',change], [host,'submit',submit], [host,'input',radioInput], [document,'keydown',escapePanel],
+  host.addEventListener('toggle', trackMemory, true);
+  cleanups.push(() => host.removeEventListener('toggle', trackMemory, true));
+  for (const [target, type, listener] of [[host,'click',click], [host,'change',change], [host,'submit',submit], [host,'input',input], [document,'keydown',escapePanel],
     [window,'online',online], [document,'visibilitychange',visibility]]) {
     target.addEventListener(type, listener); cleanups.push(() => target.removeEventListener(type, listener));
   }

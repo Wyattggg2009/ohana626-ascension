@@ -37,3 +37,7 @@ python scripts/check-narrator-audio.py
 ```
 
 The generator writes the MP3s to `everlasting/world-assets/narration` and their manifest to `everlasting/room/voice-ready.js`. Wyatt’s personal audio is managed through the private Director console.
+
+### Private ending reports
+
+The **OHANA Studio narrator** workflow renders George’s 625 optional stories with the original Kokoro George voice. It also renders new Studio narration for Record 626 when it has a new finale script. The archive and the render job generate the same dialogue from the authorized catalog and the private relationship story edition. A manual workflow run renders missing files, keeps them in `ohana-george-voice`, and verifies the complete set. Run it again after changing dialogue or the private story edition.
