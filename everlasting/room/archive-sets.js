@@ -150,18 +150,18 @@ export function archiveSet(skin, compact=false) {
   return '<svg class="er-built-art er-archive-set" data-archive-set="'+skin+'" aria-hidden="true" focusable="false" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">' +
     '<defs><radialGradient id="'+id+'-sky" cx="50%" cy="38%" r="75%"><stop stop-color="'+wall+'"/><stop offset="1" stop-color="'+dark+'"/></radialGradient><linearGradient id="'+id+'-plinth" x2="0" y2="1"><stop stop-color="'+wall+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient></defs>'+
     '<rect width="640" height="360" fill="url(#'+id+'-sky)"/><g fill="'+light+'" opacity=".48">'+stars+'</g>'+
-    '<g fill="'+tint+'" opacity=".3">'+path(scenery[skin])+'</g>'+
-    '<g fill="none" stroke="'+ink+'" stroke-width="2" opacity=".56">'+skyline[layout]+'</g>'+
+    '<g class="er-depth-far" fill="'+tint+'" opacity=".3">'+path(scenery[skin])+'</g>'+
+    '<g class="er-depth-mid" fill="none" stroke="'+ink+'" stroke-width="2" opacity=".56">'+skyline[layout]+'</g>'+
     '<g fill="'+tint+'" opacity=".18">'+path('M320 127 78 278H562Z')+path('M320 127 153 278H487Z')+'</g>'+
     '<path d="M0 284 255 230h130l255 54v76H0Z" fill="'+dark+'" opacity=".83"/><g fill="none" stroke="'+tint+'" opacity=".6">'+
     repeats(9,i=>path('M'+(92+i*57)+' 360 '+(261+i*15)+' 234'))+path('M20 304h600M0 332h640')+'</g>'+
     '<g fill="url(#'+id+'-plinth)" stroke="'+ink+'" stroke-width="1.5">'+
     path(plinths)+
     '<ellipse cx="320" cy="226" rx="93" ry="19"/><ellipse cx="320" cy="216" rx="82" ry="14"/></g>'+
-    '<g fill="none" stroke="'+light+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+
+    '<g class="er-depth-near" fill="none" stroke="'+light+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+
     archPoint(leftX,leftY,.71,left)+archPoint(rightX,rightY,.71,right)+'</g>'+
     '<g fill="none" stroke="'+ink+'" opacity=".65" transform="translate('+heroX+' '+heroY+')"><ellipse rx="82" ry="72"/><ellipse rx="69" ry="62" stroke-dasharray="2 7"/></g>'+
-    '<g fill="none" stroke="'+light+'" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">'+archPoint(heroX,heroY,1.38,motif)+'</g>'+
+    '<g class="er-depth-hero" fill="none" stroke="'+light+'" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">'+archPoint(heroX,heroY,1.38,motif)+'</g>'+
     '<g fill="'+ink+'">'+repeats(6,i=>'<rect x="'+(296+i*9)+'" y="244" width="4" height="3" rx="1"/>')+'</g>'+
     '<path d="M7 20V7h17m592 0h17v13M7 340v13h17m592 0h17v-13" fill="none" stroke="'+ink+'" stroke-width="2" opacity=".78"/>'+
     '</svg>';
