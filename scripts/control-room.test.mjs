@@ -296,3 +296,22 @@ test('chamber themes follow expanded record controls and never include the story
   assert.equal(chamberAnchors(records, profile).has('portal'), false);
   assert.equal(chamberAnchors(records).size, 0);
 });
+
+test('31 original room controls each have a distinct decorative scenic set', async () => {
+  const { expandEquipment } = await import('../everlasting/room/equipment.js');
+  const { archiveSet, archiveSetIds } = await import('../everlasting/room/archive-sets.js');
+  const controls = Object.entries({ chronology:5, constellation:5, command:10, portal:10 })
+    .map(([id,n])=>({ id, kind:'selector', groups:[{options:Array.from({length:n},(_,i)=>String(i))},{options:['x']}] }));
+  const ids = [...expandEquipment({controls,endings:[]}).controls.map(c=>c.skin),'switchboard'];
+  assert.equal(ids.length,31);
+  assert.deepEqual([...archiveSetIds].sort(), [...ids].sort());
+  const geometry = ids.map(skin => archiveSet(skin).split('</defs>')[1]
+    .replace(/roomset-[a-z]+-inside/g,'the-set').replace(/#[0-9a-f]{6}/g,'#colour')
+    .replace(/<g fill="#colour" opacity=".48">[\s\S]+?<\/g>/,''));
+  assert.equal(new Set(geometry).size,31);
+  for (const skin of ids) {
+    assert.match(archiveSet(skin), /aria-hidden="true"/);
+    assert.doesNotMatch(archiveSet(skin), /(?:NaN|undefined|<text|https?:)/);
+  }
+  assert.equal(archiveSet('unknown'), '');
+});

@@ -1248,3 +1248,12 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 .er-chamber-placard>span{color:#eed799;font-size:1.1rem}
 .er-chamber-placard small{display:block;font:700 .68rem/1.2 var(--mono);color:#d5dcad;letter-spacing:.06em}
 .er-chamber-placard strong{display:block;font:700 clamp(.92rem,1.8vw,1.2rem)/1.24 Georgia,serif;overflow-wrap:anywhere}
+
+/* Match the larger scenic frames in the corridor and in the play view. */
+.er .er-world-stage>.er-archive-set{filter:none;object-fit:cover}
+.er .er-world-stage:has(>.er-archive-set) .er-world-vignette{
+ background:radial-gradient(ellipse at 50% 30%,transparent 22%,#08131935 64%,#071220ca 100%),linear-gradient(0deg,#07121b,transparent 45%);
+}
+.er .er-world-stage:has(>.er-archive-set) .er-world-console{
+ box-shadow:0 -1px 0 #e1ce8c55,inset 0 0 0 5px #142630,0 12px 0 #091520,0 20px 30px #0009;
+}

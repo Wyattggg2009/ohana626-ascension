@@ -26,6 +26,14 @@ const reportMode = new URLSearchParams(location.search).has('report');
 const storyMode = new URLSearchParams(location.search).has('story');
 const live = mode === 'sealed' || mode === 'offline';
 const roomConfig = sampleConfig(true);
+if (new URLSearchParams(location.search).has('archive-sets')) {
+  roomConfig.controls.push(...[['chronology',5],['constellation',5],['command',10],['portal',10]].map(([id,n])=>({
+     id, label:id, kind:'selector',
+     groups:[{label:'Room',options:Array.from({length:n},(_,i)=>'Room '+(i+1))},
+       {label:'Setting',options:['First','Second']}]
+  })), {id:'switchbank',label:'Reality switchboard',kind:'selector',groups:[{label:'A switch',options:['Off','On']}]});
+}
+
 if (storyMode) roomConfig.decoration.relationshipStories = {
   version: 1,
   memories: { hello: ['The first test hello', 'I remember the chair beside you.'] },
@@ -688,6 +696,32 @@ if (previewOnly) {
         assert.deepEqual(errors, []);
         console.log('Six independent finale rooms, distinct audio cues, tap recovery and object states passed');
       } finally { await wing.close(); }
+
+      const redesign = await browser.newPage({viewport:{width:320,height:568}, hasTouch:true, isMobile:true, reducedMotion:'reduce'});
+      try {
+        const errors=[];
+        redesign.on('pageerror', error=>errors.push(error.message));
+        const button=name=>redesign.getByRole('button',{name,exact:true});
+        await redesign.goto(base+'?archive-sets');
+        await button('Maintenance drawer').tap();
+        await button('Examine the service fastener').tap();
+        const cards=redesign.locator('.er-chamber-card:has([data-archive-set])');
+        await cards.first().waitFor();
+        assert.equal(await cards.count(),31);
+        const ids=await cards.evaluateAll(items=>items.map(el=>el.querySelector('[data-archive-set]').dataset.archiveSet));
+        assert.equal(new Set(ids).size,31);
+        for(const id of ids) {
+          await cards.filter({has:redesign.locator('[data-archive-set="'+id+'"]')}).tap();
+          const scene=redesign.locator('.er-world-stage > [data-archive-set="'+id+'"]');
+          await scene.waitFor();
+          const widthOK=await scene.evaluate(el=>{const b=el.getBoundingClientRect();return b.x>=-1 && b.right<=innerWidth+1 && b.height>0});
+          assert(widthOK,'Scene must fit compact phone: '+id);
+          await redesign.locator('.er-world-actuator').waitFor();
+          await button('← Return to corridor').tap();
+        }
+        assert.deepEqual(errors,[]);
+        console.log('Opened all 31 rebuilt archive rooms and checked their controls at 320px.');
+      } finally { await redesign.close(); }
 
       const sealed = await browser.newPage();
       await sealed.goto(base + '?mode=sealed');
