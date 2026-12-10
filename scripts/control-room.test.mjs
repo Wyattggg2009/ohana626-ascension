@@ -274,3 +274,14 @@ test('all fifteen scene props have distinct artwork and unknown slots are safe',
   assert.equal(propPlateArt('unknown', 0), '');
   assert.equal(propPlateArt('envelope', 1), '');
 });
+
+test('George’s optional page voices stay distinct from the original recording and escape text', async () => {
+  const { keepsakePageCue, keepsakePageVoice } = await import('../everlasting/room/keepsake.js');
+  const chapter = { pageNarration: { letter: 'George <reads> a cue.', next: 'Next cue' } };
+  assert.equal(keepsakePageCue(chapter, 'letter'), 'George <reads> a cue.');
+  assert.equal(keepsakePageCue(chapter, 'room-office'), '');
+  assert.match(keepsakePageVoice(chapter, 'letter'), /George &lt;reads&gt; a cue./);
+  assert.match(keepsakePageVoice(chapter, 'letter'), /data-er="keepsake-page-voice"/);
+  assert.doesNotMatch(keepsakePageVoice(chapter, 'letter'), /data-er="final-audio-retry"/);
+  assert.equal(keepsakePageVoice(chapter, 'note'), '');
+});

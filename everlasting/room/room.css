@@ -1227,3 +1227,9 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 @media (prefers-reduced-motion:no-preference){
  .er:not([data-motion="reduce"]) .er-prop-plate svg{animation:er-prop-arrive .36s ease-out both}
 }
+
+.er-wing-page-voice{border-top:1px solid #8da48a77;margin-block:1rem;padding-top:.55rem}
+.er-wing-page-voice [data-er-voice-status]:empty{display:none}
+.er-wing-page-voice [data-er-voice-status]{margin:.25rem 0}
+.er [data-er-prop-replay]:not([hidden]){margin-top:.65rem}
+.er [data-er-prop-replay] .er-button{min-height:44px}

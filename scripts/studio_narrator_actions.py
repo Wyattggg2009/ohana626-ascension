@@ -185,6 +185,8 @@ class Director:
         keepsake = (gift.get("content") or {}).get("roomKeepsake") or {}
         add("final", (keepsake.get("roomIntro") or {}).get("narration"))
         add("final", (keepsake.get("roomAfterword") or {}).get("narration"))
+        for page in ("letter", "timeline", "memories", "next"):
+            add("final", (keepsake.get("pageNarration") or {}).get(page))
         for room in (keepsake.get("rooms") or {}).values():
             add("final", room.get("narration"))
             for prop in room.get("objects") or []:
@@ -218,7 +220,8 @@ def main():
                         director.upload(ref_key,ref)
                 # Recent personalizations need only a few missing lines. Keep
                 # the current complete library available during these additions.
-                shards=1 if marker in present else 16
+                missing_count=len(set(lines)-present)
+                shards=min(4, max(1, (missing_count+4)//5)) if marker in present else 16
                 authorized=True
                 print("Private reference confirmed; rendering only missing clips.")
             elif marker not in present:

@@ -12,8 +12,8 @@ import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=endi
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-1';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
-import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=5';
-import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=scene-details-1';
+import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=george-host-1';
+import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=george-host-1';
 import { endingReport } from './ending-report.js?v=2';
 import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
@@ -44,6 +44,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
   const seenMemories = new Set();
   const visitedRooms = new Set();
+  const heardPages = new Set();
   const roomSelections = new Map();
   let keepsakeDraft = '';
   let heardRoomIntro = false;
@@ -730,6 +731,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function leaveKeepsake() {
     seenMemories.clear();
     visitedRooms.clear();
+    heardPages.clear();
     roomSelections.clear();
     heardRoomIntro = false;
     keepsakeDraft = '';
@@ -800,6 +802,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (page === 'wing' && !heardRoomIntro && preferences.voice) {
         heardRoomIntro = true;
         announceWing(chapter.roomIntro.narration);
+      } else if (preferences.voice && !heardPages.has(page)) {
+        const cue = keepsakePageCue(chapter, page);
+        if (cue) {
+          heardPages.add(page);
+          announceWing(cue);
+        }
       }
     }
   }
@@ -841,7 +849,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       const originalScene = Object.hasOwn(gift.scenes || {}, gift.start) ? gift.start : null;
       content = keepsakeMarkup(chapter, position, {
         originalScene, seen: seenMemories, draft: keepsakeDraft, wing: ids.includes('envelope')
-      });
+      }) + keepsakePageVoice(chapter, position);
       if (ids.length) content += '<div class="er-actions">' +
         action('All memory rooms', 'keepsake-page', 'data-value="wing"') + '</div>';
     } else if (showGift) {
@@ -1082,6 +1090,22 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         if (narrator.resumeBlocked()) break;
         const id = body.querySelector('[data-er-wing-room]')?.dataset.room;
         announceWing(id ? chapter.rooms[id].narration : chapter.roomIntro.narration);
+        break;
+      }
+      case 'keepsake-prop-voice': {
+        const id = body.querySelector('[data-er-wing-room]')?.dataset.room;
+        const chapter = keepsakeChapter(gift);
+        if (currentPanel !== 'finale' || !wingRooms(chapter).includes(id)) break;
+        const prop = roomObjects(chapter.rooms[id])[roomSelections.get(id)];
+        if (prop?.narration && !narrator.resumeBlocked()) announceWing(prop.narration);
+        break;
+      }
+      case 'keepsake-page-voice': {
+        const cue = keepsakePageCue(keepsakeChapter(gift), value);
+        if (currentPanel === 'finale' && cue) {
+          stopPersonal();
+          if (!narrator.resumeBlocked()) announceWing(cue);
+        }
         break;
       }
       case 'keepsake-room-silence': if (currentPanel === 'finale') narrator.stop(true); break;

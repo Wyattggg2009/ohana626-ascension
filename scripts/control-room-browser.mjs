@@ -50,6 +50,7 @@ const keepsakeGift = {
     } : {}),
     ...(wing ? {
       version: 3,
+      pageNarration: { next: 'Test George on the next page.' },
       roomIntro: { title: 'Test Memory Wing', text: 'Choose a test room.', narration: 'Test wing welcome.' },
       roomAfterword: { title: 'Test final transmission', text: 'The relays carried the test signal.', narration: 'Test George afterword.',
         beats: [{ title: 'A memory for the test', text: 'The fixture holds a little paper note.' }] },
@@ -78,6 +79,7 @@ if (wing) {
   wingClips.set(await studioRecordingPath('Test wing welcome.', 'final'), 'wing');
   wingClips.set(await studioRecordingPath('Test George office reply.', 'final'), 'office-reply');
   wingClips.set(await studioRecordingPath('Test George afterword.', 'final'), 'afterword');
+  wingClips.set(await studioRecordingPath('Test George on the next page.', 'final'), 'next-page');
   for (const [id, room] of Object.entries(keepsakeGift.content.roomKeepsake.rooms)) {
     wingClips.set(await studioRecordingPath(room.narration, 'final'), id);
   }
@@ -631,6 +633,9 @@ if (previewOnly) {
         await wing.locator('[data-prop-art="fileB"]').waitFor();
         await wing.locator('[data-er-wing-reveal] blockquote').getByText('Test George office reply.', { exact: true }).waitFor();
         await wing.waitForFunction(() => window.wingPlayed.includes('office-reply'));
+        const previousReplies = await wing.evaluate(() => window.wingPlayed.filter(cue => cue === 'office-reply').length);
+        await button('Replay George’s prop line').tap();
+        await wing.waitForFunction(n => window.wingPlayed.filter(cue => cue === 'office-reply').length > n, previousReplies);
         await button('All memory rooms').tap();
         await wing.emulateMedia({ reducedMotion:'reduce' });
         await button('Test room envelope').tap();
@@ -646,6 +651,12 @@ if (previewOnly) {
         assert.equal(await button('Next memory room').count(), 0);
         await button('See the next chapter').tap();
         await wing.getByRole('heading', { name: 'Test next chapter' }).waitFor();
+        await wing.waitForFunction(() => window.wingPlayed.includes('next-page'));
+        await wing.getByText('Read George’s commentary', { exact:true }).tap();
+        await wing.getByText('Test George on the next page.', { exact:true }).last().waitFor();
+        const previousPages = await wing.evaluate(() => window.wingPlayed.filter(cue => cue === 'next-page').length);
+        await button('Hear George on this page').tap();
+        await wing.waitForFunction(n => window.wingPlayed.filter(cue => cue === 'next-page').length > n, previousPages);
         await button('George’s final transmission').tap();
         await wing.getByRole('heading', { name: 'Test final transmission' }).waitFor();
         await wing.getByText('A memory for the test', { exact: true }).tap();
