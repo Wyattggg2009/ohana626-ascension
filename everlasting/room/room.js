@@ -13,7 +13,7 @@ import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studi
 import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-1';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
 import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=5';
-import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=passport-1';
+import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=scene-details-1';
 import { endingReport } from './ending-report.js?v=2';
 import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
@@ -826,7 +826,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         haltAnimation();
         body.innerHTML = position === 'wing'
           ? wingMarkup(chapter, ids, visitedRooms)
-          : wingRoomMarkup(id, chapter.rooms[id], roomSelections.get(id), { handoff: preview || path.complete, preview });
+          : wingRoomMarkup(id, chapter.rooms[id], roomSelections.get(id), {
+              handoff: preview || path.complete, preview, nextRoom: ids[ids.indexOf(id) + 1] || ''
+            });
         focusKeepsake();
         return;
       }

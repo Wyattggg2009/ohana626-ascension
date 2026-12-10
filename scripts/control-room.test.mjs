@@ -263,3 +263,14 @@ test('the memory passport counts only visited rooms and never locks the envelope
   assert.match(wingRoomMarkup('envelope', room, -1, { handoff:true }), /ITEM FOUND \/ OUTSIDE THE STORYBOOK/);
   assert.match(wingRoomMarkup('envelope', room, -1, { handoff:true, preview:true }), /DIRECTOR REHEARSAL/);
 });
+
+test('all fifteen scene props have distinct artwork and unknown slots are safe', async () => {
+  const { propPlateArt } = await import('../everlasting/room/scene-props.js');
+  const plates = Object.entries({ hello: 3, line: 3, studio: 3, baskets: 2, office: 3, envelope: 1 })
+    .flatMap(([id, length]) => Array.from({ length }, (_, i) => propPlateArt(id, i)));
+  assert.equal(plates.length, 15);
+  assert.equal(new Set(plates).size, 15);
+  assert(plates.every(art => art.startsWith('<svg data-prop-art=') && art.includes('aria-hidden="true"')));
+  assert.equal(propPlateArt('unknown', 0), '');
+  assert.equal(propPlateArt('envelope', 1), '');
+});
