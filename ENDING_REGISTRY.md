@@ -18,6 +18,10 @@ The current anniversary vault contains 626 records. The room uses 625 optional r
 
 Each optional record supplies a stable ID, title, narration, activation rule, archive slot, difficulty, and hint. The presentation uses the original outcome art where the record supplies it, with Canvas animations for the registered experiment families.
 
+Recovered records and Director previews include a case report. It identifies the equipment, explains the recorded response, and shows the exact trigger under **See the exact trigger**. Each record also has a separate George recording with a transcript and playback controls. The original outcome text and narration are available from the same record.
+
+Record 626 includes George’s final transmission in the Memory Wing. Its recap covers the three relays that open the private finale. Players can return to the archive directly from the transmission.
+
 The optional rules were tested from a read-only projection of the existing private catalog. That projection used one-way digests for titles and dialogue and excluded the final record. The archive and director interface derive their display from the authorized records. The final gift and any private finale narration are delivered through the vault.
 
 The existing records use mechanism-based groups and include 46 personal records. The requested 125 comedy, 100 mechanical, 100 narrator, 75 secret, 75 fourth-wall, 50 alternate-reality, 50 personal, and 50 rare classifications need a dedicated content pass. A structural rule validation confirms reachability and completeness of data. Human review of the optional outcomes, hints, and story quality remains open.

@@ -16,10 +16,10 @@ function mountCurrentRoom(host,{client,role},command=false,finalePreview=false){
  async function open(){
   try {
    if(command){
-    const {mountRoomDirector}=await import('./room/director.js?v=finale-keepsake-3');
+    const {mountRoomDirector}=await import('./room/director.js?v=ending-reports-1');
     if(active)unmount=mountRoomDirector(host,{client});
    }else{
-    const {mountRoom}=await import('./room/room.js?v=finale-keepsake-3');
+    const {mountRoom}=await import('./room/room.js?v=ending-reports-1');
     if(active)unmount=mountRoom(host,{client,mode,finalePreview});
    }
   }catch{

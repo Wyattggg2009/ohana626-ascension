@@ -392,6 +392,37 @@
 .er-monitor-feed{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#08130e;pointer-events:none;image-rendering:auto}
 .er-screen--record .er-monitor-feed{display:block;z-index:1}.er-screen--record>.er-screen-kicker,.er-screen--record>h1,.er-screen--record>.er-readout{opacity:0}.er-screen--record[data-live="false"] .er-monitor-feed{visibility:hidden}
 .er-outcome canvas,.er-final-monitor{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#09140f;border:6px solid #26342b;border-radius:18% 18% 18% 18% / 8% 8% 8% 8%;box-shadow:0 0 0 2px #7d8268,inset 0 0 18px #000;margin:0 auto 1.1rem;max-width:850px}.er-final-monitor{border-color:#786346;box-shadow:0 0 0 2px #bda778,0 0 28px #d6a87333}
+.er-case-outcome {white-space:pre-line}
+.er-case-report {
+ display:grid;
+ grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
+ margin:1rem 0;
+ border:1px solid #648270;
+ border-radius:12px;
+ overflow:hidden;
+ background:#1b2e26;
+ color:#f0e8cf;
+}
+.er-case-report>div {min-width:0;padding:clamp(12px,2.5vw,23px)}
+.er-case-report-setup {background:linear-gradient(150deg,#28443a,#1b2e26)}
+.er-case-report-voice {border-inline-start:1px solid #648270}
+.er-case-report h4 {margin:0 0 .4rem;font:400 clamp(1.12rem,3vw,1.45rem)/1.2 Georgia,serif;color:#f5e4b9}
+.er-case-report .er-micro {margin:0 0 .4rem;color:#bdd4b4}
+.er-case-report :is(p,dd) {overflow-wrap:anywhere}
+.er-case-report details {margin-top:.6rem;border-top:1px solid #67876c}
+.er-case-report summary {min-height:44px;padding:.55rem 0;color:#cde4be;cursor:pointer}
+.er-case-report .er-actions {margin:.35rem 0}
+.er-case-report .er-actions .er-button {min-height:44px}
+.er .er-case-report .er-button--accent {color:#172b24}
+.er-case-report [role="status"]:empty {display:none}
+.er-case-inputs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:7px;margin:.2rem 0 .65rem}
+.er-case-inputs>div {padding:.45rem .6rem;border:1px solid #648270;border-radius:6px;background:#15271f}
+.er-case-inputs dt {font:.72rem/1.35 var(--mono);color:#bfd0ad}
+.er-case-inputs dd {margin:.25rem 0 0;font-weight:700;color:#f0e8cf}
+@media (max-width:680px) {
+ .er-case-report {grid-template-columns:minmax(0,1fr)}
+ .er-case-report-voice {border-inline-start:0;border-top:1px solid #648270}
+}
 
 /* Expanded facility: purpose-built instruments instead of four oversized experiment selectors. */
 .er-equipment-zone{margin:22px 0;padding:12px 0;border-top:1px solid #77846a}

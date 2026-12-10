@@ -5,10 +5,12 @@ import { expandEquipment } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioSlots, directorAudioPath, directorAudioBucket, checkDirectorAudio, uploadDirectorAudio } from '../director-audio.js';
 import { buildRegistry, classificationLabels, numbered, solutionFor, validateRegistry } from './engine.js?v=parts-1';
-import { RoomNarrator } from './narration.js?v=finale-keepsake-2';
+import { RoomNarrator } from './narration.js?v=ending-reports-1';
 import { georgeResolver } from './george-recordings.js?v=studio-2';
 import { roomClient, defaults } from './connection.js';
 import { action, labelled } from './view.js';
+import { endingReport } from './ending-report.js?v=1';
+import { reportMarkup } from './ending-report-view.js?v=1';
 
 const filters = (key, options, all) => '<select data-director-filter="' + key + '"><option value="">' + all +
   '</option>' + options.map(([value, name]) => '<option value="' + html(value) + '">' + html(name) + '</option>').join('') + '</select>';
@@ -19,7 +21,8 @@ export function mountRoomDirector(host, { client, onLegacy }) {
   let term = '', category = '', difficulty = '', stopGiftViewer;
   const sound = new RoomNarrator(
     text => { const result = root?.querySelector('[data-director-caption]'); if (result) result.textContent = text; },
-    () => {}, () => defaults, georgeResolver(client));
+    text => { const status = root?.querySelector('[data-er-report-status]'); if (status) status.textContent = text; },
+    () => defaults, georgeResolver(client));
   const header = stationHeader('#/everlasting', 'Premiere station', false, true);
   const notice = (heading, text) => {
     stopCountdown?.(); stopGiftViewer?.(); stopGiftViewer=null;
@@ -62,13 +65,13 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       '<p>' + (errors.length ? html(errors.length + ' registry validation errors') : 'Registry structure and triggers validated.') + '</p>' +
       (errors.length ? '<ul>' + errors.slice(0, 12).map(e => '<li>' + html(e) + '</li>').join('') + '</ul>' : '') + '</details>' +
       '<details><summary>Puzzle dependencies</summary><ol><li>Maintenance drawer → screwdriver → service hatch.</li><li>Warning plate, CRT and clock → signal relay.</li><li>Service diagram and ventilation grate → contact relay.</li><li>Photo sleeve and clock → memory reader.</li><li>All three relays → private transmission.</li></ol><p>Optional records and progress have their own archive.</p></details>' +
-      '<details><summary>Recordings and asset verification</summary><div class="er-actions">' +
+      '<details><summary>Wyatt’s recordings and asset verification</summary><div class="er-actions">' +
       action('Verify all ten recordings', 'director-audio-check') +
       '</div><p data-director-audio-status role="status"></p><div class="er-settings">' +
       directorAudioSlots.map(slot => '<div class="er-field"><input type="file" accept=".mp3,audio/mpeg" aria-label="Upload ' + html(slot) + '" data-director-audio-upload="' + html(slot) + '">' +
         action('Play ' + slot, 'director-audio', 'data-value="' + html(slot) + '"') + '</div>').join('') +
       '</div><div data-director-player></div></details>' +
-      '<section><h2>Ending records</h2><div class="er-actions">' +
+      '<section><h2>Ending records</h2><p>Open a record to see its trigger, replay its outcome, and hear George’s report.</p><div class="er-actions">' +
       labelled('Search', '<input type="search" data-director-filter="term" placeholder="Title, solution or number">') +
       labelled('Category', filters('category', Object.entries(classificationLabels), 'All categories')) +
       labelled('Difficulty', filters('difficulty', [...new Set(registry.map(e => e.difficulty))].map(x => [x,x]), 'All difficulties')) +
@@ -154,7 +157,8 @@ export function mountRoomDirector(host, { client, onLegacy }) {
     stream?.pause();
     const layer = root.querySelector('dialog');
     layer.querySelector('[data-director-outcome]').innerHTML = '<article class="er-outcome"><canvas width="640" height="360" role="img" aria-label="Ending monitor"></canvas><h3>' +
-      html(entry.title) + '</h3><p>' + html(entry.text) + '</p><p data-director-caption aria-live="polite"></p></article>';
+      html(entry.title) + '</h3><p class="er-case-outcome">' + html(entry.text) + '</p>' +
+      reportMarkup(entry) + '<p data-director-caption aria-live="polite"></p></article>';
     layer.showModal();
     const context = layer.querySelector('canvas').getContext('2d');
     const start = performance.now();
@@ -176,6 +180,16 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       case 'director-audio-check': void checkAudio(target); break;
       case 'director-audio': void playAudio(value); break;
       case 'director-preview': preview(value); break;
+      case 'voice-report': {
+        const entry = registry.find(e => e.id === target.dataset.record);
+        if (!entry) break;
+        const line = endingReport(entry).narration;
+        if (sound.current?.text !== line || !sound.resumeBlocked()) {
+          sound.enqueue(line, { priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: 'Play George’s report' });
+        }
+        break;
+      }
+      case 'voice-report-stop': sound.stop(true); break;
       case 'director-close': root.querySelector('dialog').close(); break;
       case 'director-release': void updateRelease(value); break;
     }

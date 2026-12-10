@@ -47,7 +47,8 @@ export function wingMarkup(chapter, ids, visited) {
         html(room.description || rooms[id].label) + '</span>' +
         (visited.has(id) ? '<small>Visited</small>' : '') + '</span></button>';
     }).join('') + '</div>' +
-    '<div class="er-actions">' + action('Return to the archive', 'archive') + '</div></article>';
+    '<div class="er-actions">' + (chapter.roomAfterword?.title ? button('George’s final transmission', 'afterword') : '') +
+    action('Return to the archive', 'archive') + '</div></article>';
 }
 
 function instrument(id, index) {

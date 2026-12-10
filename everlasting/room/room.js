@@ -8,12 +8,14 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=finale-keepsake-3';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=ending-reports-1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
-import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=3';
-import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=1';
+import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=4';
+import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=2';
+import { endingReport } from './ending-report.js?v=1';
+import { reportMarkup } from './ending-report-view.js?v=1';
 
 const props = {
   plate: ['Operational notice', 'The warning was printed on an old calibration sheet. The side marked with three relay ticks faces the console.'],
@@ -59,7 +61,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const voiceStatus = text => {
     voiceDetail = text;
     const display = active && body?.querySelector('[data-er-voice-status]');
-    if (display) display.textContent = text;
+    const reportReading = narrator?.current?.privateScope === 'ending' && narrator.current.resumeOnTap;
+    if (display) display.textContent = reportReading ? '' : text;
+    const reportStatus = active && body?.querySelector('[data-er-report-status]');
+    if (reportStatus) reportStatus.textContent = reportReading ? text : '';
     const noteStatus = active && body?.querySelector('[data-er-note-status]');
     if (noteStatus) noteStatus.textContent = narrator?.current?.privateScope === 'field-note' ? text : '';
   };
@@ -319,6 +324,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     returnFocus = null;
     if (activeAudio) stopPersonal();
     if (wasFinale) leaveKeepsake();
+    stopEndingReport();
     room.classList.remove('er--finale');
     setCaption(captionText);
     sound.update(!save.value.room.power);
@@ -332,6 +338,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       haltAnimation();
       if (activeAudio) stopPersonal();
       if (currentPanel === 'finale') leaveKeepsake();
+      stopEndingReport();
     }
     clearTimeout(idleTimer);
     cancelAnimationFrame(monitorFrame);
@@ -369,7 +376,21 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const latest=registry.filter(e=>Object.hasOwn(found(),e.id)).sort((a,b)=>String(found()[b.id]).localeCompare(String(found()[a.id]))||b.number-a.number)[0];
     return fieldNoteMarkup(latest);
   }
+  function stopEndingReport() {
+    if (narrator?.current?.resumeOnTap && narrator.current.privateScope === 'ending') narrator.stop(true);
+  }
+
+  function playEndingReport(ending) {
+    const line = endingReport(ending).narration;
+    if (narrator.current?.text === line && narrator.resumeBlocked()) return;
+    narrator.enqueue(line, { priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: 'Play George’s report' });
+    if (!preferences.voice || !preferences.master || !preferences.narration) {
+      voiceStatus('Turn on narration and audio in Settings to hear George.');
+    }
+  }
+
   function afterOutcome(ending, replay = false) {
+    stopEndingReport();
     if (!replay) {
       save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
       renderCounters();
@@ -378,7 +399,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
     const resultMarkup = '<article class="er-outcome">' + art +
       '<p class="er-micro">' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) + '</p>' +
-      '<h3>' + html(ending.title) + '</h3><p>' + html(ending.text) + '</p>' + (!replay ? fieldNoteMarkup(ending) : '') +
+      '<h3>' + html(ending.title) + '</h3><p class="er-case-outcome">' + html(ending.text) + '</p>' +
+      reportMarkup(ending) + (!replay ? fieldNoteMarkup(ending) : '') +
       '<div class="er-actions">' + action('Return to the room', 'close', '', 'er-button--accent') + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') + action('View archive', 'archive') + '</div><p data-er-voice-status role="status"></p></article>';
     const worldRecord = !replay && currentPanel === 'mechanism' && !dialog.hidden ? body.querySelector('[data-er-world-record]') : null;
     if (worldRecord) {
@@ -959,6 +981,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, privateScope: 'ending' });
         break;
       }
+      case 'voice-report': {
+        const ending = registry.find(e => e.id === record);
+        if (ending && Object.hasOwn(found(), record)) playEndingReport(ending);
+        break;
+      }
+      case 'voice-report-stop': narrator.stop(true); break;
       case 'relay-digit': {
         const input = body.querySelector('[data-er-relay-input]');
         if (input) input.value = value === 'CLR' ? '' : value === '⌫' ? input.value.slice(0,-1) : (input.value + value).slice(0,input.maxLength);
@@ -1044,6 +1072,11 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         break;
       }
       case 'keepsake-room-silence': if (currentPanel === 'finale') narrator.stop(true); break;
+      case 'keepsake-afterword-voice': {
+        const afterword = keepsakeChapter(gift)?.roomAfterword;
+        if (currentPanel === 'finale' && afterword?.narration && !narrator.resumeBlocked()) announceWing(afterword.narration);
+        break;
+      }
       case 'keepsake-signal':
         if (currentPanel === 'finale') openMemory(Number(b.dataset.memoryIndex));
         break;

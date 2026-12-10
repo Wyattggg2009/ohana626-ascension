@@ -117,7 +117,8 @@ export class RoomNarrator {
         clearTimeout(this.timer);
         if (error?.name === 'NotAllowedError' && item.resumeOnTap) {
           this.resumePlayback = start;
-          this.onStatus('Tap Hear George to start playback.');
+          const label = typeof item.resumeOnTap === 'string' ? item.resumeOnTap : 'Hear George';
+          this.onStatus('Tap ' + label + ' to start playback.');
           this.timer = setTimeout(end, 60000);
           return;
         }

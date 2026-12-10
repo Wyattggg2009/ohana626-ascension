@@ -19,7 +19,7 @@ export const georgeOuttake = [
   'Wyatt, I would like to formally resign.'
 ];
 
-export const keepsakePages = ['letter', 'timeline', 'memories', 'outtake', 'envelope', 'next', 'note'];
+export const keepsakePages = ['letter', 'timeline', 'memories', 'outtake', 'envelope', 'next', 'note', 'afterword'];
 
 export function keepsakeChapter(gift) {
   const chapter = gift?.content?.roomKeepsake;
@@ -105,6 +105,7 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
       (chapter.closing ? '<p class="er-keepsake-closing">' + html(chapter.closing) + '</p>' : '') +
       actions(chapter.note?.title ? go('Add my own page', 'note', true) : '',
         full ? action('Download the keepsake', 'keepsake-download') : '',
+        chapter.roomAfterword?.title ? go('George’s final transmission', 'afterword') : '',
         go('Back to the envelope', wing ? 'room-envelope' : 'envelope'), archive);
   }
   if (page === 'note' && chapter.note?.title) {
@@ -113,6 +114,15 @@ export function keepsakeMarkup(chapter, page, { originalScene, seen = new Set(),
       '</textarea></label><p>Only on this page until you close the finale. Download it to keep a copy.</p>' +
       actions(action('Download my page', 'keepsake-download-note', draft.trim() ? '' : 'disabled', 'er-button--accent'),
         go('Back to the next chapter', 'next'));
+  }
+  if (page === 'afterword' && chapter.roomAfterword?.title) {
+    const afterword = chapter.roomAfterword;
+    return heading(afterword.title) + paragraphs(afterword.text) +
+      actions(action('Hear George’s final transmission', 'keepsake-afterword-voice', '', 'er-button--accent'),
+        action('Stop George', 'keepsake-room-silence')) +
+      '<p data-er-voice-status role="status"></p><details class="er-keepsake-transcript">' +
+      '<summary>Read George’s final transcript</summary>' + paragraphs(afterword.narration) + '</details>' +
+      actions(go('Back to the next chapter', 'next'), archive);
   }
   return '';
 }
@@ -123,6 +133,7 @@ export function keepsakeText(chapter) {
     ...entries(chapter.timeline).map(section), ...entries(chapter.memories).map(section),
     ...Object.values(chapter.rooms || {}).flatMap(room => [room.title, ...entries(room.objects).map(section)]),
     section(chapter.outtake), section(chapter.envelope), chapter.envelope?.message,
-    section(chapter.next), ...entries(chapter.next?.ideas).map(section), chapter.closing]
+    section(chapter.next), ...entries(chapter.next?.ideas).map(section), chapter.closing,
+    section(chapter.roomAfterword), chapter.roomAfterword?.narration]
     .filter(Boolean).join('\n\n') + '\n';
 }

@@ -8,9 +8,23 @@ import { lineFor, opening, roomNarratorLines } from '../everlasting/room/dialogu
 import { roomVoiceFiles } from '../everlasting/room/voice-ready.js';
 import { RoomSave } from '../everlasting/room/connection.js';
 import { sampleConfig } from './room-fixtures.mjs';
+import { endingReport } from '../everlasting/room/ending-report.js';
 
 const sample = sampleConfig(true);
 const realConfig = process.env.OHANA_QA_CATALOG ? JSON.parse(await readFile(process.env.OHANA_QA_CATALOG, 'utf8')) : null;
+
+test('each optional ending has its own George report and retains its discovery trigger', () => {
+  const endings = buildRegistry(realConfig || sample);
+  const snapshot = JSON.stringify(endings);
+  const reports = endings.map(endingReport);
+  assert.equal(reports.length, OPTIONAL_ENDINGS);
+  assert.equal(new Set(reports.map(report => report.narration)).size, OPTIONAL_ENDINGS);
+  assert(reports.every(report => report.inputs.length && report.reconstruction && report.response));
+  assert.equal(JSON.stringify(endings), snapshot);
+  const example = endingReport({ number: 8, title: 'Contact test', condition: { type:'sequence', value:['gold','blue','gold'] } });
+  assert.deepEqual(example.inputs.map(input => input.value), ['gold', 'blue', 'gold']);
+  assert.match(example.response, /first and last socket match/);
+});
 
 function discover(target, config, registry) {
   let state = freshPuzzle(), result;
