@@ -1,3 +1,4 @@
+import { handoffMarkup } from './everlasting/handoff.js?v=1';
 import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=single-gift';
 import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=dec10';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=secret-1';
@@ -94,7 +95,8 @@ const residualSignals={
   16:'Archive entry 0914 has no sender. Its attachment is still being reconstructed.',
   17:'The portals are echoing the same four notes. None of the worlds sent them.',
   18:'The Director marked the unexplained files for review after the final authorization.',
-  19:'The source of the signal is still unknown. It is waiting for the final transmission.'
+  19:'The source of the signal is still unknown. It is waiting for the final transmission.',
+  20:'The last spark is accounted for. The Federation flagged a mismatch in the final inventory. The Storybook has your closing report.'
 };
 function missionSignal(day){
  const signal=residualSignals[day];
@@ -120,7 +122,7 @@ function casePage(day,dir=false){
  +evidenceMenu(m,dir)
  +'<div class="section-title"><span>02 / RESTORE THREE ARCHIVE SEALS</span><small class="muted">'+level+' / 3 RESTORED</small></div>'
  +'<div class="locks">'+locks+'</div>'
- +(done?'<div class="success" style="margin-top:17px"><strong>✦ STORY SPARK '+pad(day)+' RESTORED.</strong> '+conclusion(day,rec)+' <a href="#/'+(day<20?'case/'+(day+1):'vault')+'">'+(day<20?'VIEW THE NEXT CHAPTER':'GO TO THE FINAL STORYBOOK')+' ↗</a></div>':'')
+ +(done?'<div class="success" style="margin-top:17px"><strong>✦ STORY SPARK '+pad(day)+' RESTORED.</strong> '+conclusion(day,rec)+(day===20?' The last spark is home. Take the twenty stamps to the Storybook to file the case.':'')+' <a href="#/'+(day<20?'case/'+(day+1):'vault')+'">'+(day<20?'VIEW THE NEXT CHAPTER':'GO TO THE FINAL STORYBOOK')+' ↗</a></div>':'')
  +(!dir?'<section class="sheet" style="margin-top:18px"><div class="kicker">STUCK ON AN ARCHIVE SEAL?</div><p>Three optional hints help you reason through the original five evidence files.</p><div style="margin-top:12px"><button class="secondary" data-act="hint" data-day="'+m.id+'" data-tier="'+Math.min(3,Number(profile().hint_tiers?.['d'+m.id]||0)+1)+'">UNLOCK NEXT HINT ↗</button></div><p style="margin-top:12px;white-space:pre-line">'+e(hintText[m.id]||'')+'</p></section>':'')
  +(!dir&&prepared()?bonusPanel(day,rec,miniSession):'')
  +(!dir&&done?missionSignal(day):'')
@@ -136,8 +138,10 @@ function board(){
 }
 
 function premiereCard(caseClosed=false){
- return '<section class="sheet"'+(caseClosed?' data-oh-case-closed':'')+'><div class="kicker">'+(caseClosed?'CASE CLOSED':'DECEMBER 14 / ONE FINAL SURPRISE')+'</div><h2>'+(caseClosed?'One item not recovered':'Your anniversary surprise')+'</h2>'+countdownMarkup()
-  +'<div class="world-quick-links"><a class="cta" href="#/everlasting">OPEN DECEMBER 14 SURPRISE ↗</a></div></section>';
+ return '<section class="sheet"'+(caseClosed?' data-oh-case-closed':'')+'>'+
+  (caseClosed ? handoffMarkup('storybook') : '<div class="kicker">DECEMBER 14 / ONE FINAL SURPRISE</div><h2>Your anniversary surprise</h2>')+
+  countdownMarkup()+'<div class="world-quick-links"><a class="cta" href="#/everlasting">'+
+  (caseClosed?'Follow File 626 to the premiere':'View the December 14 premiere')+' ↗</a></div></section>';
 }
 function vault(){
  const n=count(),unlocked=!!profile().vault_unlocked;
@@ -193,9 +197,9 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=finale-resume-1').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=case-handoff-1').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
-  eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
+  eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,storyComplete:snapshot?.profile?.vault_unlocked===true,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
 }
 function render(){
@@ -265,7 +269,7 @@ async function submit(form){if(form.id==='login-form'){selected=form.elements.ag
   alertMsg('STORY SAVED PRIVATELY TO SUPABASE — DAY '+pad(day));
   await loadWorld(day);render();return;
  }
- if(form.id==='vault-form'){if(!prepared())throw Error('Supabase migration required.');const res=await rpc('ohana_vault',{p_key:form.elements.key.value});if(!res.ok){alertMsg(res.message||'Incorrect memory phrase.',true);render();return}vaultContent=res.content;snapshot.profile.vault_unlocked=true;alertMsg('VAULT UNSEALED — THE FINAL EVENT IS READY. ♡');render();return}
+ if(form.id==='vault-form'){if(!prepared())throw Error('Supabase migration required.');const res=await rpc('ohana_vault',{p_key:form.elements.key.value});if(!res.ok){alertMsg(res.message||'Incorrect memory phrase.',true);render();return}vaultContent=res.content;snapshot.profile.vault_unlocked=true;alertMsg('STORYBOOK UNSEALED. THE FEDERATION HAS FILED YOUR REPORT.');render();root.querySelector('[data-oh-handoff-title]')?.focus();return}
 }
 async function click(btn){const action=btn.dataset.act;if(action==='logout'){window.OHANA_VOICE?.stop();await shutdownLiveShare().catch(()=>{});const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;eventUnmount?.();eventUnmount=null;eventRoute='';snapshot=null;worldCache={};miniSession=null;hintText={};go('/login');login();return}
  if(action==='movie-begin'){

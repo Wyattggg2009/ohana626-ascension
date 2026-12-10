@@ -1,3 +1,4 @@
+import { missingInventory } from '../handoff.js?v=1';
 import { nextFieldNote, fieldNoteSpeech } from './field-notes.js?v=2';
 import { createGiftLink } from './gift-watch.js?v=2';
 import { sectionProgress, progressLabels } from './progress-index.js?v=1';
@@ -107,7 +108,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   };
 
   function wait(title, message, retry = false) {
-    host.innerHTML = '<main class="er er--loading"><section class="er-wait"><p>OHANA INDUSTRIES / FACILITY 626</p><h1>' + html(title) + '</h1><p>' + html(message) + '</p>' + (retry ? action('Check access again', 'load') + ' ' : '') + '<a href="' + html(exit) + '">Return to OHANA</a></section></main>';
+    host.innerHTML = '<main class="er er--loading"><section class="er-wait"><p>OHANA INDUSTRIES / FACILITY 626</p><h1>' + html(title) + '</h1><p>' + html(message) + '</p>' + (retry ? action('Check access again', 'load') + ' ' : '') + '<a href="' + html(!preview && retry ? '#/everlasting' : exit) + '">' + (!preview && retry ? 'Back to the premiere countdown' : 'Return to OHANA') + '</a></section></main>';
   }
 
   async function load() {
@@ -157,7 +158,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!online) status('Offline · saved on this device');
     // No automatic speech on return, refresh or route remount. Start a new player's briefing only after a real gesture.
     firstVisit = !resuming && !save.value.history['voice-intro'];
-    if (!preview && firstVisit) setReadout('Please do not touch anything.', 'ONE ITEM NOT RECOVERED');
+    if (!preview && firstVisit) setReadout('Please do not touch anything.', missingInventory.finding,
+      missingInventory.reference + ' / ' + missingInventory.receipt);
     bootTimer = setTimeout(() => room.classList.remove('er--boot'), motion() ? 0 : 1100);
     if (preview && finalePreview) {
       try {

@@ -850,7 +850,7 @@ if (previewOnly) {
       console.log('Server seal and offline local recovery passed');
     }
     const entry = new URL('/__room-site',base);
-    for (const role of ['player','admin']) {
+    for (const role of ['public','player','admin']) {
       const page = await browser.newPage({
         viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
       });
@@ -860,13 +860,22 @@ if (previewOnly) {
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({
         contentType: 'text/javascript',
         body: `window.supabase={createClient(){let backend,configured;const role=${JSON.stringify(role)};
-          return {auth:{getSession:async()=>({data:{session:{user:{id:'app-fixture-'+role}}}})},
+          return {auth:{getSession:async()=>({data:{session:role==='public'?null:{user:{id:'app-fixture-'+role}}}})},
             storage:{from(){return {createSignedUrl:async()=>({data:{signedUrl:location.origin+'/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3'}})}}},
             async rpc(name,{p_action,p_data}={}){
               if(name==='ohana_state') {
-                const done=new URLSearchParams(location.search).has('fixture-vault');
-                return {data:{role,season_version:20,profile:{solved_days:done?Array.from({length:20},(_,i)=>i+1):[],vault_unlocked:done}}};
+                const params=new URLSearchParams(location.search);
+                const done=params.has('fixture-vault') || Boolean(window.fixtureVaultUnsealed);
+                const allDays=done || params.has('fixture-bridge');
+                return {data:{role,season_version:20,server_time:'2026-12-14T23:59:30Z',profile:{solved_days:allDays?Array.from({length:20},(_,i)=>i+1):[],vault_unlocked:done}}};
               }
+              if(name==='ohana_vault'&&new URLSearchParams(location.search).has('fixture-bridge')) {
+                window.fixtureVaultUnsealed=true;
+                return {data:{ok:true,content:{heading:'Test Storybook letter',letter:'Synthetic fixture only.'}}};
+              }
+              if(name==='everlasting_signal') return {data:{server_time:window.fixturePremiereOpen?'2026-12-15T00:00:01Z':'2026-12-14T23:59:30Z'}};
+              if(name==='ohana_room'&&new URLSearchParams(location.search).has('fixture-bridge')&&!window.fixturePremiereOpen)
+                return {data:{sealed:true,opensAt:'2026-12-15T00:00:00Z'}};
               if(name!=='ohana_room') return {data:{}};
               const fixture=await import(location.origin+'/scripts/room-fixtures.mjs');
               configured??=fixture.sampleConfig(true);backend??=fixture.fixtureBackend(configured);
@@ -878,7 +887,12 @@ if (previewOnly) {
           };
         }};`,
       }));
-      if (role==='admin') {
+      if (role==='public') {
+        await page.goto(entry.href + '#/everlasting');
+        await page.getByText('One very special surprise is waiting for you.',{exact:true}).waitFor();
+        assert.equal(await page.locator('[data-oh-handoff], [data-er-final-handoff]').count(),0);
+        assert.match(await page.locator('#ev-entry').getAttribute('href'), /^#\/login\?/);
+      } else if (role==='admin') {
         await page.goto(entry.href + '#/everlasting/command');
         await page.getByRole('heading',{name:'Everlasting command'}).waitFor();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Director command must fit on a phone');
@@ -895,18 +909,45 @@ if (previewOnly) {
         await page.getByLabel('Wyatt’s original recording').waitFor();
         assert.equal(await page.locator('[data-er-final-handoff]').count(), 0, 'Director rehearsal never shows the real handoff');
       } else {
+        await page.goto(entry.href + '#/everlasting');
+        await page.getByText('Server time synced',{exact:true}).waitFor();
+        await page.getByText('One very special surprise is waiting for you.',{exact:true}).waitFor();
+        assert.equal(await page.locator('[data-oh-handoff], [data-er-final-handoff]').count(),0);
         await page.goto(entry.href + '#/vault');
         await page.getByRole('heading',{name:'Your anniversary surprise'}).waitFor();
         assert.equal(await page.locator('[data-oh-case-closed]').count(), 0);
-        await page.goto(entry.href + '?fixture-vault=1#/vault');
-        await page.getByRole('heading',{name:'One item not recovered'}).waitFor();
+        await page.setViewportSize({width:320,height:568});
+        await page.goto(entry.href + '?fixture-bridge=1#/case/20');
+        await page.getByText('The last spark is accounted for.',{exact:false}).waitFor();
+        await page.getByRole('link',{name:'GO TO THE FINAL STORYBOOK'}).tap();
+        await page.getByPlaceholder('Twenty-letter memory phrase').fill('fictional fixture phrase');
+        await page.getByRole('button',{name:'UNSEAL THE FINAL VAULT',exact:false}).tap();
+        const report=page.locator('[data-oh-handoff="626"]');
+        await report.getByRole('heading',{name:'One item not recovered'}).waitFor();
+        assert.equal(await report.getByRole('heading').evaluate(el=>el===document.activeElement),true,'Unsealing focuses the next story beat');
         await page.locator('[data-oh-case-closed] [data-premiere-countdown]').waitFor();
-        assert.equal(await page.locator('[data-er-final-handoff]').count(), 0);
-        await page.goto(entry.href + '#/everlasting/anniversary');
+        await page.getByRole('link',{name:'Follow File 626 to the premiere',exact:false}).tap();
+        await report.getByText('STORYBOOK TRANSFER', {exact:false}).waitFor();
+        await page.getByText('Server time synced',{exact:true}).waitFor();
+        assert.equal(await page.locator('[data-launch-time]').getAttribute('datetime'),'2026-12-15T00:00:00.000Z');
+        assert.equal(await page.locator('#ev-entry').isHidden(),true);
+        assert.equal(await page.locator('[data-er-final-handoff]').count(),0);
+        assert.doesNotMatch(await page.locator('main').innerText(),/FOR BUNNY ONLY|green envelope/i);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'Handoff must fit on a 320px phone');
+        await page.evaluate(() => {location.hash='#/everlasting/anniversary';});
+        await page.getByRole('heading',{name:'Release sealed',exact:true}).waitFor();
+        assert.equal(await page.locator('[data-er-final-handoff]').count(),0);
+        await page.evaluate(() => {window.fixturePremiereOpen=true;});
+        await page.getByRole('link',{name:'Back to the premiere countdown',exact:true}).tap();
+        await page.getByRole('link',{name:'Continue to the control room',exact:false}).tap();
         await page.getByRole('main',{name:'Project Everlasting control room'}).waitFor().catch(async error => {
           throw new Error('Page: ' + (await page.locator('body').innerText()).slice(0,500) + '\nScript errors: ' + appErrors.join(', '), { cause: error });
 
         });
+        await page.getByText('FILE 626 / ARCHIVE TRANSFER RECEIVED',{exact:true}).waitFor();
+        await page.getByText('ONE ITEM NOT RECOVERED',{exact:true}).waitFor();
+        assert.equal(await page.locator('[data-er-final-handoff]').count(),0);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await page.getByRole('button',{name:'Maintenance drawer'}).click();
         await page.getByRole('button',{name:'Examine the service fastener'}).click();
         await page.getByRole('button',{name:'Signal relay'}).click();
