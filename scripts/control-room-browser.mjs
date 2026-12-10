@@ -850,7 +850,7 @@ if (previewOnly) {
       console.log('Server seal and offline local recovery passed');
     }
     const entry = new URL('/__room-site',base);
-    for (const role of ['player','admin']) {
+    for (const role of ['public','player','admin']) {
       const page = await browser.newPage({
         viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
       });
@@ -860,7 +860,7 @@ if (previewOnly) {
       await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.fulfill({
         contentType: 'text/javascript',
         body: `window.supabase={createClient(){let backend,configured;const role=${JSON.stringify(role)};
-          return {auth:{getSession:async()=>({data:{session:{user:{id:'app-fixture-'+role}}}})},
+          return {auth:{getSession:async()=>({data:{session:role==='public'?null:{user:{id:'app-fixture-'+role}}}})},
             storage:{from(){return {createSignedUrl:async()=>({data:{signedUrl:location.origin+'/everlasting/world-assets/narration/reaction-2576db07667c00991ec1.mp3'}})}}},
             async rpc(name,{p_action,p_data}={}){
               if(name==='ohana_state') {
@@ -887,7 +887,12 @@ if (previewOnly) {
           };
         }};`,
       }));
-      if (role==='admin') {
+      if (role==='public') {
+        await page.goto(entry.href + '#/everlasting');
+        await page.getByText('One very special surprise is waiting for you.',{exact:true}).waitFor();
+        assert.equal(await page.locator('[data-oh-handoff], [data-er-final-handoff]').count(),0);
+        assert.match(await page.locator('#ev-entry').getAttribute('href'), /^#\/login\?/);
+      } else if (role==='admin') {
         await page.goto(entry.href + '#/everlasting/command');
         await page.getByRole('heading',{name:'Everlasting command'}).waitFor();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Director command must fit on a phone');
@@ -904,6 +909,10 @@ if (previewOnly) {
         await page.getByLabel('Wyatt’s original recording').waitFor();
         assert.equal(await page.locator('[data-er-final-handoff]').count(), 0, 'Director rehearsal never shows the real handoff');
       } else {
+        await page.goto(entry.href + '#/everlasting');
+        await page.getByText('Server time synced',{exact:true}).waitFor();
+        await page.getByText('One very special surprise is waiting for you.',{exact:true}).waitFor();
+        assert.equal(await page.locator('[data-oh-handoff], [data-er-final-handoff]').count(),0);
         await page.goto(entry.href + '#/vault');
         await page.getByRole('heading',{name:'Your anniversary surprise'}).waitFor();
         assert.equal(await page.locator('[data-oh-case-closed]').count(), 0);
