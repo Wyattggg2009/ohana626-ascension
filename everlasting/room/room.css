@@ -231,6 +231,9 @@
 .er[data-motion="reduce"] *{animation:none!important;transition:none!important}
 .er-modal-caption{position:sticky;bottom:0;max-width:none;margin:0;border-radius:0;background:#151f16}
 .er-modal-caption:empty{display:none}
+/* Keep relay controls and the next memory tap clear at short viewport heights. */
+.er:has(>.er-scene-page[data-scene="relay"]:not([hidden]))>.er-gift-share-bar[data-sharing="false"],
+.er .er-scene-page:is([data-scene="relay"],[data-scene="finale"]) .er-modal-caption{position:static}
 .er-rail-right .er-button{min-height:30px;font-size:.65rem}
 .er{overflow:clip}
 .er--finale::before{background:#120c09a1;transition:background .95s}

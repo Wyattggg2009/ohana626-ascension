@@ -17,7 +17,7 @@ const picture = (id, eager = false) => '<img src="' +
   new URL('../world-assets/keepsake/' + id + '.webp', import.meta.url).href +
   '" alt="" width="512" height="512" loading="' + (eager ? 'eager' : 'lazy') + '" decoding="async">';
 const title = text => '<h3 tabindex="-1" data-er-keepsake-heading>' + html(text) + '</h3>';
-const voice = (cue, label = 'Hear George') => typeof cue === 'string' && cue.trim()
+const voice = (cue, label = 'Play George') => typeof cue === 'string' && cue.trim()
   ? '<div class="er-wing-voice">' + action(label, 'keepsake-room-voice') +
     action('Stop George', 'keepsake-room-silence') +
     '<p data-er-voice-status role="status"></p></div><details class="er-wing-transcript">' +
@@ -87,7 +87,7 @@ export function wingMarkup(chapter, ids, visited) {
         html(room.description || rooms[id].label) + '</span>' +
         (visited.has(id) ? '<small>Visited</small>' : '') + '</span></button>';
     }).join('') + '</div>' +
-    '<footer class="er-wing-extras">' + signalMap(ids, visited) + voice(intro.narration, 'Hear George’s welcome') +
+    '<footer class="er-wing-extras">' + signalMap(ids, visited) + voice(intro.narration, 'Play George’s welcome') +
     '<div class="er-wing-archive" aria-label="Other memories">' + button('Read Wyatt’s letter', 'letter') +
     button('Open the memory cards', 'memories') +
     (chapter.roomAfterword?.title ? button('George’s final transmission', 'afterword') : '') +

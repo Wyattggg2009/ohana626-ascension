@@ -256,6 +256,12 @@ if (previewOnly) {
         assert.equal(await page.locator('[data-er-option="0"]').textContent(),'Beta');
         await by('Return to hatch').click();
         await by('Signal relay').click();
+        const relaySubmit = page.locator('[data-er-relay-form] button[type="submit"]');
+        await relaySubmit.scrollIntoViewIfNeeded();
+        assert(await relaySubmit.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return [.2,.5,.8].every(y => el.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height*y)));
+        }), name + ' relay submit must be clear of floating controls');
         await by('4').click(); await by('4').click(); await by('4').click();
         assert.equal(await page.getByLabel('Relay code').inputValue(),'444');
         await by('Test relay').click();
@@ -664,8 +670,8 @@ if (previewOnly) {
         await button('Test room hello').tap();
         await wing.getByRole('heading', { name: 'Test room hello' }).waitFor();
         await wing.waitForFunction(() => document.querySelector('.er-wing-photo img')?.naturalWidth === 512);
-        await wing.getByText('Tap Hear George to start playback.').waitFor();
-        await button('Hear George').tap();
+        await wing.getByText('Tap Play George to start playback.').waitFor();
+        await button('Play George').tap();
         await wing.waitForFunction(() => window.wingPlayed.includes('hello'));
         assert.equal(await wing.evaluate(() => window.wingSigned.filter(cue => cue === 'hello').length), 1);
         assert(await wing.locator('[data-er-prop-plate]').isHidden());
@@ -721,13 +727,13 @@ if (previewOnly) {
         await wing.getByText('Read George’s commentary', { exact:true }).tap();
         await wing.getByText('Test George on the next page.', { exact:true }).last().waitFor();
         const previousPages = await wing.evaluate(() => window.wingPlayed.filter(cue => cue === 'next-page').length);
-        await button('Hear George on this page').tap();
+        await button('Play George on this page').tap();
         await wing.waitForFunction(n => window.wingPlayed.filter(cue => cue === 'next-page').length > n, previousPages);
         await button('George’s final transmission').tap();
         await wing.getByRole('heading', { name: 'Test final transmission' }).waitFor();
         await wing.getByText('A memory for the test', { exact: true }).tap();
         await wing.getByText('The fixture holds a little paper note.', { exact: true }).waitFor();
-        await button('Hear George’s final transmission').tap();
+        await button('Play George’s final transmission').tap();
         await wing.waitForFunction(() => window.wingPlayed.includes('afterword'));
         await button('All memory rooms').tap();
         await button('Read Wyatt’s letter').tap();
@@ -737,7 +743,7 @@ if (previewOnly) {
         await original.waitFor();
         await wing.waitForFunction(() => document.querySelector('[data-er-audio] audio')?.readyState >= 2);
         const originalURL = await original.getAttribute('src');
-        await button('Hear George on this page').tap();
+        await button('Play George on this page').tap();
         assert.equal(await original.getAttribute('src'), originalURL);
         assert.equal(await original.evaluate(media => media.paused), true);
         assert(await wing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

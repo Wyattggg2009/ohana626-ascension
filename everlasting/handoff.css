@@ -16,3 +16,6 @@
 .ev .oh-handoff{max-width:37rem;margin:1rem 0}
 #ev-entry[hidden]{display:none}
 @media(max-width:370px){.oh-handoff{gap:.62rem;grid-template-columns:2.55rem minmax(0,1fr)}}
+
+/* Give wrapped chapter links their own tap target beside the retry controls. */
+.success>a[href="#/vault"],.er-wait>a[href="#/cases"]{display:flex;align-items:center;min-height:44px;margin-top:.5rem}

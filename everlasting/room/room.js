@@ -856,7 +856,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function announceWing(cue) {
-    narrator.enqueue(cue, { priority: 10, replace: true, privateScope: 'final', resumeOnTap: true });
+    narrator.enqueue(cue, { priority: 10, replace: true, privateScope: 'final', resumeOnTap: 'Play George' });
     if (!preferences.voice || !preferences.master || !preferences.narration) {
       voiceStatus('Turn on narration and audio in Settings to hear George.');
     }
@@ -953,7 +953,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
           : '<p>Memory archive restored.<br>Director authorization accepted.<br>Experiment 626 complete.</p>') +
         (memories.length ? '<ul>' + memories.slice(-6).map(e => '<li>' + html(e.title) + '</li>').join('') + '</ul>' : '') +
         '<div class="er-actions">' + action('Open Wyatt’s transmission', 'final-gift', '', 'er-button--accent') +
-        action('Hear George’s introduction', 'final-george') + '</div><p data-er-voice-status role="status"></p>';
+        action('Play George’s introduction', 'final-george') + '</div><p data-er-voice-status role="status"></p>';
     }
     body.innerHTML = '<article class="er-finale-layout' + (chapter && showGift ? ' er-keepsake' : '') + '">' +
       art + '<div class="er-finale-copy">' + content + '</div></article>';
