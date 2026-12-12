@@ -59,3 +59,8 @@ body.ohana-auth-screen .ohana-voice-dock{display:none}
 .ohanaWatchPanel .ohanaWatchActions{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
 .ohanaWatchPanel .ohanaWatchCode,.ohanaWatchPanel .ohanaWatchCard,.ohanaWatchPanel input{box-sizing:border-box;width:100%;min-width:0;overflow-wrap:anywhere;padding:7px;border-radius:7px;background:#183f4a;color:#fff8e9}
 .ohanaWatchPanel input{border:1px solid #79aeaa;min-height:44px;font-size:16px}
+
+/* Idle sharing is part of the page, never on top of Storybook links. */
+.ohanaWatchWidget:not(:has(.isSharing)){position:static;width:min(calc(100% - 24px),32rem);margin:0 auto 14px}
+.ohanaWatchWidget:not(:has(.isSharing)) .ohanaWatchPanel{position:static;width:100%;max-height:none;margin-top:6px}
+body:has(.ohanaWatchWidget .isSharing) #app{padding-bottom:60px}

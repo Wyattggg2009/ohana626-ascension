@@ -22,3 +22,5 @@ body:has(.ohana-chapter-narration,.er,.ev)>.ohana-voice-dock{display:none}
 .ohana-chapter-narration button{min-height:44px}
 .ohana-chapter-narration [data-chapter-voice-status]{font-size:.85rem}
 .ohana-chapter-narration [data-chapter-voice-status]:empty{display:none}
+
+body>.ohana-voice-dock{position:static;margin:0 auto 14px;max-width:calc(100% - 24px)}

@@ -9,7 +9,7 @@ import { BOLT_LEVELS, makeBolt } from './bolt-difficulty.js';
 import { initVoicePlayer } from './voice-player.js?v=chapter-voice-2';
 import { ZONES, CHAPTERS, zoneFor, chapterFor, portalMap, worldHero, chapterStory, branchEcho, conclusion, bonusPanel, directorForm, finalLetterForm, miniPattern } from './worlds.js';
 import { mountLiveFinale, unmountLiveFinale } from './finale-live.js';
-import { configureLiveShare, renderLiveShare, refreshLiveShare, handleLiveShare, notifyLiveRoute, shutdownLiveShare, watchCard } from './live-share.js?v=watch-together2';
+import { configureLiveShare, renderLiveShare, refreshLiveShare, handleLiveShare, notifyLiveRoute, shutdownLiveShare, watchCard } from './live-share.js?v=watch-flow-1';
 const cfg=window.OHANA_CONFIG||{},root=document.getElementById('app'),N=MISSIONS.length;
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');

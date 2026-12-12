@@ -768,6 +768,8 @@ if (previewOnly) {
         await checkpoint.getByRole('heading',{name:'Test second object',exact:true}).waitFor();
         assert.equal(await checkpoint.evaluate(() => window.replayCalls),1);
         assert.equal(await checkpoint.evaluate(() => window.failedMedia),0,'Resume should not surprise the player with narration after refresh');
+        assert.equal(await checkpoint.locator('.er-wing-transcript').getAttribute('open'),null);
+        await checkpoint.getByText('Read George’s narration',{exact:true}).tap();
         await checkpoint.locator('.er-wing-transcript').getByText('Test George in office.',{exact:true}).waitFor();
         await button('Replay George’s prop line').tap();
         await checkpoint.waitForFunction(() => window.failedMedia > 0);
@@ -874,7 +876,8 @@ if (previewOnly) {
                 const params=new URLSearchParams(location.search);
                 const done=params.has('fixture-vault') || Boolean(window.fixtureVaultUnsealed);
                 const allDays=done || params.has('fixture-bridge');
-                return {data:{role,season_version:20,server_time:'2026-12-14T23:59:30Z',profile:{solved_days:allDays?Array.from({length:20},(_,i)=>i+1):[],vault_unlocked:done}}};
+                const catchup=params.has('fixture-catchup');
+                return {data:{role,season_version:20,server_time:catchup?'2026-12-12T03:48:30Z':'2026-12-14T23:59:30Z',storybook_catchup:catchup,storybook_notes:Array(20).fill('Synthetic personal chapter note.'),storybook_seal_titles:Array(20).fill(['Synthetic first label','Synthetic second label','Synthetic third label']),profile:{solved_days:allDays?Array.from({length:20},(_,i)=>i+1):[],vault_unlocked:done}}};
               }
               if(name==='ohana_vault'&&new URLSearchParams(location.search).has('fixture-bridge')) {
                 window.fixtureVaultUnsealed=true;
@@ -883,6 +886,7 @@ if (previewOnly) {
               if(name==='everlasting_signal') return {data:{server_time:window.fixturePremiereOpen?'2026-12-12T03:50:01Z':'2026-12-12T03:49:30Z'}};
               if(name==='ohana_room'&&new URLSearchParams(location.search).has('fixture-bridge')&&!window.fixturePremiereOpen)
                 return {data:{sealed:true,opensAt:'2026-12-15T00:00:00Z'}};
+              if(name==='ohana_room'&&new URLSearchParams(location.search).has('fixture-catchup')&&p_action==='load') return {data:{sealed:true,requiresRiddles:true}};
               if(name!=='ohana_room') return {data:{}};
               const fixture=await import(location.origin+'/scripts/room-fixtures.mjs');
               configured??=fixture.sampleConfig(true);backend??=fixture.fixtureBackend(configured);
@@ -924,6 +928,18 @@ if (previewOnly) {
         await page.getByRole('heading',{name:'Your anniversary surprise'}).waitFor();
         assert.equal(await page.locator('[data-oh-case-closed]').count(), 0);
         await page.setViewportSize({width:320,height:568});
+        await page.goto(entry.href + '?fixture-catchup=1#/cases');
+        await page.getByText('OPEN CHAPTER',{exact:false}).last().waitFor();
+        assert.equal(await page.locator('a.case:not(.locked)').count(),20,'All twenty riddles can be visited without completed days');
+        await page.locator('a.case[href="#/case/20"]').tap();
+        await page.getByText('Synthetic personal chapter note.',{exact:true}).waitFor();
+        await page.getByRole('heading',{name:'Synthetic first label'}).waitFor();
+        await page.getByRole('button',{name:'Play Wyatt’s narration',exact:false}).tap();
+        await page.getByRole('button',{name:'Pause Wyatt’s narration',exact:false}).waitFor();
+        await page.goto(entry.href + '?fixture-catchup=1#/everlasting/anniversary');
+        await page.getByRole('heading',{name:'Finish the Storybook riddles'}).waitFor();
+        await page.getByRole('link',{name:'Open the Storybook chapters'}).waitFor();
+        assert.equal(await page.locator('[data-er-final-handoff]').count(),0);
         await page.goto(entry.href + '?fixture-bridge=1#/case/20');
         await page.getByText('The last spark is accounted for.',{exact:false}).waitFor();
         await page.getByRole('link',{name:'GO TO THE FINAL STORYBOOK'}).tap();

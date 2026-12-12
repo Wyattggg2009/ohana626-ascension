@@ -196,7 +196,7 @@ export function notifyLiveRoute(){refreshLiveShare();}
 export function shutdownLiveShare(){opened=false;return stop();}
 export async function handleLiveShare(action){
  try{
-  if(action==='open'){refreshLiveShare();opened=true;paint();return;}
+  if(action==='open'){refreshLiveShare();opened=true;paint();const widget=$('ohana-watch-widget');widget?.scrollIntoView({block:'nearest'});widget?.querySelector('.ohanaWatchPanel button')?.focus({preventScroll:true});return;}
   if(action==='dismiss'){opened=false;paint();return;}
   if(action==='stop'){opened=false;await stop();return;}
   if(action==='forget'&&currentRole==='player'){store();note='Pairing removed from this device.';paint();return;}
