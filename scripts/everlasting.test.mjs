@@ -405,7 +405,10 @@ test('physical experiment selectors cycle in either direction without changing p
 test('daily countdown changes at Eastern midnight and never reveals a future phase',async()=>{
  const {countdownPhase,dailyCountdownMarkup}=await import('../everlasting/daily-countdown.js');
  assert.equal(countdownPhase(Date.UTC(2026,11,7,4,59)),0);
- for(let i=0;i<8;i++){const at=Date.UTC(2026,11,7+i,5);assert.equal(countdownPhase(at),i);assert.match(dailyCountdownMarkup(at),new RegExp('data-daily-phase="'+i+'"'));if(i>0)assert.equal(countdownPhase(at-1),i-1);}
+ for(let i=0;i<4;i++){const at=Date.UTC(2026,11,7+i,5);assert.equal(countdownPhase(at),i);assert.match(dailyCountdownMarkup(at),new RegExp('data-daily-phase="'+i+'"'));if(i>0)assert.equal(countdownPhase(at-1),i-1);}
+ assert.equal(countdownPhase(Date.UTC(2026,11,11,4,59)),3);
+ assert.equal(countdownPhase(Date.UTC(2026,11,11,5)),7);
+ assert.match(dailyCountdownMarkup(Date.UTC(2026,11,11,5)),/DECEMBER 11 · PREMIERE DAY/);
  assert.equal(countdownPhase(Date.UTC(2026,11,16)),7);
 });
 
@@ -483,9 +486,9 @@ test('only one current anniversary surprise is routed and all legacy entries are
   assert.equal(activeAnniversaryRoute(path,'player'),'/everlasting');assert.equal(activeAnniversaryRoute(path,'admin'),'/everlasting/command');assert.equal(activeAnniversaryRoute(path,null),'/everlasting');
  }
  for(const path of ['/everlasting','/everlasting/anniversary','/everlasting/anniversary-preview','/everlasting/command','/everlasting/progress'])assert.equal(activeAnniversaryRoute(path,'admin'),path);
- const before=await anniversarySignal(async()=>({server_time:'2026-12-14T23:59:59Z',premiere_at:'2020-01-01T00:00:00Z',on_air:true}));
- assert.equal(before.premiere_at,'2026-12-15T00:00:00Z');assert.equal(before.on_air,false);
- const after=await anniversarySignal(async()=>({server_time:'2026-12-15T00:00:00Z',on_air:false}));assert.equal(after.on_air,true);
+ const before=await anniversarySignal(async()=>({server_time:'2026-12-12T03:29:59Z',premiere_at:'2020-01-01T00:00:00Z',on_air:true}));
+ assert.equal(before.premiere_at,'2026-12-12T03:30:00Z');assert.equal(before.on_air,false);
+ const after=await anniversarySignal(async()=>({server_time:'2026-12-12T03:30:00Z',on_air:false}));assert.equal(after.on_air,true);
  const teaser=await readFile(new URL('../everlasting/teaser.js',import.meta.url),'utf8');
  assert.equal((teaser.match(/class="ev-button ev-primary"/g)||[]).length,1);
  assert.doesNotMatch(teaser,/everlasting\/(?:practice|adventure|play|archive)/);

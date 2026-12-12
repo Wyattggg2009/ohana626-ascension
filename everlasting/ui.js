@@ -2,7 +2,12 @@ export const html = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]));
 
-export const launchDefault = '2026-12-15T00:00:00Z';
+// The private player vault is the actual gate. This is the matching public schedule.
+export const launchDefault = '2026-12-12T03:30:00Z';
+export const premiereDayStart = Date.parse('2026-12-11T05:00:00Z');
+export const premiereDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', month: 'long', day: 'numeric'
+}).format(new Date(launchDefault));
 export const easternTime = timestamp => new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric',
   hour: 'numeric', minute: '2-digit', timeZoneName: 'short'

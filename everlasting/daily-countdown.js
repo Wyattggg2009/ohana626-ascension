@@ -1,3 +1,5 @@
+import { premiereDayStart, premiereDate } from './ui.js?v=premiere-night1';
+
 // Spoiler-free countdown art. This is presentation only, not release authorization.
 const phases=[
  ['First light','A new signal has appeared. The sky is beginning to change.','#7498d9','#a7c2f1','star'],
@@ -10,7 +12,7 @@ const phases=[
  ['Premiere day','Today is the day. Watch the countdown for the official transmission.','#e3bc7b','#f3d9ab','dawn']
 ];
 const start=Date.UTC(2026,11,7,5);
-export function countdownPhase(now=Date.now()){return Math.max(0,Math.min(7,Math.floor((Number(now)-start)/86400000)||0));}
+export function countdownPhase(now=Date.now()){return Number(now)>=premiereDayStart ? 7 : Math.max(0,Math.min(6,Math.floor((Number(now)-start)/86400000)||0));}
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function art(i,mode,accent,light){
  const stars=Array.from({length:48},(_,n)=>'<circle cx="'+((n*83+21)%440)+'" cy="'+(12+(n*41)%120)+'" r="'+(n%7===0?1.8:.8)+'" fill="'+light+'" opacity="'+(.34+(n%6)*.1)+'"/>').join('');
@@ -32,7 +34,7 @@ function art(i,mode,accent,light){
 }
 export function dailyCountdownMarkup(now=Date.now()){
  const i=countdownPhase(now),[title,body,accent,light,mode]=phases[i];
- return '<section class="ohana-daily" data-daily-phase="'+i+'" style="--daily-accent:'+accent+';--daily-light:'+light+'"><div class="ohana-daily-art">'+art(i,mode,accent,light)+'</div><div class="ohana-daily-copy"><div class="ohana-daily-kicker"><span class="ohana-live-dot"></span> DAILY SIGNAL '+String(i+1).padStart(2,'0')+' / 08</div><h2>'+escape(title)+'</h2>'+(i===1?'<div class="daily-signal-badge"><span aria-hidden="true">◉</span> DUAL SIGNAL · IN SYNC</div>':i===2?'<div class="daily-aurora-label">✧ NORTHERN SKY · AURORA ACTIVE</div>':i===3?'<div class="daily-constellation-label">✧ CELESTIAL ATLAS · SEVEN STARS</div>':i===4?'<div class="daily-gateway-label">✧ GOLDEN HORIZON · LIGHT RISING</div>':'')+'<p>'+escape(body)+'</p><div class="ohana-daily-steps" aria-label="'+(i+1)+' of 8 daily signals">'+phases.map((p,n)=>'<span class="'+(n<i?'past':n===i?'current':'future')+'" title="December '+(n+7)+'"></span>').join('')+'</div><small>'+ (i===7?'DECEMBER 14 · PREMIERE DAY':'DECEMBER '+(i+7)+' · NEXT SIGNAL TOMORROW')+'</small></div></section>';
+ return '<section class="ohana-daily" data-daily-phase="'+i+'" style="--daily-accent:'+accent+';--daily-light:'+light+'"><div class="ohana-daily-art">'+art(i,mode,accent,light)+'</div><div class="ohana-daily-copy"><div class="ohana-daily-kicker"><span class="ohana-live-dot"></span> DAILY SIGNAL '+String(i+1).padStart(2,'0')+' / 08</div><h2>'+escape(title)+'</h2>'+(i===1?'<div class="daily-signal-badge"><span aria-hidden="true">◉</span> DUAL SIGNAL · IN SYNC</div>':i===2?'<div class="daily-aurora-label">✧ NORTHERN SKY · AURORA ACTIVE</div>':i===3?'<div class="daily-constellation-label">✧ CELESTIAL ATLAS · SEVEN STARS</div>':i===4?'<div class="daily-gateway-label">✧ GOLDEN HORIZON · LIGHT RISING</div>':'')+'<p>'+escape(body)+'</p><div class="ohana-daily-steps" aria-label="'+(i+1)+' of 8 daily signals">'+phases.map((p,n)=>'<span class="'+(n<i?'past':n===i?'current':'future')+'" title="December '+(n+7)+'"></span>').join('')+'</div><small>'+ (i===7?premiereDate.toUpperCase()+' · PREMIERE DAY':'DECEMBER '+(i+7)+' · NEXT SIGNAL TOMORROW')+'</small></div></section>';
 }
 export function mountDailyCountdown(host){
  let phase=-1;

@@ -1,4 +1,4 @@
-import { easternTime, launchDefault } from './ui.js';
+import { easternTime, launchDefault } from './ui.js?v=premiere-night1';
 
 export function countdownMarkup() {
   return `<section class="ev-countdown" data-premiere-countdown aria-label="Premiere countdown">

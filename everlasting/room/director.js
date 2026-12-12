@@ -51,7 +51,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
     const errors = validateRegistry(expandEquipment(data.config));
     const launch = release.opensAt ? easternTime(Date.parse(release.opensAt)) : 'Account release unavailable';
     host.innerHTML = '<main class="ev ev-command">' + header + '<section class="ev-workspace er er-replica">' +
-      '<div class="er-layer-body"><p class="er-micro">DECEMBER 14 · AUTHORIZED DIRECTOR</p><h1>Everlasting command</h1>' +
+      '<div class="er-layer-body"><p class="er-micro">ANNIVERSARY PREMIERE · AUTHORIZED DIRECTOR</p><h1>Everlasting command</h1>' +
       '<p>Scheduled player access ' + html(launch) + ' · ' + (release.enabled ? 'Player room selected' : 'Room rehearsal selected') + '</p>' +
       (release.opensAt ? countdownMarkup() : '') +
       '<div class="er-actions"><a class="er-button er-button--accent" href="#/everlasting/anniversary-preview">Enter isolated rehearsal</a>' +

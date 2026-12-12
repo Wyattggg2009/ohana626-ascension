@@ -873,7 +873,7 @@ if (previewOnly) {
                 window.fixtureVaultUnsealed=true;
                 return {data:{ok:true,content:{heading:'Test Storybook letter',letter:'Synthetic fixture only.'}}};
               }
-              if(name==='everlasting_signal') return {data:{server_time:window.fixturePremiereOpen?'2026-12-15T00:00:01Z':'2026-12-14T23:59:30Z'}};
+              if(name==='everlasting_signal') return {data:{server_time:window.fixturePremiereOpen?'2026-12-12T03:30:01Z':'2026-12-12T03:29:30Z'}};
               if(name==='ohana_room'&&new URLSearchParams(location.search).has('fixture-bridge')&&!window.fixturePremiereOpen)
                 return {data:{sealed:true,opensAt:'2026-12-15T00:00:00Z'}};
               if(name!=='ohana_room') return {data:{}};
@@ -929,7 +929,7 @@ if (previewOnly) {
         await page.getByRole('link',{name:'Follow File 626 to the premiere',exact:false}).tap();
         await report.getByText('STORYBOOK TRANSFER', {exact:false}).waitFor();
         await page.getByText('Server time synced',{exact:true}).waitFor();
-        assert.equal(await page.locator('[data-launch-time]').getAttribute('datetime'),'2026-12-15T00:00:00.000Z');
+        assert.equal(await page.locator('[data-launch-time]').getAttribute('datetime'),'2026-12-12T03:30:00.000Z');
         assert.equal(await page.locator('#ev-entry').isHidden(),true);
         assert.equal(await page.locator('[data-er-final-handoff]').count(),0);
         assert.doesNotMatch(await page.locator('main').innerText(),/FOR BUNNY ONLY|green envelope/i);
