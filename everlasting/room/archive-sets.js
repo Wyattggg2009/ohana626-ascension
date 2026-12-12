@@ -166,3 +166,8 @@ export function archiveSet(skin, compact=false) {
     '<path d="M7 20V7h17m592 0h17v13M7 340v13h17m592 0h17v-13" fill="none" stroke="'+ink+'" stroke-width="2" opacity=".78"/>'+
     '</svg>';
 }
+
+export function targets(skin){
+  const [x,y,u,v,h,k]=furniture[sets[skin]?.[0] || 'signal'];
+  return [[x,y],[u,v],[320,268],[h,k]];
+}

@@ -1,3 +1,4 @@
+import {paintSignal,desk,sync,bindDesk,tuneRecords,signalReport,sceneObjects} from './tide.js?v=1';
 import { missingInventory } from '../handoff.js?v=1';
 import { nextFieldNote, fieldNoteSpeech } from './field-notes.js?v=2';
 import { createGiftLink } from './gift-watch.js?v=2';
@@ -6,7 +7,7 @@ import { roomArt, roomTitle, hardwareArt } from './room-art.js?v=hardware-5';
 import { html, easternTime } from '../ui.js';
 import { cycleExperimentValue } from '../console-stage.js';
 import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
-import { paintEndingMonitor } from './ending-monitor.js?v=parts-1';
+import { paintEndingMonitor as originalMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=ending-reports-1';
@@ -16,7 +17,7 @@ import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } fro
 import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=finale-stage-2';
 import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=finale-stage-2';
 import { chamberAnchors } from './chamber-anchors.js?v=1';
-import { archiveSet } from './archive-sets.js?v=board-1';
+import { archiveSet, targets } from './archive-sets.js?v=tide1';
 import { endingReport } from './ending-report.js?v=2';
 import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
@@ -47,6 +48,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
   const seenMemories = new Set();
   const visitedRooms = new Set();
+  let stageDesk,held=false,locked=false,quietTimer,guardTimer;
   let postcardTimer, depthFrame, depthStage;
   const postcardCues = new WeakMap();
   const heardPages = new Set();
@@ -137,7 +139,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       config: offlineRoomConfig(entry.config), path: entry.path, legacy: entry.legacy
     });
     config = expandEquipment(entry.config);
-    registry = buildRegistry(config);
+    registry = buildRegistry(config); tuneRecords(registry);
     chamberStoryAnchors = chamberAnchors(registry, config.decoration?.relationshipStories);
     path = entry.path ?? { stage: 0, clues: {} };
     preferenceKey = key + ':preferences';
@@ -147,6 +149,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const resuming = Boolean(save.value.updatedAt || Object.keys(save.value.found).length);
     host.innerHTML = shell(preview);
     room = host.querySelector('.er');
+    stageDesk=desk(room);
+    bindDesk(stageDesk,value=>held=value);
+    locked=!!save.value.room.counts.sealed;
     dialog = get('[data-er-scene]');
     body = get('[data-er-body]');
     title = get('#er-layer-title');
@@ -160,9 +165,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!online) status('Offline · saved on this device');
     // No automatic speech on return, refresh or route remount. Start a new player's briefing only after a real gesture.
     firstVisit = !resuming && !save.value.history['voice-intro'];
-    if (!preview && firstVisit) {
+    if (locked) setReadout('Record saved','RESET ↖');
+    else if (!preview && firstVisit) {
       const greeting = config.decoration?.personalWelcome;
-      setReadout(greeting?.title || 'Please do not touch anything.', missingInventory.finding,
+      setReadout(greeting?.title || 'Night shift', missingInventory.finding,
         missingInventory.reference + ' / ' + missingInventory.receipt);
     }
     bootTimer = setTimeout(() => room.classList.remove('er--boot'), motion() ? 0 : 1100);
@@ -226,13 +232,14 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const panel = save.value.room;
     get('[data-er-hatch]').classList.toggle('er-hatch-open', panel.open);
     get('[data-er-service]').hidden = !panel.open;
-    for(const entry of room.querySelectorAll('[data-er-destinations],[data-er-scene-destinations]'))entry.disabled=!panel.open;
+    for(const entry of room.querySelectorAll('[data-er-destinations],[data-er-scene-destinations]'))entry.disabled=locked||!panel.open;
     get('[data-er-access]').textContent=panel.open?'OPEN':'LOCKED';
     for(const counter of room.querySelectorAll('[data-er-hud-count]'))counter.textContent=numbered(count()+Number(Boolean(path?.complete)));
     const screws = get('.er-screws');
     screws.hidden = panel.open;
     room.classList.toggle('er--unpowered', !panel.power);
     get('[data-er-screen]').dataset.live = String(panel.power);
+    sync(stageDesk,panel,locked,count()+Number(Boolean(path?.complete)));
     updateSectionProgress();
   }
 
@@ -293,7 +300,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function armIdle() {
     clearTimeout(idleTimer);
-    if (!active || (dialog && !dialog.hidden) || document.hidden) return;
+    clearTimeout(quietTimer);
+    if (!active || locked || (dialog && !dialog.hidden) || document.hidden) return;
+    quietTimer=setTimeout(()=>{if(active&&!locked&&dialog.hidden&&!document.hidden) signal('quiet')},30000);
     const next = registry.filter(e => e.condition.type === 'idle' && !Object.hasOwn(found(), e.id))
       .sort((a, b) => a.condition.value - b.condition.value)[0];
     if (!next) return;
@@ -363,7 +372,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (currentPanel === 'finale') { parkFinale(); leaveKeepsake(); }
       stopEndingReport();
     }
-    clearTimeout(idleTimer);
+    clearTimeout(quietTimer); clearTimeout(idleTimer);
     cancelAnimationFrame(monitorFrame);
     currentPanel = name;
     currentSub = sub;
@@ -395,7 +404,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const voiceButton='<button type="button" class="er-note-play" data-er="voice-note">▶ Hear George’s clue</button><p class="er-note-status" data-er-note-status role="status"></p>';
 
     if(!note)return '<aside class="er-field-note"><small>FACILITY 626 / FIELD NOTE</small><h3>All optional records recovered!</h3><p>Every optional ending in this archive has been discovered. The final transmission follows its own story path.</p>'+voiceButton+'</aside>';
-    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p>'+voiceButton+'<details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>'+(note.destination?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
+    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p>'+voiceButton+'<details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>'+(note.destination&&!locked?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
   }
   function latestFieldNote(){
     const latest=registry.filter(e=>Object.hasOwn(found(),e.id)).sort((a,b)=>String(found()[b.id]).localeCompare(String(found()[a.id]))||b.number-a.number)[0];
@@ -406,7 +415,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function playEndingReport(ending) {
-    const report = endingReport(ending, config.decoration?.relationshipStories);
+    const report = signalReport(endingReport(ending, config.decoration?.relationshipStories),ending);
     if (narrator.current?.text === report.narration && narrator.resumeBlocked()) return;
     narrator.enqueue(report.narration, {
       priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
@@ -439,17 +448,19 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     clearTimeout(postcardTimer);
     if (!replay) {
       narrator.stop(true);
-      save.update({ found: { ...found(), [ending.id]: new Date().toISOString() } });
+      locked=true;
+      clearTimeout(quietTimer);
+      save.update({ room:{...save.value.room,counts:{...save.value.room.counts,sealed:1}}, found: { ...found(), [ending.id]: new Date().toISOString() } });
       renderCounters();
     }
     setMonitor(ending);
-    const report = endingReport(ending, config.decoration?.relationshipStories);
+    const report = signalReport(endingReport(ending, config.decoration?.relationshipStories),ending);
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
     const delayedCard = !replay && !motion() && preferences.graphics === 'full';
     const resultMarkup = '<article class="er-outcome">' +
       '<div class="er-ending-screen">' + art + '<nav class="er-postcard-controls" aria-label="Ending controls">' +
       action(delayedCard ? 'Show postcard now' : 'Go to postcard', 'postcard', 'aria-controls="er-postcard-' + numbered(ending.number) + '"', 'er-button--accent') +
-      action('Return to the room', 'close') + '<span data-er-postcard-status role="status"></span></nav></div>' +
+      (locked?action('Reset ↻','reset'):action('Return to the room', 'close')) + '<span data-er-postcard-status role="status"></span></nav></div>' +
       '<section class="er-ending-postcard" id="er-postcard-' + numbered(ending.number) + '" data-er-postcard' + (delayedCard ? ' hidden' : '') + '>' +
       '<header class="er-postcard-header"><div><p class="er-micro">OHANA POST / DISCOVERED ENDING</p><h3 tabindex="-1">' +
       html(ending.title) + '</h3><p>' + html(ending.legacyCategory || ending.category) + ' · ' + html(ending.difficulty) +
@@ -458,18 +469,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       relationshipMarkup(report.relationship) + originalOutcomeMarkup(ending, report.relationship) +
       reportMarkup(ending, report) + '</section>' + (!replay ? fieldNoteMarkup(ending) : '') +
       '<div class="er-actions">' + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') +
-      action('View archive', 'archive') + action('Back to console', 'close') + '</div><p data-er-voice-status role="status"></p></article>';
-    const worldRecord = !replay && currentPanel === 'mechanism' && !dialog.hidden ? body.querySelector('[data-er-world-record]') : null;
-    if (worldRecord) {
-      haltAnimation();
-      worldRecord.hidden = false;
-      worldRecord.innerHTML = resultMarkup;
-      body.querySelector('[data-er-mechanism-status]').textContent = 'RECORD ' + numbered(ending.number) + ' RECOVERED';
-      worldRecord.scrollIntoView({block:'nearest',behavior:motion()?'instant':'smooth'});
-    } else {
-      layer('outcome', 'Record ' + numbered(ending.number), resultMarkup);
-    }
-    const outcome = (worldRecord || body).querySelector('.er-outcome');
+      action('View archive', 'archive') + (locked?action('Reset ↻','reset'):action('Back to console', 'close')) + '</div><p data-er-voice-status role="status"></p></article>';
+    layer('outcome', 'Record ' + numbered(ending.number), resultMarkup);
+    const outcome = body.querySelector('.er-outcome');
     const canvas = outcome.querySelector('canvas'), context = canvas.getContext('2d');
     if (context) {
       const start = performance.now();
@@ -485,7 +487,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     // Opening a saved card is quiet unless its own replay button is chosen.
     if (!replay) {
       postcardCues.set(outcome, () => {
-        if (report.relationship) {
+        if (report.relationship || ending.signal) {
           sayOnce(report.narration, {
             priority: 3, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
           });
@@ -500,7 +502,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function interact(type, value) {
-    if (!active) return false;
+    if (!active || locked) return false;
     clearTimeout(idleTimer);
     if (type !== 'idle') alarmIfInterrupt();
     const result = step(save.value.room, { type, value }, config, registry, found());
@@ -515,7 +517,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (type === 'screw' && result.room.open) setReadout('Service unlocked', 'AUXILIARY CONTROL BUS AVAILABLE');
     if (result.ending) { afterOutcome(result.ending); return true; }
     if (['unpowered', 'locked'].includes(result.reaction) || type === 'red' || result.reaction === 'miss') {
-      if (type === 'red') setReadout('Input registered', 'MANUAL ACTUATOR / CYCLE ' + numbered(result.room.counts.red || 0));
+      if (type === 'red') setReadout('Night shift', 'CYCLE ' + numbered(result.room.counts.red || 0));
       if (result.reaction === 'miss') setReadout('Relay idle', 'NO REGISTERED OUTCOME FOR THAT INPUT');
     }
     if (!['digit','clear','dial','set-dial','select','idle'].includes(type)) {
@@ -527,8 +529,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function inspect(source) {
-    if (source === 'screw' && save.value.room.open) return service();
-    if (interact(source)) return;
+    if(source==='drawer')return tray();
+    if(source==='screw'&&!save.value.room.open)return tray();
+    if(source!=='screw'&&interact(source))return;
     if (source === 'screw' && save.value.room.open) return service();
     const words = props[source] || [];
     if (!words.length) return;
@@ -572,7 +575,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function service() {
-    if (!save.value.room.open) { inspect('screw'); return; }
+    if (!save.value.room.open) return tray();
     const progress=sectionProgress(registry,config.controls,found(),Boolean(path?.complete));
     const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + ' er-chamber-card' + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"' + (chamberStoryAnchors.has(id) ? ' aria-description="Memory theme: ' + html((config.decoration?.personalChambers?.[id]?.title || chamberStoryAnchors.get(id)[0])) + '"' : '') + '><span class="er-hardware-face" aria-hidden="true">' + (archiveSet(skin, true) || roomArt(skin) || hardwareArt(id)) + '</span><b>' + html(label) + '</b>' + chamberSignature(id, true) + (progress.chambers[id] ? progressMarkup('chambers',id,progress) : '') + '</button>';
     layer('service', 'Access chambers and destinations', '<div class="er-cinema-facility"><aside class="er-cinema-left"><div class="er-cinema-paper"><b>DESTINATIONS</b><p>☑ Explore<br>☐ Solve<br>☐ Collect<br>☐ Uncover<br>☐ Repeat...</p><small>FACILITY 626 / FIELD NOTES</small></div><div class="er-cinema-barcode" aria-hidden="true"></div><small class="er-cinema-tag">CLEARANCE 626–A</small><button type="button" class="er-cinema-prop" data-er="inspect" data-source="note" aria-label="Read field notes"><i></i>Maintenance log</button></aside><div class="er-service-board"><div class="er-board-rail"><span>OHANA NETWORK / DESTINATION MATRIX</span><i></i><span>ACCESS GRANTED</span></div>' + progressOverview() + '<div class="er-section-heading"><p class="er-micro">Local circuits</p>'+progressMarkup('groups','local',progress)+'</div><div class="er-hardware-grid">' +
@@ -590,6 +593,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function mechanism(id) {
+    if(!save.value.room.open)return tray();
     const r = save.value.room;
     let markup = '';
     const control = config.controls.find(c => c.id === id && c.kind === 'selector');
@@ -611,8 +615,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         '<output class="er-world-status" data-er-mechanism-status aria-live="polite">SYSTEM READY</output></div>' +
         '<nav aria-label="Console shortcuts">' + action('Record archive', 'archive') +
         action('← Return to corridor', 'service') + '</nav>' + dialSelector + '</div>';
-      const environment = '<div class="er-world-stage" data-skin="'+html(control.skin||'switchboard')+'">'+(archiveSet(control.skin||'switchboard')||roomArt(control.skin,true)||hardwareArt(id))+'<div class="er-world-vignette"></div><button type="button" class="er-world-machine" data-er="commit" data-source="'+html(id)+'" aria-label="Operate equipment in scene: '+html(control.submit || control.label)+'"><span>'+html(control.submit || 'Operate equipment')+'</span></button><div class="er-world-floor"><div class="er-world-console">'+boardRail+controls+activate+'<div class="er-world-progress">'+progressMarkup('chambers',id,sectionProgress(registry,config.controls,found(),Boolean(path?.complete)))+'</div></div></div></div><div class="er-world-record" data-er-world-record hidden></div>';
-      layer('mechanism',control.label,chamberSignature(id) + environment,id);
+      const skin=control.skin||'switchboard';
+      const environment='<div class="er-world-stage tide-room" data-skin="'+html(skin)+'"><div class="tide-set">'+
+        (archiveSet(skin)||roomArt(skin,true)||hardwareArt(id))+sceneObjects(control,selected,html,targets(skin))+
+        '</div><div class="er-world-floor"><div class="er-world-console">'+boardRail+controls+activate+
+        '<div class="er-world-progress">'+progressMarkup('chambers',id,sectionProgress(registry,config.controls,found(),Boolean(path?.complete)))+'</div></div></div>';
+      layer('mechanism',control.label,environment+chamberSignature(id),id);
       return;
     }
     if (control) {
@@ -637,6 +645,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function setPanelOption(index, option) {
+    if(!save.value.room.power)return;
     const control = config.controls.find(c => c.id === currentSub && c.kind === 'selector');
     const group = control?.groups[index];
     if (!group?.options.includes(option)) return;
@@ -644,6 +653,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const select = body.querySelector('[data-er-selector="' + index + '"]');
     const knob = body.querySelector('[data-er-detent="' + index + '"]');
     const position = group.options.indexOf(panelValues(save.value.room, control)[index]);
+    const target=body.querySelector('[data-pick="'+index+'"]');
+    if(target){
+      target.textContent=group.options[position];
+      const set=target.closest('.tide-set');
+      set.style.setProperty('--glow', (position*73+index*39)+'deg');
+      if(!motion())set.querySelector('svg')?.animate([{transform:'scale(1.07)'},{transform:'scale(1)'}],360);
+    }
     if (select) select.value = group.options[position];
     const display = body.querySelector('[data-er-option="' + index + '"]');
     if (display) display.textContent = group.options[position];
@@ -701,7 +717,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       ranges.map(([id, title]) => labelled(title, '<input data-er-setting="' + id + '" type="range" min="0" max="1" step="0.05" value="' + preferences[id] + '">')).join('') +
       switches.map(([id, title]) => labelled(title, '<input data-er-setting="' + id + '" type="checkbox" ' + (preferences[id] ? 'checked' : '') + '>')).join('') +
       selects.map(([id, title, options]) => labelled(title, '<select data-er-setting="' + id + '">' + options.map(([value, text]) => '<option value="' + value + '" ' + (preferences[id] === value ? 'selected' : '') + '>' + text + '</option>').join('') + '</select>')).join('') +
-      '</div><div class="er-actions">' + action('Fullscreen / landscape', 'fullscreen') + action('Restart current puzzle', 'reset') +
+      '</div><div class="er-actions">' + (preview?'':action('Live gift view','gift-share')) + action('Fullscreen / landscape', 'fullscreen') + action('Restart current puzzle', 'reset') +
       '<a href="' + html(exit) + '" class="er-button" data-er="exit">' + (preview ? 'Director command' : 'Exit to OHANA dashboard') +
       '</a></div><p data-er-settings-status role="status"></p>');
     playReaction('settings', { priority: 2 });
@@ -1077,9 +1093,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function reset() {
+    locked=false; held=false;
+    clearTimeout(guardTimer);
+    stageDesk.querySelector('.guard').textContent='RESET';stageDesk.querySelector('.guard').dataset.raised='false';
     save.update({ room: freshPuzzle() });
     renderCounters(); dismiss(); sound.update(); narrator.stop();
-    setReadout('Please do not touch anything.', 'PROJECT EVERLASTING · SYSTEM STATUS: QUESTIONABLE');
+    setReadout('Night shift', 'W + B  /  09 • 14');
     playReaction('reset', { priority: 2 });
     armIdle();
   }
@@ -1098,21 +1117,82 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     } catch { if (line) line.textContent = 'Fullscreen could not start.'; }
   }
 
+  function signal(key){
+    const e=registry.find(x=>x.signal===key&&!Object.hasOwn(found(),x.id));
+    if(!e||locked||!save.value.room.power)return false;
+    afterOutcome(e);return true;
+  }
+  function marks(next){
+    const r=save.value.room;
+    save.update({room:{...r,counts:{...r.counts,...next}}});
+    renderCounters();
+  }
+  function tray(){
+    layer('prop','Maintenance drawer','<div class="tide-tray"><button data-er="take"><i></i>'+
+      (save.value.room.tool?'Flathead equipped • return':'Take flathead')+'</button></div>','drawer');
+  }
+  function bits(){
+    const mask=save.value.room.counts.mask||0;
+    layer('prop','Relay bank','<div class="tide-bits">'+[8,4,2,1].map((v,i)=>
+      '<button data-er="flip" data-value="'+v+'" aria-label="Switch '+(i+1)+'" aria-pressed="'+!!(mask&v)+'"><i></i></button>').join('')+
+      '</div><center>'+(mask===10?'RX • 014':'○  /  ●')+'</center>','bits');
+  }
   function click(event) {
     const b = event.target.closest('[data-er]');
+    if(event.isTrusted&&event.detail&&b===swiped&&performance.now()<swipeUntil)return;
+    if(dialog?.dataset.object==='manual'&&!dialog.hidden && !b){dismiss();return}
     if (!b || !host.contains(b)) return;
     const { er: id, source, value, record } = b.dataset;
     if (id === 'load') { void load(); return; }
     if (!save) return;
     firstGesture();
+    if(locked && ['service','mechanism','power','inspect','relay','commit','rotate','equipment-pick','red','cup'].includes(id))return;
+    if(!preferences.lowEffects && !motion())navigator.vibrate?.(id==='red'?30:7);
+    if(id!=='red')sound.cue('click');
+    const r=save.value.room;
+    if(dialog.hidden)armIdle();
     switch (id) {
+      case 'guard':
+        if(locked||b.textContent==='PULL')reset();
+        else {b.textContent='PULL';b.dataset.raised='true';guardTimer=setTimeout(()=>{b.textContent='RESET';b.dataset.raised='false'},3000)}
+        break;
+      case 'manual':
+        layer('prop','Tape 14','<button class="tide-note" data-er="close">Bunny’s night shift<br>● ○ ● ○ → RX 014<br>IX · XIV / MM DD<br>● 3 s &nbsp; • &nbsp; ☾ 30 s<br>— Wyatt</button>','manual');break;
+      case 'kit':
+        layer('prop','Bezel fittings','<div class="tide-kit">'+['plate','vent','photo','clock','speaker','light','monitor','note','credits'].map(k=>action(props[k]?.[0]||k,'inspect','data-source="'+k+'"')).join('')+'</div>','kit');break;
+      case 'tray':tray();break;
+      case 'take':
+        dismiss();
+        if(!interact('drawer'))setReadout('Flathead ready','SL–04  /  ⊖   ⊖');
+        break;
+      case 'turn': {
+        if(!r.tool){setReadout('Slotted bolts','← TOOL DRAWER');break}
+        const bolts=(r.counts.bolts||0)|Number(value);
+        marks({bolts});
+        if(bolts===3)interact('screw');
+        else setReadout('One bolt left','SL–04  /  1 OF 2');
+        break;
+      }
+      case 'bits': bits();break;
+      case 'flip':{
+        const mask=(r.counts.mask||0)^Number(value);
+        marks({mask,tuned:0});
+        if(mask===10&&signal('bits'))break;
+        bits();body.querySelector('[data-value="'+value+'"]').focus({preventScroll:true});
+        setReadout(mask===10?'Receiver ready':'Relay bank',mask===10?'RX 014':mask.toString(2).padStart(4,'0'));
+        break;
+      }
       case 'close': dismiss(); break;
       case 'gift-share': giftShare(); break;
       case 'gift-start': if(!preview)void giftLink?.start(); break;
       case 'gift-video': if(!preview)void giftLink?.startVideo(); break;
       case 'gift-stop': void giftLink?.stop(); break;
       case 'gift-copy': if(giftLink?.code)void navigator.clipboard.writeText(giftLink.code).catch(()=>{}); break;
-      case 'red': interact('red'); break;
+      case 'red': {
+        const long=held;held=false;
+        if(!long||!signal('hold'))interact('red');
+        break;
+      }
       case 'inspect': inspect(source); break;
       case 'service': service(); break;
       case 'mechanism': mechanism(source); break;
@@ -1163,6 +1243,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       }
       case 'keypad': {
         const type = value === 'CLR' ? 'clear' : value === 'ENT' ? 'submit' : 'digit';
+        if(type==='submit'&&r.counts.tuned&&r.code==='0914'&&signal('chain'))break;
         if (!interact(type, value)) {
           body.querySelector('[data-er-digits]').textContent = save.value.room.code.padEnd(4, '·');
           if (type === 'submit') body.querySelector('[data-er-mechanism-status]').textContent = 'No new record for this input.';
@@ -1173,6 +1254,11 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         const input = body.querySelector('[data-er-frequency]');
         if (!input.reportValidity()) break;
         interact('set-dial', Number(input.value));
+        marks({tuned:Number(r.counts.mask===10 && Number(input.value)===14)});
+        if(save.value.room.counts.tuned){
+          body.querySelector('[data-er-mechanism-status]').textContent='DATE CHANNEL • IX / XIV';
+          setReadout('Keypad online','MM DD • IX / XIV');break;
+        }
         if (!interact('tune')) body.querySelector('[data-er-mechanism-status]').textContent = 'No new signal was received.';
         break;
       }
@@ -1341,7 +1427,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       if (active && reply?.path) { path = reply.path; renderCounters(); }
     }).catch(() => {});
   }
-  function visibility() { if (!save) return; if (document.hidden) { clearTimeout(idleTimer); void save.flush(); } else armIdle(); }
+  function visibility() { if (!save) return; if (document.hidden) { clearTimeout(quietTimer); clearTimeout(idleTimer); void save.flush(); } else armIdle(); }
 
   function resetDepth() {
     cancelAnimationFrame(depthFrame);
@@ -1372,9 +1458,23 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (depthStage && (!(event.relatedTarget instanceof Node) || !depthStage.contains(event.relatedTarget))) resetDepth();
   }
 
+  let swipeStart,swiped,swipeUntil=0;
+  function startSwipe(event){
+    const b=event.target.closest('[data-er=flip],.guard,.paper,.bay:not(.service),.er-rocker');
+    swipeStart=b&&!b.disabled?{b,y:event.clientY,x:event.clientX,id:event.pointerId}:null;
+    if(swipeStart)b.setPointerCapture(event.pointerId);
+  }
+  function endSwipe(event){
+    if(!swipeStart||swipeStart.id!==event.pointerId)return;
+    const {x,y,b}=swipeStart;
+    swipeStart=null;
+    if(Math.abs(event.clientY-y)<Math.max(15,Math.abs(event.clientX-x)))return;
+    swiped=b;swipeUntil=performance.now()+240;
+    b.click();
+  }
   host.addEventListener('toggle', trackMemory, true);
   cleanups.push(() => host.removeEventListener('toggle', trackMemory, true));
-  for (const [target, type, listener] of [[host,'click',click], [host,'pointermove',lookIntoArchive], [host,'pointerout',leaveArchiveView], [host,'change',change], [host,'submit',submit], [host,'input',input], [document,'keydown',escapePanel],
+  for (const [target, type, listener] of [[host,'click',click], [host,'pointermove',lookIntoArchive], [host,'pointerdown',startSwipe],[host,'pointerup',endSwipe],[host,'pointerout',leaveArchiveView], [host,'change',change], [host,'submit',submit], [host,'input',input], [document,'keydown',escapePanel],
     [window,'online',online], [document,'visibilitychange',visibility]]) {
     target.addEventListener(type, listener); cleanups.push(() => target.removeEventListener(type, listener));
   }
@@ -1383,7 +1483,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   return () => {
     if (!active) return;
     active = false;
-    clearTimeout(postcardTimer); resetDepth();
+    clearTimeout(quietTimer);clearTimeout(guardTimer);clearTimeout(postcardTimer); resetDepth();
     cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation(); cancelAnimationFrame(monitorFrame);
     void giftLink?.stop();
     narrator?.destroy(); stopPersonal(); sound?.destroy(); save?.close();
@@ -1391,4 +1491,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     dismiss();
     gift = null;
   };
+}
+
+function paintEndingMonitor(ctx,w,h,ending,number,t){
+  if(ending.signal)return paintSignal(ctx,w,h,ending.signal,t);
+  return originalMonitor(ctx,w,h,ending,number,t);
 }
