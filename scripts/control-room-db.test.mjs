@@ -25,6 +25,7 @@ language sql as $$
   insert into everlasting_private.test_limits as t values(p_owner,p_bucket,1) on conflict(owner,bucket)
     do update set requests=t.requests+1 returning requests<=p_max
 $$;
+create table public.ohana_progress (uid uuid primary key, solved_days int[]);
 create table public.ohana_anniversary_secret (viewer uuid primary key, unlock_at timestamptz not null, story jsonb not null);
 create table public.ohana_console_finale (viewer uuid primary key, content jsonb);
 create table public.ohana_console_discoveries (viewer uuid, ending_id text, discovered_at timestamptz default now(), primary key(viewer,ending_id));
@@ -56,6 +57,9 @@ test('room migration preserves release, server path, original data, save revisio
     await db.query("insert into storage.objects values ('ohana-director-audio','final.mp3'),('ohana-director-audio','welcome.mp3')");
     await db.query("insert into public.ohana_console_discoveries(viewer,ending_id) values ($1,'test-red')", [player]);
     await db.exec(await readFile(new URL('../supabase/migrations/20261214000200_control_room.sql',import.meta.url),'utf8'));
+
+    await db.exec(await readFile(new URL('../supabase/migrations/20261214000300_room_chapters.sql',import.meta.url),'utf8'));
+    await db.query('insert into public.ohana_progress values ($1,array(select generate_series(1,20)))',[player]);
 
     async function as(user, authority) {
       await db.exec('reset role; set role authenticated');
@@ -99,6 +103,18 @@ test('room migration preserves release, server path, original data, save revisio
     assert.equal((await rpc('live','load')).sealed,true);
     await db.exec('reset role');
     await db.query("update public.ohana_anniversary_secret set unlock_at=now()-interval '1 minute' where viewer=$1",[player]);
+    for (const extra of [[], [19]]) {
+      await db.query('update public.ohana_progress set solved_days=array(select generate_series(1,19)) || $1::int[] where uid=$2',[extra,player]);
+      await as(player,'player');
+      for (const action of ['load','state','save','relay','transmit','replay']) {
+        assert.deepEqual(await rpc('live',action),{sealed:true,requiresRiddles:true});
+      }
+      assert.equal(await storage('welcome.mp3'),0);
+      await assert.rejects(db.query("select everlasting_private.room_call_after_chapters('live','load','{}')"), /permission denied/);
+      await db.exec('reset role');
+      assert.equal((await db.query("select count(*)::int c from everlasting_private.room_runs where mode='live'")).rows[0].c,0);
+    }
+    await db.query('update public.ohana_progress set solved_days=array(select generate_series(1,20)) where uid=$1',[player]);
     await as(player,'player');
     const first = await rpc('live','load');
     assert.equal(first.path.stage,0);
