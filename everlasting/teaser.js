@@ -1,6 +1,6 @@
 import { handoffMarkup } from './handoff.js?v=1';
 import { countdownMarkup, mountCountdown, anniversarySignal } from './countdown.js?v=premiere-night4';
-import { mountDailyCountdown } from './daily-countdown.js?v=premiere-night4';
+import { mountDailyCountdown } from './daily-countdown.js?v=dec12';
 import { stationHeader, premiereDate, easternTime, launchDefault } from './ui.js?v=premiere-night4';
 import { eventSignIn } from './entry.js';
 
