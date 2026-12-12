@@ -1339,3 +1339,56 @@ body:has(.er) .ohana-voice-dock{display:none!important}
 
 .er .er-console-insert .er-scene-nav{display:none}
 .er .er-console-insert .er-cinema-scene-rail{display:flex;align-items:center;justify-content:space-between}
+
+/* The finale is a scene, not the lab's navigation dashboard. */
+.er.er--finale>.er-gift-share-bar[data-sharing="false"]{display:none}
+.er.er--finale:not(:has(>.er-gift-share-bar[data-sharing="true"])){display:block}
+.er .er-scene-page[data-scene="finale"] .er-cinema-scene-rail{
+ position:relative;display:flex;justify-content:space-between;align-items:center;
+ padding:calc(5px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left));
+ min-height:0;background:#17251d;border-color:#647b62;box-shadow:none
+}
+.er .er-scene-page[data-scene="finale"] .er-scene-nav,
+.er .er-scene-page[data-scene="finale"] .er-scene-identity small,
+.er .er-scene-page[data-scene="finale"] .er-close .er-control-art{display:none}
+.er .er-scene-page[data-scene="finale"] .er-scene-identity h2{font:700 .77rem/1.2 var(--mono);letter-spacing:.08em}
+.er .er-scene-page[data-scene="finale"] .er-close{min-height:44px;border:0;background:transparent;color:#d7e3c9;box-shadow:none}
+.er .er-scene-page[data-scene="finale"]>.er-layer-body{margin:0 auto;padding:clamp(12px,2.6vw,32px) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.er .er-memory-wing{border:0;background:transparent;box-shadow:none;padding:0}
+.er .er-wing-heading{margin:0 auto clamp(14px,2vw,24px);max-width:46rem;text-align:center}
+.er .er-wing-heading .er-micro,.er .er-wing-copy>.er-micro{display:none}
+.er .er-wing-heading>p,.er .er-wing-copy>p{font-size:clamp(.95rem,1.8vw,1.08rem);margin:.35rem auto .75rem}
+.er .er-wing-heading h3,.er .er-wing-copy h3{font-size:clamp(1.6rem,4vw,3.25rem);margin:0}
+.er .er-wing-start{display:flex;justify-content:center;margin:.7rem 0 0}
+.er .er-wing-start .er-button{min-height:44px}
+.er .er-wing-extras{margin-top:clamp(12px,3vw,24px);border-top:1px solid #718772;padding-top:.6rem}
+.er .er-wing-extras .er-signal-map{padding:8px;border:0;background:none;box-shadow:none;margin-bottom:.4rem}
+.er .er-wing-extras .er-signal-map .er-micro,.er .er-wing-extras .er-signal-copy span{display:none}
+.er .er-wing-extras .er-signal-copy strong{font:600 .84rem/1.3 system-ui,sans-serif}
+.er .er-wing-extras .er-signal-map svg{max-height:55px}
+.er .er-wing-copy .er-wing-archive,.er .er-wing-extras .er-wing-archive{gap:6px;margin-top:.4rem}
+.er .er-wing-copy .er-wing-archive .er-button,.er .er-wing-extras .er-wing-archive .er-button,
+.er .er-wing-voice .er-button{border-color:transparent;background:transparent;box-shadow:none;color:#e1e8d0;padding-inline:.5rem}
+.er .er-wing-archive .er-button:hover,.er .er-wing-voice .er-button:hover{border-color:#8ca68c;background:#294235}
+.er .er-wing-copy .er-wing-next{border:0;margin:.7rem 0 0;padding:0}
+.er .er-wing-copy .er-wing-props{padding:.2rem 0 .5rem;border:0;margin:.35rem 0}
+.er .er-wing-copy .er-wing-props legend{margin:0 0 .3rem;padding:0}
+.er .er-wing-copy .er-wing-props .er-button{min-height:44px;padding-inline:.65rem}
+.er .er-wing-copy .er-wing-voice{margin-top:.25rem}
+.er .er-wing-copy .er-wing-transcript{margin:0;font-size:.88rem}
+@media(max-width:650px) and (orientation:portrait){
+ .er .er-wing-room{gap:12px;padding:8px}
+ .er .er-wing-photo{border-radius:10px}
+ .er .er-wing-door-copy span{display:none}
+ .er .er-wing-extras .er-signal-map{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+}
+@media(min-width:540px) and (max-height:530px) and (orientation:landscape){
+ .er .er-wing-room{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:.7rem;padding:.55rem}
+ .er .er-wing-photo{position:sticky;top:max(6px,env(safe-area-inset-top));max-height:calc(100svh - 26px);border-radius:10px}
+ .er .er-wing-photo img{aspect-ratio:1.2}
+ .er .er-wing-copy h3{font-size:clamp(1.35rem,3.1vw,2.35rem)}
+ .er .er-wing-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .er .er-wing-door img{aspect-ratio:2.18}
+ .er .er-wing-door-copy{padding:.35rem .5rem}
+ .er .er-wing-door-copy span{display:none}
+}

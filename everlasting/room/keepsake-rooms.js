@@ -20,7 +20,7 @@ const title = text => '<h3 tabindex="-1" data-er-keepsake-heading>' + html(text)
 const voice = (cue, label = 'Hear George') => typeof cue === 'string' && cue.trim()
   ? '<div class="er-wing-voice">' + action(label, 'keepsake-room-voice') +
     action('Stop George', 'keepsake-room-silence') +
-    '<p data-er-voice-status role="status"></p></div><details class="er-wing-transcript" open>' +
+    '<p data-er-voice-status role="status"></p></div><details class="er-wing-transcript">' +
     '<summary>Read George’s narration</summary><p>' + html(cue) + '</p></details>'
   : '';
 
@@ -77,9 +77,9 @@ export function wingMarkup(chapter, ids, visited) {
   const intro = chapter.roomIntro;
   return '<article class="er-keepsake er-memory-wing"><header class="er-wing-heading">' +
     '<p class="er-micro">OHANA-626 · FINAL TRANSMISSION</p>' + title(intro.title) + '<p>' + html(intro.text) + '</p>' +
-    '<div class="er-wing-archive">' + button('Read Wyatt’s letter', 'letter') +
-    button('Open the memory cards', 'memories') + '</div>' + voice(intro.narration, 'Hear George’s welcome') + '</header>' +
-    signalMap(ids, visited) + '<div class="er-wing-grid" aria-label="Memory rooms">' + ids.map(id => {
+    '<div class="er-wing-start">' + (ids[0] ? button('Start with the first memory', 'room-' + ids[0], true) : '') +
+    '</div></header>' +
+    '<div class="er-wing-grid" aria-label="Memory rooms">' + ids.map(id => {
       const room = chapter.rooms[id];
       return '<button type="button" class="er-wing-door" data-room="' + id + '" data-er="keepsake-page"' +
         ' data-value="room-' + id + '" aria-label="' + html(room.title) + '">' + picture(id) +
@@ -87,8 +87,11 @@ export function wingMarkup(chapter, ids, visited) {
         html(room.description || rooms[id].label) + '</span>' +
         (visited.has(id) ? '<small>Visited</small>' : '') + '</span></button>';
     }).join('') + '</div>' +
-    '<div class="er-actions">' + (chapter.roomAfterword?.title ? button('George’s final transmission', 'afterword') : '') +
-    action('Return to the archive', 'archive') + '</div></article>';
+    '<footer class="er-wing-extras">' + signalMap(ids, visited) + voice(intro.narration, 'Hear George’s welcome') +
+    '<div class="er-wing-archive" aria-label="Other memories">' + button('Read Wyatt’s letter', 'letter') +
+    button('Open the memory cards', 'memories') +
+    (chapter.roomAfterword?.title ? button('George’s final transmission', 'afterword') : '') +
+    action('Return to the archive', 'archive') + '</div></footer></article>';
 }
 
 function instrument(id, index) {
@@ -103,8 +106,6 @@ export function wingRoomMarkup(id, room, selectedIndex = -1, { handoff = false, 
   const objects = roomObjects(room);
   const selected = objects[selectedIndex];
   return '<article class="er-keepsake er-wing-room" data-er-wing-room data-room="' + id + '" data-choice="' + selectedIndex + '">' +
-    '<nav class="er-wing-archive" aria-label="Finale room navigation">' +
-    button('All memory rooms', 'wing') + button('Read Wyatt’s letter', 'letter') + '</nav>' +
     '<div class="er-wing-photo" aria-hidden="true">' + picture(id, true) + instrument(id, selectedIndex) + propPlate(id, selectedIndex) + '</div>' +
     '<div class="er-finale-copy er-wing-copy"><p class="er-micro">' + html(rooms[id].label) + '</p>' + title(room.title) +
     '<p>' + html(room.description || '') + '</p>' + (id === 'envelope' && handoff ? paperHandoff(preview) : '') +
@@ -117,7 +118,9 @@ export function wingRoomMarkup(id, room, selectedIndex = -1, { handoff = false, 
     '<div data-er-prop-replay' + (selected?.narration ? '' : ' hidden') + '>' +
     action('Replay George’s prop line', 'keepsake-prop-voice') + '</div></section>' +
     (id === 'envelope' ? '<div class="er-actions">' + button('See the next chapter', 'next', true) + '</div>' : '') +
-    voice(room.narration) + (nextRoom ? '<div class="er-actions er-wing-next">' + button('Next memory room', 'room-' + nextRoom) + '</div>' : '') + '</div></article>';
+    (nextRoom ? '<div class="er-actions er-wing-next">' + button('Next memory room', 'room-' + nextRoom, true) + '</div>' : '') +
+    voice(room.narration) + '<nav class="er-wing-archive" aria-label="Finale room navigation">' +
+    button('All memory rooms', 'wing') + button('Read Wyatt’s letter', 'letter') + '</nav></div></article>';
 }
 
 export function selectWingProp(container, id, index, item) {

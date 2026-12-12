@@ -1,6 +1,6 @@
 import { handoffMarkup } from './everlasting/handoff.js?v=1';
-import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=premiere-night3';
-import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=premiere-night3';
+import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=premiere-night4';
+import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=premiere-night4';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=secret-1';
 import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
@@ -201,7 +201,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=premiere-night3').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=premiere-night4').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,storyComplete:MISSIONS.every(m=>solved(m.id)),rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});

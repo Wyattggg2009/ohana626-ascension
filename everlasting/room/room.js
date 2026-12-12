@@ -13,8 +13,8 @@ import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=endi
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-2';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=console-landscape-1';
-import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=finale-resume-1';
-import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=finale-resume-1';
+import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=finale-stage-2';
+import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=finale-stage-2';
 import { chamberAnchors } from './chamber-anchors.js?v=1';
 import { archiveSet } from './archive-sets.js?v=board-1';
 import { endingReport } from './ending-report.js?v=2';
@@ -179,7 +179,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function installGiftShare(){
-    const ui=document.createElement('div');ui.className='er-gift-share-bar';
+    const ui=document.createElement('div');ui.className='er-gift-share-bar';ui.dataset.sharing='false';
     ui.innerHTML='<span data-gift-state role="status">Private / not sharing</span><button type="button" data-er="gift-share">Live gift view</button><button type="button" data-er="gift-stop" hidden>Stop sharing</button>';
     room.prepend(ui);
     giftLink=createGiftLink(client,'player',{captureElement:()=>room,snapshot:()=>{
@@ -191,6 +191,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function updateGiftShare(){
     if(!room)return;
     const state=room.querySelector('[data-gift-state]');if(!state)return;
+    state.parentElement.dataset.sharing=String(Boolean(shareStatus.active||shareStatus.connecting));
     state.textContent=shareStatus.active?(shareStatus.video?'LIVE OHANA VIDEO ON':'LIVE GIFT VIEW ON'):shareStatus.connecting?'Connecting…':'Private / not sharing';
     room.querySelector('.er-gift-share-bar [data-er="gift-stop"]').hidden=!(shareStatus.active||shareStatus.connecting);
     const code=body?.querySelector('[data-gift-code]');if(code)code.textContent=shareStatus.code||'—';

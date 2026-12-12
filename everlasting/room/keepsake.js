@@ -35,7 +35,7 @@ export function keepsakePageVoice(chapter, page) {
   return '<aside class="er-wing-page-voice" aria-label="George’s commentary">' +
     actions(action('Hear George on this page', 'keepsake-page-voice', 'data-value="' + page + '"'),
       action('Stop George', 'keepsake-room-silence')) +
-    '<p data-er-voice-status role="status"></p><details class="er-wing-transcript" open>' +
+    '<p data-er-voice-status role="status"></p><details class="er-wing-transcript">' +
     '<summary>Read George’s commentary</summary>' + paragraph(cue) + '</details></aside>';
 }
 

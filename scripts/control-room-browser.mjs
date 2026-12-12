@@ -717,7 +717,8 @@ if (previewOnly) {
         await button('See the next chapter').tap();
         await wing.getByRole('heading', { name: 'Test next chapter' }).waitFor();
         await wing.waitForFunction(() => window.wingPlayed.includes('next-page'));
-        assert.equal(await wing.locator('.er-wing-page-voice details').getAttribute('open'), '');
+        assert.equal(await wing.locator('.er-wing-page-voice details').getAttribute('open'), null);
+        await wing.getByText('Read George’s commentary', { exact:true }).tap();
         await wing.getByText('Test George on the next page.', { exact:true }).last().waitFor();
         const previousPages = await wing.evaluate(() => window.wingPlayed.filter(cue => cue === 'next-page').length);
         await button('Hear George on this page').tap();
