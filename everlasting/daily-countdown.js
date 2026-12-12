@@ -1,4 +1,4 @@
-import { premiereDayStart, premiereDate } from './ui.js?v=premiere-night4';
+import { premiereDate } from './ui.js?v=premiere-night4';
 
 // Spoiler-free countdown art. This is presentation only, not release authorization.
 const phases=[
@@ -12,7 +12,9 @@ const phases=[
  ['Premiere day','Today is the day. Watch the countdown for the official transmission.','#e3bc7b','#f3d9ab','dawn']
 ];
 const start=Date.UTC(2026,11,7,5);
-export function countdownPhase(now=Date.now()){return Number(now)>=premiereDayStart ? 7 : Math.max(0,Math.min(6,Math.floor((Number(now)-start)/86400000)||0));}
+// Calendar art is independent of the premiere authorization clock.
+const artPremiereDayStart=Date.UTC(2026,11,14,5);
+export function countdownPhase(now=Date.now()){return Number(now)>=artPremiereDayStart ? 7 : Math.max(0,Math.min(6,Math.floor((Number(now)-start)/86400000)||0));}
 const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function art(i,mode,accent,light){
  const stars=Array.from({length:48},(_,n)=>'<circle cx="'+((n*83+21)%440)+'" cy="'+(12+(n*41)%120)+'" r="'+(n%7===0?1.8:.8)+'" fill="'+light+'" opacity="'+(.34+(n%6)*.1)+'"/>').join('');
