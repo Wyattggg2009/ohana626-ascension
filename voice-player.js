@@ -29,17 +29,29 @@ export function initVoicePlayer(client, getContext) {
     '<div class="ohana-voice-extras" id="ohana-voice-extras" hidden><button type="button" id="ohana-voice-explore">✦ EXPLORE</button><button type="button" id="ohana-voice-twist">✧ STORY REVEAL</button></div>';
   document.body.appendChild(panel);
   const el = id => panel.querySelector('#'+id);
-  const status = msg => { el('ohana-voice-status').textContent=msg; };
+  const status = msg => {
+    el('ohana-voice-status').textContent=msg;
+    const line = document.querySelector('[data-chapter-voice-status]');
+    if (line) line.textContent=msg;
+    const button = document.querySelector('[data-act="voice-chapter"]');
+    if (button) button.textContent=msg.startsWith('Playing') ? 'Ⅱ Pause Wyatt’s narration'
+      : msg.startsWith('Paused') ? '▶ Resume Wyatt’s narration'
+      : msg.startsWith('Finished') ? '↺ Replay Wyatt’s narration' : '▶ Play Wyatt’s narration';
+  };
   const player = new Audio();
   player.preload='none';
   player.volume=0.8;
   let enabled=false, lastClip=null, suggested=null, queue=[], serial=0, currentRoute='', routedDay=0;
+  const cachedClips = new Map();
+  const pendingClips = new Map();
+  let cacheGeneration = 0;
   const stopAudio = () => {
     serial++; queue=[]; player.onerror=null; player.pause(); player.removeAttribute('src'); player.load();
   };
   const stop = () => {
     stopAudio();
     currentRoute='';lastClip=null;suggested=null;routedDay=0;
+    cacheGeneration++;cachedClips.clear();pendingClips.clear();
     el('ohana-voice-extras').hidden=true;
     status(enabled?'Ready':'Voice is off');el('ohana-voice-play').textContent='▶';
   };
@@ -47,6 +59,25 @@ export function initVoicePlayer(client, getContext) {
     const {data,error}=await client.storage.from('ohana-voice').createSignedUrl(clipPath(id),600);
     if (error || !data?.signedUrl) throw new Error(error?.message || 'Voice clip unavailable');
     return data.signedUrl;
+  };
+  const readyUrl = id => {
+    const cached = cachedClips.get(id);
+    return cached?.expires > Date.now() ? cached.url : null;
+  };
+  const prepareClip = id => {
+    if (pendingClips.has(id)) return pendingClips.get(id);
+    const generation = cacheGeneration;
+    const promise = getClipUrl(id).then(url => {
+      if (generation===cacheGeneration) cachedClips.set(id,{url,expires:Date.now()+540000});
+      return url;
+    }).finally(() => { if (pendingClips.get(id)===promise) pendingClips.delete(id); });
+    pendingClips.set(id,promise);
+    return promise;
+  };
+  const setEnabled = flag => {
+    enabled=flag;
+    el('ohana-voice-toggle').textContent=enabled?'🔇 DISABLE':'🔊 ENABLE';
+    el('ohana-voice-toggle').setAttribute('aria-pressed',String(enabled));
   };
   async function next() {
     if (!enabled || !queue.length) return;
@@ -68,7 +99,7 @@ export function initVoicePlayer(client, getContext) {
       }
     };
     try {
-      const url=await getClipUrl(id);
+      const url=readyUrl(id)||await prepareClip(id);
       if (token!==serial || !enabled) return;
       player.onerror=fail;
       player.src=url;
@@ -90,12 +121,10 @@ export function initVoicePlayer(client, getContext) {
   player.addEventListener('ended',()=>{el('ohana-voice-play').textContent='▶';if(queue.length)next();else status('Finished · Replay ↺');});
   player.addEventListener('pause',()=>{if(player.paused)el('ohana-voice-play').textContent='▶';});
   el('ohana-voice-toggle').addEventListener('click',()=>{
-    enabled=!enabled;
-    el('ohana-voice-toggle').textContent=enabled?'🔇 DISABLE':'🔊 ENABLE';
-    el('ohana-voice-toggle').setAttribute('aria-pressed',String(enabled));
+    setEnabled(!enabled);
     if (!enabled) {stopAudio();status('Voice is off');el('ohana-voice-play').textContent='▶';return;}
     status('Voice enabled');
-    playSequence(['SYS_AUDIO', suggested || 'SYS_WELCOME']);
+    playClip(suggested || 'SYS_WELCOME');
   });
   el('ohana-voice-play').addEventListener('click',async()=>{
     if (!enabled) { el('ohana-voice-toggle').click();return; }
@@ -132,6 +161,7 @@ export function initVoicePlayer(client, getContext) {
         extras.hidden=false;
         el('ohana-voice-twist').disabled=Number(ctx.stage?.(d))<1;
         suggested='D'+two(d)+'_OPEN';
+        if (!readyUrl(suggested)) prepareClip(suggested).catch(()=>{});
       }
     } else if(path==='/worlds')suggested='SYS_MAP';
     else if(path==='/dashboard'||path==='/')suggested=(Number(ctx.completed||0)>0?'SYS_RETURN':'SYS_WELCOME');
@@ -140,6 +170,25 @@ export function initVoicePlayer(client, getContext) {
     if(enabled && suggested)playClip(suggested);
     else status(enabled?'Ready':'Voice is off');
   }
-  window.OHANA_VOICE={playClip,playSequence,route,stop,getClipUrl,get enabled(){return enabled;}};
+  function chapterToggle(day) {
+    const ctx=getContext?.()||{};
+    if (!Number.isInteger(day)||day<1||day>20||ctx.role!=='player'||!ctx.allow?.(day)) return;
+    const intro='D'+two(day)+'_OPEN';
+    if (!player.paused) { player.pause();status('Paused');return; }
+    setEnabled(true);
+    if (lastClip===intro && player.src && !player.ended) {
+      const token=serial;
+      Promise.resolve(player.play()).then(()=>{if(token===serial) status('Playing chapter '+day);})
+        .catch(()=>{if(token===serial) status('Tap Play again to start the recording.');});
+      return;
+    }
+    playClip(intro);
+  }
+  function attachDock(slot) {
+    const target=slot || document.body;
+    if(panel.parentElement!==target) target.appendChild(panel);
+    panel.classList.toggle('ohana-voice-dock-inline',Boolean(slot));
+  }
+  window.OHANA_VOICE={playClip,playSequence,route,stop,getClipUrl,chapterToggle,attachDock,get enabled(){return enabled;}};
   return window.OHANA_VOICE;
 }

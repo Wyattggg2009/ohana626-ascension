@@ -486,9 +486,9 @@ test('only one current anniversary surprise is routed and all legacy entries are
   assert.equal(activeAnniversaryRoute(path,'player'),'/everlasting');assert.equal(activeAnniversaryRoute(path,'admin'),'/everlasting/command');assert.equal(activeAnniversaryRoute(path,null),'/everlasting');
  }
  for(const path of ['/everlasting','/everlasting/anniversary','/everlasting/anniversary-preview','/everlasting/command','/everlasting/progress'])assert.equal(activeAnniversaryRoute(path,'admin'),path);
- const before=await anniversarySignal(async()=>({server_time:'2026-12-12T03:29:59Z',premiere_at:'2020-01-01T00:00:00Z',on_air:true}));
- assert.equal(before.premiere_at,'2026-12-12T03:30:00Z');assert.equal(before.on_air,false);
- const after=await anniversarySignal(async()=>({server_time:'2026-12-12T03:30:00Z',on_air:false}));assert.equal(after.on_air,true);
+ const before=await anniversarySignal(async()=>({server_time:'2026-12-12T03:49:59Z',premiere_at:'2020-01-01T00:00:00Z',on_air:true}));
+ assert.equal(before.premiere_at,'2026-12-12T03:50:00Z');assert.equal(before.on_air,false);
+ const after=await anniversarySignal(async()=>({server_time:'2026-12-12T03:50:00Z',on_air:false}));assert.equal(after.on_air,true);
  const teaser=await readFile(new URL('../everlasting/teaser.js',import.meta.url),'utf8');
  assert.equal((teaser.match(/class="ev-button ev-primary"/g)||[]).length,1);
  assert.doesNotMatch(teaser,/everlasting\/(?:practice|adventure|play|archive)/);

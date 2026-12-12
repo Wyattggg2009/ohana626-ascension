@@ -24,7 +24,7 @@ const extended = new URLSearchParams(location.search).has('extended');
 const wing = new URLSearchParams(location.search).has('wing');
 const reportMode = new URLSearchParams(location.search).has('report');
 const storyMode = new URLSearchParams(location.search).has('story');
-const live = mode === 'sealed' || mode === 'offline' || mode === 'completed';
+const live = mode === 'sealed' || mode === 'riddles' || mode === 'offline' || mode === 'completed';
 const roomConfig = sampleConfig(true);
 if (new URLSearchParams(location.search).has('archive-sets')) {
   roomConfig.controls.push(...[['chronology',5],['constellation',5],['command',10],['portal',10]].map(([id,n])=>({
@@ -76,6 +76,7 @@ const keepsakeGift = {
 };
 async function call(action, payload) {
   if (window.testOffline) throw Error('offline');
+  if (mode === 'riddles' && action === 'load') return { sealed: true, requiresRiddles: true };
   if (mode === 'completed' && action === 'load') {
     return { ...await backend(action,payload), path: { stage:3, complete:true, clues:{} } };
   }
@@ -234,7 +235,12 @@ if (previewOnly) {
         await by('Close panel').click();
         await by('Maintenance drawer').click();
         await page.locator('.er-drawer-tray .er-tool').waitFor();
-        assert(await page.locator('.er-scenery').isHidden(), 'Close-up should replace the main room');
+        assert(await page.locator('.er-scenery').isVisible(), 'Keep the main console visible behind the drawer insert');
+        assert(await page.locator('.er-scenery').evaluate(node=>node.inert), 'Background controls must not receive focus');
+        assert(await page.locator('.er-console-insert').evaluate(node=>{
+          const box=node.getBoundingClientRect();
+          return box.top>=0&&box.bottom<=innerHeight+1&&box.right<=innerWidth+1&&box.left>=0;
+        }), 'Console insert fits the viewport');
         assert(await page.evaluate(() => !document.querySelector('.er-scene-page').matches(':modal')), 'Close-ups must not be modal');
         await by('Examine the service fastener').click();
         await page.locator('.er-service-board .er-hardware-grid').first().waitFor();
@@ -873,7 +879,7 @@ if (previewOnly) {
                 window.fixtureVaultUnsealed=true;
                 return {data:{ok:true,content:{heading:'Test Storybook letter',letter:'Synthetic fixture only.'}}};
               }
-              if(name==='everlasting_signal') return {data:{server_time:window.fixturePremiereOpen?'2026-12-12T03:30:01Z':'2026-12-12T03:29:30Z'}};
+              if(name==='everlasting_signal') return {data:{server_time:window.fixturePremiereOpen?'2026-12-12T03:50:01Z':'2026-12-12T03:49:30Z'}};
               if(name==='ohana_room'&&new URLSearchParams(location.search).has('fixture-bridge')&&!window.fixturePremiereOpen)
                 return {data:{sealed:true,opensAt:'2026-12-15T00:00:00Z'}};
               if(name!=='ohana_room') return {data:{}};
@@ -929,7 +935,7 @@ if (previewOnly) {
         await page.getByRole('link',{name:'Follow File 626 to the premiere',exact:false}).tap();
         await report.getByText('STORYBOOK TRANSFER', {exact:false}).waitFor();
         await page.getByText('Server time synced',{exact:true}).waitFor();
-        assert.equal(await page.locator('[data-launch-time]').getAttribute('datetime'),'2026-12-12T03:30:00.000Z');
+        assert.equal(await page.locator('[data-launch-time]').getAttribute('datetime'),'2026-12-12T03:50:00.000Z');
         assert.equal(await page.locator('#ev-entry').isHidden(),true);
         assert.equal(await page.locator('[data-er-final-handoff]').count(),0);
         assert.doesNotMatch(await page.locator('main').innerText(),/FOR BUNNY ONLY|green envelope/i);

@@ -14,3 +14,11 @@
 .ohana-voice-extras button{flex:1;font-size:11px}
 body.ohana-in-movie .ohana-voice-dock{display:none}
 @media(max-width:560px){.ohana-voice-dock{right:8px;bottom:8px;width:min(235px,calc(100vw - 16px));padding:8px 9px;font-size:11px}.ohana-voice-dock button{padding:6px 7px;min-height:32px}.ohana-voice-title small{max-width:103px}}
+
+/* Chapter audio lives with its story, and never floats over the console. */
+body:has(.ohana-chapter-narration,.er,.ev)>.ohana-voice-dock{display:none}
+.ohana-voice-dock.ohana-voice-dock-inline{position:static;width:min(100%,360px);margin-top:.4rem;box-shadow:none;z-index:auto}
+.ohana-chapter-narration{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem .9rem}
+.ohana-chapter-narration button{min-height:44px}
+.ohana-chapter-narration [data-chapter-voice-status]{font-size:.85rem}
+.ohana-chapter-narration [data-chapter-voice-status]:empty{display:none}

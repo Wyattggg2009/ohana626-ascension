@@ -28,7 +28,8 @@ export function finaleLetter(text) {
 export function shell(preview) {
   return `<main class="er er--boot" aria-label="Project Everlasting control room">
     <div class="er-scenery">
-      <header class="er-rail er-cinema-rail"><div class="er-brand"><span class="er-brand-mark" aria-hidden="true">✿</span><span><strong>OHANA-626</strong><small>// EVERLASTING PREMIERE</small></span></div><nav class="er-cinema-nav" aria-label="Facility navigation"><button type="button" data-er="close" aria-current="page">Command</button><button type="button" data-er="service" data-er-destinations disabled aria-label="Access chambers">Chambers <small data-er-access>LOCKED</small></button><button type="button" data-er="archive" aria-label="Open record archive">Endings</button></nav><span class="er-rail-right"><span>${preview ? 'DIRECTOR / REHEARSAL' : 'BUNNY / FACILITY 626'}<small>DECEMBER 14 · PREMIERE</small></span></span></header>
+      <header class="er-rail er-cinema-rail"><div class="er-brand"><span class="er-brand-mark" aria-hidden="true">✿</span><span><strong>OHANA-626</strong><small>// EVERLASTING PREMIERE</small></span></div><nav class="er-cinema-nav" aria-label="Facility navigation"><button type="button" data-er="close" aria-current="page">Command</button><button type="button" data-er="service" data-er-destinations disabled aria-label="Access chambers">Chambers <small data-er-access>LOCKED</small></button><button type="button" data-er="archive" aria-label="Open record archive">Endings</button></nav><span class="er-rail-right"><span>${preview ? 'DIRECTOR / REHEARSAL' : 'BUNNY / FACILITY 626'}<small>THE FINAL TRANSMISSION</small></span></span></header>
+      <p class="er-landscape-hint">↻ Turn your phone sideways for a wider console.</p>
       <div class="er-light-fixture" aria-hidden="true"><div class="er-tube"></div></div>
       <div class="er-station">
         <div class="er-aside">

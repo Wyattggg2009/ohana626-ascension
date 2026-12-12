@@ -11,8 +11,8 @@ import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
 import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=ending-reports-1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
-import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-1';
-import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=finale-copy-1';
+import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-2';
+import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=console-landscape-1';
 import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=finale-resume-1';
 import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=finale-resume-1';
 import { chamberAnchors } from './chamber-anchors.js?v=1';
@@ -51,6 +51,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const postcardCues = new WeakMap();
   const heardPages = new Set();
   let chamberStoryAnchors = new Map();
+  const consoleInserts = new Set(['prop', 'settings', 'archive', 'memories', 'share']);
   const roomSelections = new Map();
   let keepsakeDraft = '';
   let heardRoomIntro = false;
@@ -159,8 +160,11 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (!online) status('Offline · saved on this device');
     // No automatic speech on return, refresh or route remount. Start a new player's briefing only after a real gesture.
     firstVisit = !resuming && !save.value.history['voice-intro'];
-    if (!preview && firstVisit) setReadout('Please do not touch anything.', missingInventory.finding,
-      missingInventory.reference + ' / ' + missingInventory.receipt);
+    if (!preview && firstVisit) {
+      const greeting = config.decoration?.personalWelcome;
+      setReadout(greeting?.title || 'Please do not touch anything.', missingInventory.finding,
+        missingInventory.reference + ' / ' + missingInventory.receipt);
+    }
     bootTimer = setTimeout(() => room.classList.remove('er--boot'), motion() ? 0 : 1100);
     if (preview && finalePreview) {
       try {
@@ -335,7 +339,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const wasFinale = currentPanel === 'finale';
     haltAnimation();
     currentPanel = ''; currentSub = '';
-    room.classList.remove('er--detail');
+    room.classList.remove('er--detail', 'er--console-insert');
     get('.er-scenery').inert = false;
     if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
     returnFocus = null;
@@ -363,7 +367,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     currentPanel = name;
     currentSub = sub;
     room.classList.toggle('er--finale', name === 'finale');
-    dialog.className = 'er-layer er-game-scene er-scene-page' + (name === 'archive' ? ' er-archive' : '') + (name === 'finale' ? ' er-warm' : '');
+    const inset = consoleInserts.has(name);
+    room.classList.toggle('er--console-insert', inset);
+    dialog.className = 'er-layer er-game-scene er-scene-page' + (inset ? ' er-console-insert' : '') + (name === 'archive' ? ' er-archive' : '') + (name === 'finale' ? ' er-warm' : '');
     dialog.dataset.scene = name;
     dialog.dataset.object = sub;
     title.textContent = heading;
@@ -377,7 +383,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       room.classList.add('er--detail');
       get('.er-scenery').inert = true;
     }
-    if (!samePanel) { dialog.scrollTop = 0; window.scrollTo(0,0); title.focus({preventScroll:true}); }
+    if (!samePanel) { dialog.scrollTop = 0; if (!inset) window.scrollTo(0,0); title.focus({preventScroll:true}); }
     setCaption(captionText);
     return body;
   }
@@ -548,23 +554,26 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }[source] || '';
     if (source === 'drawer') clue += '<p class="er-micro">Select the screwdriver to examine the service fastener.</p>';
     layer('prop', words[0], '<div class="er-object-view">' + artwork + '<section class="er-object-info"><p class="er-micro">FACILITY INSPECTION / ' + html(source) + '</p><h3>' + html(words[0]) + '</h3><p>' + html(words[1]) + '</p>' +
+      (source === 'monitor' && config.decoration?.personalWelcome?.text ? '<p>' + html(config.decoration.personalWelcome.text) + '</p>' : '') +
       (observation ? '<p class="er-micro">' + html(observation) + '</p>' : '') + clue + '</section></div>', source);
   }
 
   function chamberSignature(id, compact = false) {
+    const personal = config.decoration?.personalChambers?.[id];
     const themes = chamberStoryAnchors.get(id);
-    if (!themes?.length) return '';
-    const label = compact ? themes[0] : themes.join(' · ');
+    if (!personal?.title && !themes?.length) return '';
+    const label = personal?.title || (compact ? themes[0] : themes.join(' · '));
     return compact
       ? '<span class="er-chamber-signature" aria-hidden="true"><i>✦</i>' + html(label) + '</span>'
       : '<aside class="er-chamber-placard" aria-label="Personal theme"><span aria-hidden="true">✦</span><div>' +
-          '<small>MEMORY THEMES IN THIS ROOM</small><strong>' + html(label) + '</strong></div></aside>';
+          '<small>' + (personal?.title ? 'BUNNY’S ROOM NOTES' : 'MEMORY THEMES IN THIS ROOM') + '</small><strong>' + html(label) + '</strong>' +
+          (personal?.text ? '<p>' + html(personal.text) + '</p>' : '') + '</div></aside>';
   }
 
   function service() {
     if (!save.value.room.open) { inspect('screw'); return; }
     const progress=sectionProgress(registry,config.controls,found(),Boolean(path?.complete));
-    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + ' er-chamber-card' + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"' + (chamberStoryAnchors.has(id) ? ' aria-description="Memory theme: ' + html(chamberStoryAnchors.get(id)[0]) + '"' : '') + '><span class="er-hardware-face" aria-hidden="true">' + (archiveSet(skin, true) || roomArt(skin) || hardwareArt(id)) + '</span><b>' + html(label) + '</b>' + chamberSignature(id, true) + (progress.chambers[id] ? progressMarkup('chambers',id,progress) : '') + '</button>';
+    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + ' er-chamber-card' + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"' + (chamberStoryAnchors.has(id) ? ' aria-description="Memory theme: ' + html((config.decoration?.personalChambers?.[id]?.title || chamberStoryAnchors.get(id)[0])) + '"' : '') + '><span class="er-hardware-face" aria-hidden="true">' + (archiveSet(skin, true) || roomArt(skin) || hardwareArt(id)) + '</span><b>' + html(label) + '</b>' + chamberSignature(id, true) + (progress.chambers[id] ? progressMarkup('chambers',id,progress) : '') + '</button>';
     layer('service', 'Access chambers and destinations', '<div class="er-cinema-facility"><aside class="er-cinema-left"><div class="er-cinema-paper"><b>DESTINATIONS</b><p>☑ Explore<br>☐ Solve<br>☐ Collect<br>☐ Uncover<br>☐ Repeat...</p><small>FACILITY 626 / FIELD NOTES</small></div><div class="er-cinema-barcode" aria-hidden="true"></div><small class="er-cinema-tag">CLEARANCE 626–A</small><button type="button" class="er-cinema-prop" data-er="inspect" data-source="note" aria-label="Read field notes"><i></i>Maintenance log</button></aside><div class="er-service-board"><div class="er-board-rail"><span>OHANA NETWORK / DESTINATION MATRIX</span><i></i><span>ACCESS GRANTED</span></div>' + progressOverview() + '<div class="er-section-heading"><p class="er-micro">Local circuits</p>'+progressMarkup('groups','local',progress)+'</div><div class="er-hardware-grid">' +
       [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
          .map(([label, id]) => hardware(label, id, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism')).join('') +
@@ -691,7 +700,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       ranges.map(([id, title]) => labelled(title, '<input data-er-setting="' + id + '" type="range" min="0" max="1" step="0.05" value="' + preferences[id] + '">')).join('') +
       switches.map(([id, title]) => labelled(title, '<input data-er-setting="' + id + '" type="checkbox" ' + (preferences[id] ? 'checked' : '') + '>')).join('') +
       selects.map(([id, title, options]) => labelled(title, '<select data-er-setting="' + id + '">' + options.map(([value, text]) => '<option value="' + value + '" ' + (preferences[id] === value ? 'selected' : '') + '>' + text + '</option>').join('') + '</select>')).join('') +
-      '</div><div class="er-actions">' + action('Toggle fullscreen', 'fullscreen') + action('Restart current puzzle', 'reset') +
+      '</div><div class="er-actions">' + action('Fullscreen / landscape', 'fullscreen') + action('Restart current puzzle', 'reset') +
       '<a href="' + html(exit) + '" class="er-button" data-er="exit">' + (preview ? 'Director command' : 'Exit to OHANA dashboard') +
       '</a></div><p data-er-settings-status role="status"></p>');
     playReaction('settings', { priority: 2 });
@@ -1078,7 +1087,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const line = body.querySelector('[data-er-settings-status]');
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else if (room.requestFullscreen) await room.requestFullscreen();
+      else if (room.requestFullscreen) {
+        await room.requestFullscreen();
+        if (matchMedia('(pointer: coarse)').matches && typeof screen.orientation?.lock==='function') {
+          await screen.orientation.lock('landscape').catch(()=>{});
+        }
+      }
       else if (line) line.textContent = 'This browser does not offer fullscreen for this room.';
     } catch { if (line) line.textContent = 'Fullscreen could not start.'; }
   }

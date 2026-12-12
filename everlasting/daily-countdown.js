@@ -1,4 +1,4 @@
-import { premiereDayStart, premiereDate } from './ui.js?v=premiere-night2-riddles';
+import { premiereDayStart, premiereDate } from './ui.js?v=premiere-night3';
 
 // Spoiler-free countdown art. This is presentation only, not release authorization.
 const phases=[

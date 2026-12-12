@@ -1,12 +1,12 @@
 import { handoffMarkup } from './everlasting/handoff.js?v=1';
-import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=premiere-night2-riddles';
-import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=premiere-night2-riddles';
+import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=premiere-night3';
+import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=premiere-night3';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=secret-1';
 import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
 import { EASY_BOLTS } from './easy-bolts.js';
 import { BOLT_LEVELS, makeBolt } from './bolt-difficulty.js';
-import { initVoicePlayer } from './voice-player.js?v=post-voice-1';
+import { initVoicePlayer } from './voice-player.js?v=chapter-voice-2';
 import { ZONES, CHAPTERS, zoneFor, chapterFor, portalMap, worldHero, chapterStory, branchEcho, conclusion, bonusPanel, directorForm, finalLetterForm, miniPattern } from './worlds.js';
 import { mountLiveFinale, unmountLiveFinale } from './finale-live.js';
 import { configureLiveShare, renderLiveShare, refreshLiveShare, handleLiveShare, notifyLiveRoute, shutdownLiveShare, watchCard } from './live-share.js?v=watch-together2';
@@ -51,6 +51,7 @@ const difficulty=()=>BOLT_LEVELS.some(x=>x.id===snapshot?.bolt_difficulty)?snaps
 const difficultyName=()=>BOLT_LEVELS.find(x=>x.id===difficulty())?.label||'Easy';
 function shell(content,here=''){document.body.classList.remove('ohana-auth-screen');const admin=role()==='admin',links=admin?[['/admin','⌂ CONTROL'],['/world-editor/1','✎ STORY EDITOR'],['/director/1','✦ PREVIEW'],['/everlasting/command','◇ EVERLASTING']]:[['/dashboard','⌂ HOME'],['/worlds','✧ WORLDS'],['/cases','◇ CHAPTERS'],['/board','◈ COLLECTIBLES'],['/vault','♡ STORYBOOK'],['/everlasting','◇ PREMIERE']];
  root.innerHTML='<div class="shell"><header class="top"><a class="identity" href="#'+(admin?'/admin':'/dashboard')+'"><img alt="" src="emblem.svg"><span>PROJECT OHANA-626<small>THE ENCHANTED MULTIVERSE / 2026</small></span></a><nav class="top-nav">'+links.map(([u,t])=>'<a class="nav-pill '+(here===u?'active':'')+'" href="#'+u+'">'+t+'</a>').join('')+'<a class="nav-pill" href="training.html">◉ TRAINING</a><button class="tiny" data-act="logout">EXIT</button></nav></header>'+toast()+(!prepared()?'<div class="warning"><strong>DIRECTOR SETUP REQUIRED:</strong> the November 25–December 14 database migration has not been run yet. The 20-day puzzle answers cannot be checked until Wyatt updates Supabase. The training simulator still works. <a href="training.html">Open training ↗</a></div>':'')+'<main>'+content+'</main><footer>20 MAGICAL ADVENTURES / NOV 25 – DEC 14 / MADE BY WYATT FOR BUNNY ♡<br>Built by Goldtide 14</footer></div>';
+ window.OHANA_VOICE?.attachDock(root.querySelector('[data-chapter-voice-dock]'));
  root.querySelector('.shell')?.classList.toggle('ohana-player-shell',!admin);
  if(!admin&&here==='/dashboard')root.querySelector('.shell')?.classList.add('ohana-home');
  const countdown=root.querySelector('[data-premiere-countdown]');
@@ -110,11 +111,14 @@ function casePage(day,dir=false){
  const locks=(EASY_BOLTS[day]||m.locks).map((_,i)=>{
     const x=makeBolt(day,i+1,difficulty())||m.locks[i];
    const gate=i+1,open=level===i&&!done&&!dir,complete=level>=gate&&!dir;
-   return '<article class="lock '+(open?'ready':complete?'done':'')+'"><div class="kicker">ARCHIVE SEAL '+pad(gate)+' · '+e(difficultyName())+' / '+(complete?'RESTORED':open?'READY':'WAITING')+'</div><h3>'+e(x.title)+'</h3><p>'+e(x.prompt)+'</p><div class="links">'+x.sources.map(v=>'<a href="#/'+(dir?'director/evidence':'evidence')+'/'+m.id+'/'+v+'">'+e(typeName(v))+' ↗</a>').join('')+'</div>'+(open?'<form id="bolt-form" data-day="'+m.id+'" data-gate="'+gate+'"><label class="field-label">'+e(x.format)+'</label>'+(x.instructions?'<p class="bolt-instructions">'+e(x.instructions)+'</p>':'')+(x.options?'<div class="bolt-choices" role="radiogroup" aria-label="Choose your answer">'+x.options.map(option=>'<label class="bolt-option"><input type="radio" name="guess" value="'+e(option)+'" required><span>'+e(option)+'</span></label>').join('')+'</div>':'<input class="field" name="guess" required autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="75" placeholder="'+e(x.placeholder||'Your answer')+'">')+'<button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>RESTORE SEAL '+gate+' ↗</button></form>':complete?'<div class="success">✓ ARCHIVE SEAL RESTORED</div>':'<p class="muted">Restore the earlier seal first.</p>')+'</article>';
+   const personalTitle=!dir&&snapshot?.storybook_seal_titles?.[day-1]?.[i];
+   return '<article class="lock '+(open?'ready':complete?'done':'')+'"><div class="kicker">ARCHIVE SEAL '+pad(gate)+' · '+e(difficultyName())+' / '+(complete?'RESTORED':open?'READY':'WAITING')+'</div><h3>'+e(personalTitle||x.title)+'</h3>'+(personalTitle?'<p class="muted">Original clue: '+e(x.title)+'</p>':'')+'<p>'+e(x.prompt)+'</p><div class="links">'+x.sources.map(v=>'<a href="#/'+(dir?'director/evidence':'evidence')+'/'+m.id+'/'+v+'">'+e(typeName(v))+' ↗</a>').join('')+'</div>'+(open?'<form id="bolt-form" data-day="'+m.id+'" data-gate="'+gate+'"><label class="field-label">'+e(x.format)+'</label>'+(x.instructions?'<p class="bolt-instructions">'+e(x.instructions)+'</p>':'')+(x.options?'<div class="bolt-choices" role="radiogroup" aria-label="Choose your answer">'+x.options.map(option=>'<label class="bolt-option"><input type="radio" name="guess" value="'+e(option)+'" required><span>'+e(option)+'</span></label>').join('')+'</div>':'<input class="field" name="guess" required autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="75" placeholder="'+e(x.placeholder||'Your answer')+'">')+'<button class="cta" type="submit" '+(!prepared()?'disabled':'')+'>RESTORE SEAL '+gate+' ↗</button></form>':complete?'<div class="success">✓ ARCHIVE SEAL RESTORED</div>':'<p class="muted">Restore the earlier seal first.</p>')+'</article>';
  }).join('');
  const body='<div class="content">'+(dir?'<div class="warning">DIRECTOR READ-ONLY CHAPTER PREVIEW. Bella’s puzzle answers and progress are not changed.</div>':'')
  +'<div class="breadcrumbs"><a href="#/'+(dir?'admin':'worlds')+'">← '+(dir?'DIRECTOR DECK':'MAGICAL WORLD MAP')+'</a><span class="kicker">CHAPTER '+pad(m.id)+' / '+e(m.dateLabel)+'</span></div>'
  +worldHero(day,{director:dir})
+ +(!dir?'<section class="sheet ohana-chapter-narration" aria-label="Chapter narration"><button type="button" class="secondary" data-act="voice-chapter" data-day="'+day+'">▶ Play Wyatt’s narration</button><span data-chapter-voice-status aria-live="polite"></span><details><summary>More audio controls</summary><div data-chapter-voice-dock></div></details></section>':'')
+ +(!dir&&typeof snapshot?.storybook_notes?.[day-1]==='string'?'<aside class="sheet"><div class="kicker">A NOTE FOR BUNNY · NOT A PUZZLE CLUE</div><p>'+e(snapshot.storybook_notes[day-1])+'</p></aside>':'')
  +chapterStory(day,rec,{director:dir})+(!dir?branchEcho(day,rec):'')
  +(rec?.error?'<div class="warning">PRIVATE STORY NOT AVAILABLE: '+e(rec.error)+' — Wyatt needs to install the Supabase Enchanted Multiverse SQL.</div>':'')
  +'<div class="section-title"><span>01 / SEARCH THE LOST ARCHIVE</span><small class="muted">FIVE CLASSIFIED RECORD ROOMS</small></div>'
@@ -197,7 +201,7 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=premiere-night2-riddles').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=premiere-night3').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
   eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,storyComplete:MISSIONS.every(m=>solved(m.id)),rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
@@ -271,7 +275,7 @@ async function submit(form){if(form.id==='login-form'){selected=form.elements.ag
  }
  if(form.id==='vault-form'){if(!prepared())throw Error('Supabase migration required.');const res=await rpc('ohana_vault',{p_key:form.elements.key.value});if(!res.ok){alertMsg(res.message||'Incorrect memory phrase.',true);render();return}vaultContent=res.content;snapshot.profile.vault_unlocked=true;alertMsg('STORYBOOK UNSEALED. THE FEDERATION HAS FILED YOUR REPORT.');render();root.querySelector('[data-oh-handoff-title]')?.focus();return}
 }
-async function click(btn){const action=btn.dataset.act;if(action==='logout'){window.OHANA_VOICE?.stop();await shutdownLiveShare().catch(()=>{});const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;eventUnmount?.();eventUnmount=null;eventRoute='';snapshot=null;worldCache={};miniSession=null;hintText={};go('/login');login();return}
+async function click(btn){const action=btn.dataset.act;if(action==='voice-chapter'){window.OHANA_VOICE?.chapterToggle(Number(btn.dataset.day));return}if(action==='logout'){window.OHANA_VOICE?.stop();await shutdownLiveShare().catch(()=>{});const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;eventUnmount?.();eventUnmount=null;eventRoute='';snapshot=null;worldCache={};miniSession=null;hintText={};go('/login');login();return}
  if(action==='movie-begin'){
   const path=url();
   const preview=path==='/legacy-finale-rehearsal';
