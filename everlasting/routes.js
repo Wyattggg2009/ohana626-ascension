@@ -1,4 +1,4 @@
-import { mountTeaser } from './teaser.js?v=premiere-night4';
+import { mountTeaser } from './teaser.js?v=dec12';
 import { mountProgress } from './progress.js?v=admin-signout-1';
 import { eventSignIn } from './entry.js';
 import { noticePage } from './event.js?v=storybook-1';
