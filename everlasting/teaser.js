@@ -1,7 +1,7 @@
 import { handoffMarkup } from './handoff.js?v=1';
-import { countdownMarkup, mountCountdown, anniversarySignal } from './countdown.js?v=premiere-night1';
-import { mountDailyCountdown } from './daily-countdown.js?v=premiere-night1';
-import { stationHeader, premiereDate, easternTime, launchDefault } from './ui.js?v=premiere-night1';
+import { countdownMarkup, mountCountdown, anniversarySignal } from './countdown.js?v=premiere-night2';
+import { mountDailyCountdown } from './daily-countdown.js?v=premiere-night2';
+import { stationHeader, premiereDate, easternTime, launchDefault } from './ui.js?v=premiere-night2';
 import { eventSignIn } from './entry.js';
 
 export function mountTeaser(host,{getStatus,signedIn,director,storyComplete=false}){
