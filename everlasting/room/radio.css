@@ -1,0 +1,146 @@
+/* A two-wing, brass-edged radio desk. All pull-outs stay inside their mounting rails. */
+.er .tide .bank{position:relative;grid-template-columns:100%;grid-template-rows:23% minmax(0,1fr)}
+.er .tide .bank .bays{grid-area:2/1}
+.er .tide .bank .rail{grid-area:1/1}
+.er .tide .bank:has(.rx-wing:not([hidden])) .bays{visibility:hidden}
+.er .tide .rx-rivet{position:absolute;height:11px;width:11px;border-radius:50%;border:1px solid #223033;background:linear-gradient(-45deg,#b6b8a7 40%,#293738 45% 56%,#abb5ac 60%);box-shadow:0 1px 2px #000}
+.rx-rivet.tl,.rx-rivet.tr{top:10px}.rx-rivet.bl,.rx-rivet.br{bottom:10px}
+.rx-rivet.tl,.rx-rivet.bl{left:10px}.rx-rivet.tr,.rx-rivet.br{right:10px}
+.er .tide .core{position:relative}
+.er .tide .core small:last-child{letter-spacing:.24em;text-shadow:0 1px #c8c8ad}
+.er .tide .meter .current{background:#ffce62;box-shadow:0 0 8px #ffb148}
+.er .tide .tube.livecity:before{content:none}
+.er .tide .tube .rx-harbor{position:absolute;bottom:0;left:0;width:100%;height:42%;transition:opacity .25s;opacity:.94}
+.er .tide .tube .rx-ferry{animation:rx-sail 25s linear infinite}
+@keyframes rx-sail{from{translate:-28px 0}to{translate:218px 0}}
+.er .tide .tube{padding:3% 3% 12%;align-content:center;gap:4%;background:radial-gradient(ellipse at 50% 100%,#247071,#0d3239 63%,#06191c)}
+.er .tide .tube strong{font-size:clamp(14px,2vw,32px);text-wrap:balance}
+.er .tide .tube::after{position:absolute;content:"";inset:0;background:linear-gradient(125deg,#cdebec14,transparent 32%),repeating-linear-gradient(#09161735 0 1px,transparent 1px 3px);pointer-events:none;box-shadow:inset 0 0 18px #020e13}
+.er .tide .tube:not(.er-screen--record)>:not(svg):not(canvas){z-index:1}
+.er .tide .tube [data-er-kicker]{color:#8bc1bb;font-size:.77em}
+.er .tide .tube [data-er-readout]{color:#ffebaa;text-shadow:0 0 5px #ebca6c90;font-size:max(10px,.9em)}
+.er .tide.uv .paper,.er .rx-manual .rx-face button{transition:color .3s,background .3s}
+.er .tide.uv .paper,.er .tide.uv .rx-manual .rx-face button{color:#e0ceff;background:radial-gradient(#7740ca,#2a1c4a);text-shadow:0 0 7px #dfc3ff}
+.er .tide .rx-tool{width:79%;max-height:60%}
+.er .rx-tool svg,.er .rx-face svg{display:block;width:100%;max-height:100%}
+.er .tide .rx-ghost{position:fixed;z-index:99;width:110px;left:0;top:0;pointer-events:none;filter:drop-shadow(0 4px 4px #0009)}
+.rx-wing.rx-drag{opacity:.1}
+.er .tide .bay[data-er=kit] b{width:65%;height:1.5em;text-shadow:none;color:#ffca6e;background:linear-gradient(126deg,#87dff340 22%,#e5fdff99 22% 29%,#87dff330 30% 41%,#e5fdff70 42% 45%,#7be4ed20 46%);border:2px solid #90b3b4;display:grid;place-items:center}
+.er .tide .bay[data-er=turn].out{opacity:.3}
+.er .tide .bay[data-source=wire] b{background:radial-gradient(circle,#ffcd66 58%,transparent 62%) left/21% 100% no-repeat,radial-gradient(circle,#69d2ed 58%,transparent 62%) 33%/21% 100% no-repeat,radial-gradient(circle,#80e9a6 58%,transparent 62%) 66%/21% 100% no-repeat,radial-gradient(circle,#ff8f98 58%,transparent 62%) right/21% 100% no-repeat;width:70%}
+.er .tide .service [data-er-service]{padding:6px;min-height:44px;letter-spacing:normal}
+.er .tide .rx-wing{position:relative;grid-area:2/1;align-self:stretch;z-index:2;min-height:0;min-width:0;padding:4px;border:3px solid #142224;border-radius:7px;background:linear-gradient(135deg,#354a50,#172d30);box-shadow:inset 0 1px #bdd3c1,0 3px #d2d6c0;animation:rx-slide .26s cubic-bezier(.22,.69,.38,1.25)}
+@keyframes rx-slide{from{clip-path:inset(95% 0 0);translate:0 7%}to{clip-path:inset(-5%);translate:0 0}}
+.er .rx-panel{height:100%;display:grid;grid-template-rows:clamp(39px,6.7dvh,62px) minmax(0,1fr);gap:5px;font-size:clamp(11px,1.48vw,19px);color:#d4e4d6}
+.er .rx-head{display:flex;justify-content:space-between;align-items:center;padding:0 0 0 6%;text-transform:uppercase;letter-spacing:.11em}
+.er .tide .rx-head button{height:100%;width:clamp(40px,5.7vw,75px);font-size:1.55em;background:linear-gradient(#a85736,#663327);border-radius:4px}
+.er .rx-face,.er .rx-controls{display:grid;gap:clamp(8px,2.7vmin,14px);min-height:0;min-width:0}
+.er .rx-face{padding:1.8% 1.8% 3%;background:#0b181b8a;border-radius:4px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.er .rx-controls{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.er .tide .rx-face button{letter-spacing:.01em;font:inherit;min-width:0;min-height:0;overflow:hidden}
+.er .tide .rx-face button:active,.er .tide .rx-face button[aria-pressed=true]{background:#236260;box-shadow:inset 0 3px 6px #0007,0 1px #809990}
+.er .rx-tools button{display:grid;place-items:center;grid-template-rows:minmax(0,1fr) auto;padding:4px!important;touch-action:none;user-select:none}
+.er .rx-tools button i{width:65%;height:46%;border:2px solid #e2d7a9;border-radius:2px;background:linear-gradient(90deg,#d77536 32%,#182227 32%);position:relative}
+.er .rx-tools button i:before{content:"+";position:absolute;left:4%;top:50%;translate:0 -50%;color:#fff}
+.er .rx-tools button i:after{content:"";position:absolute;width:6%;height:60%;right:-9%;top:20%;background:#fff5c7}
+.er .rx-bits .rx-face{grid-template-columns:repeat(4,1fr)}
+.er .rx-bits .rx-face button{display:grid;grid-template-rows:1fr auto;justify-items:center;gap:7%;padding:20% 0!important;touch-action:none}
+.er .rx-bits .rx-face i{height:100%;width:57%;background:#102023;border-radius:10px;box-shadow:inset 0 3px 7px #000}
+.er .rx-bits .rx-face i:before{content:"";display:block;height:44%;transform:translateY(125%);border-radius:4px;background:linear-gradient(#d0d4c4,#72796d 45%,#b7bdb2 55%,#999e90);box-shadow:0 3px 4px #0009}
+.er .rx-bits .rx-face [aria-pressed=true] i:before{transform:none;background:linear-gradient(#ccffd3,#39ccac);box-shadow:0 0 9px #66d8b4}
+.er .rx-dial .rx-face,.er .rx-keys .rx-face,.er .rx-ticket .rx-face{grid-template:1fr 25%/1fr}
+.er .rx-wheel{display:grid;grid-template-rows:1fr .94fr 1fr;align-items:stretch;min-height:0;text-align:center;background:#111a1b;border-radius:5px}
+.er .rx-wheel b{display:grid;place-items:center;color:#ffd07a;font-size:1.65em;text-shadow:0 0 8px #ffaf4180}
+.er .tide .rx-wheel button{font-size:1.6em}
+.er .rx-keypad .rx-face,.er .rx-phone .rx-face,.er .rx-grid .rx-face,.er .rx-kit .rx-face{grid-template-columns:repeat(3,minmax(0,1fr))}
+.er .rx-keypad strong,.er .rx-phone strong{font-size:1.38em;letter-spacing:.18em;color:#ffdda1}
+.er .tide :is(.rx-keypad,.rx-phone) .rx-face button{background:linear-gradient(#e0dfc7,#b7baa7);color:#101b23;font-size:1.33em}
+.er .tide :is(.rx-keypad,.rx-phone) .rx-face button:is(:last-child,:nth-child(10)){background:linear-gradient(#8a5035,#673b2a);color:#ffdfbf;font-size:.92em}
+.er .tide :is(.rx-keypad,.rx-phone) .rx-face button:last-child{background:linear-gradient(#478575,#296259);color:#f5ffe8}
+.er .rx-wire .rx-face i,.er .rx-glass [data-task=bell] i{display:block;border-radius:50%;height:55%;max-width:75%;aspect-ratio:1;margin:0 auto 4%;background:radial-gradient(circle at 35% 22%,white 0%,var(--lamp,#ffd178) 24%,#0003 115%);box-shadow:0 0 0 3px #0e171e,0 3px 4px #0008}
+.er .rx-glass .rx-face,.er .rx-lock .rx-face{grid-template-rows:1fr 30%}
+.er .rx-glass [data-task=pane],.er .rx-lock [data-task=open][data-value=glass]{grid-column:1/-1}
+.er .tide .rx-glass [data-task=pane]{position:relative;background:repeating-linear-gradient(126deg,#28506466 0 12%,#c4f5ef66 12% 16%,#39778b44 16% 22%),#224351;border:2px solid #84c2ce;color:#e0faff}
+.er .rx-glass [data-task=pane] i{display:block;position:relative;width:32%;height:16%;margin:0 auto 7%;background:#ffce72;border-radius:5px}
+.er .rx-glass [data-task=pane] i:before{content:"";position:absolute;left:-26%;bottom:-60%;background:#233944;border:.28em solid #ffce72;border-radius:100%;height:120%;aspect-ratio:1}
+.er .rx-glass [data-task=pane] i:after{content:"";position:absolute;right:7%;top:60%;height:110%;width:25%;background:#ffce72}
+.er .rx-lock i{display:block;color:#82ffce;font:normal 2.4em/1.2 var(--mono)}
+.er .rx-lift .rx-face{grid-template:1fr 24% 24%/1fr}
+.er .tide .rx-lift [data-task=ride]{position:relative;overflow:hidden;width:100%;background:#071720}
+.er .rx-lift [data-task=ride] svg{position:absolute;inset:0;width:100%;height:100%}
+.er .rx-lift [data-task=ride] span{position:absolute;inset:auto 0 0;background:#04121acc;color:#fff;padding:3% 2%}
+.er .rx-lift [data-task=ride]:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 3px #a1a69266}
+.er .tide .rx-lift .rx-controls:first-of-type button{font-size:1.35em}
+.er .rx-keys .rx-keys{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.er .tide .rx-keys .rx-keys button{border-radius:0 0 4px 4px;background:linear-gradient(#bdb8a0,#f5efdb 55%);color:#192328;display:flex;align-items:end;justify-content:center;padding-bottom:15%}
+.er .tide .rx-keys .rx-keys button:active{background:#9ee4ce}
+.er .rx-grid .rx-face i{display:block;width:50%;height:50%;background:#253336;margin:auto;border:1px solid #182528;box-shadow:inset 0 1px 5px #0008}
+.er .rx-grid [aria-pressed=true] i{background:#ffdd8a;box-shadow:0 0 10px #ffcf6b}
+.er .rx-manual .rx-face{display:block}
+.er .tide .rx-manual button[data-task=shut]:not(.rx-head button),.er .tide .rx-ticket button[data-task=flipcard]{background:#fff0c3;color:#3a2818;width:100%;height:100%;line-height:1.5;font-size:1.12em}
+.er .rx-pattern{display:grid;grid-template-columns:repeat(3,1fr);margin:2% auto;width:min(37%,12dvh);gap:3px}
+.er .rx-pattern i{border:1px solid #3f3021;aspect-ratio:1}
+.er .rx-pattern .lit-1{background:#3f3021}
+.er .rx-ticket button[data-task=flipcard]{animation:rx-feed .5s steps(8) both}
+@keyframes rx-feed{from{clip-path:inset(0 0 95% 0)}to{clip-path:inset(0)}}
+.er .tide [data-er-caption]:not(:empty){bottom:0;left:2%;width:96%;font-size:clamp(11px,2.8vmin,17px);padding:3px 6px;border-radius:4px 4px 0 0}
+.er .tide [data-er=turn]{touch-action:manipulation}
+.er .tide .bay [data-er=turn].out{pointer-events:none}
+@media(max-height:360px) and (orientation:landscape){
+ .er .tide .bank:has(.rx-wing:not([hidden])) .rail{visibility:hidden}
+ .er .tide .bank .rx-wing{grid-row:1/-1}
+ .er .tide .tube{padding-bottom:9%}
+}
+@media(orientation:portrait){
+ .er .tide .bank{grid-template-rows:56px minmax(0,1fr)}
+ .er .tide .rx-wing{grid-column:1}
+ .er .tide .rx-tools .rx-face,.er .tide .rx-glass .rx-face,.er .tide .rx-lock .rx-face{display:flex;flex-direction:column}
+ .er .tide :is(.rx-tools,.rx-glass,.rx-lock) .rx-face button{flex:1}
+ .er .tide .rx-kit .rx-face{grid-template-columns:1fr 1fr}
+ .er .tide .rx-face{font-size:clamp(10px,2.85vw,14px)}
+ .er .tide .rx-switches{gap:3px}
+ .er .rx-bits .rx-face{grid-template-columns:repeat(2,1fr)}
+ .er .tide .rx-head{font-size:10px}
+ .er .tide .rx-keys .rx-keys{grid-template-columns:repeat(3,1fr)}
+ .er .tide .rx-controls{gap:3px}
+ .er .tide .rx-face .rx-controls button{font-size:10px}
+ .er .tide .tube .rx-harbor{height:30%}
+}
+@media(prefers-reduced-motion:reduce){.er .rx-ferry,.er .rx-wing,.er .rx-ticket button{animation:none!important}}
+.er[data-motion=reduce] :is(.rx-ferry,.rx-wing,.rx-ticket button){animation:none!important}
+
+.er .tide .rx-keypad .rx-face,.er .tide .rx-phone .rx-face{column-gap:12px}
+.er .tide .rx-glass [data-task=key] svg{max-height:60%}
+.er .tide .rx-bits .rx-face,.er .tide .rx-wire .rx-face,.er .tide .rx-tools .rx-face{gap:12px}
+.er .tide .rx-dial .rx-controls{column-gap:12px}
+.er .tide .rx-head{overflow-wrap:anywhere}
+.er .tide .rx-face button{line-height:1.15}
+.er .tide .rx-ticket .rx-face [data-task=flipcard]{line-height:1.32}
+.er .tide .rx-face [data-task=shut]{padding:2%}
+.er .tide .rx-wheel button{touch-action:manipulation}
+.er .tide .meter .current{animation:rx-spark 1s 2 alternate}
+@keyframes rx-spark{50%{box-shadow:0 0 16px 4px #ffd367}}
+@media(max-height:450px) and (orientation:landscape){
+ .er .tide .bank:has(.rx-wing:is([data-box=phone],[data-box=keypad],[data-box=dial],[data-box=lift],[data-box=kit])) .rail{visibility:hidden}
+ .er .tide .bank .rx-wing:is([data-box=phone],[data-box=keypad],[data-box=dial],[data-box=lift],[data-box=kit]){grid-row:1/-1}
+ .er .tide .rx-face{gap:12px}
+}
+@media(max-width:640px) and (orientation:landscape){
+ .er .tide .rx-kit .rx-face{gap:6px;font-size:9px}
+ .er .tide .rx-keys .rx-keys{grid-template-columns:repeat(3,1fr)}
+ .er .tide .rx-bits .rx-face{grid-template-columns:repeat(2,1fr)}
+ .er .tide .rx-ticket .rx-face button{font-size:11px}
+ .er .tide .rx-keypad .rx-face,.er .tide .rx-phone .rx-face{column-gap:9px}
+}
+@media(orientation:portrait){
+ .er .tide .rx-keypad .rx-face,.er .tide .rx-phone .rx-face,.er .tide .rx-dial .rx-controls{column-gap:6px}
+ .er .tide .rx-wheel button{font-size:1.55em}
+ .er .tide .rx-lift .rx-face{grid-template-rows:1fr 20% 20%}
+ .er .tide .rx-lift .rx-controls{gap:6px}
+}
+
+.er .tide .bank:has(.rx-wing.rx-drag) .bays{visibility:visible}
+.er .tide .rx-wing.rx-drag{opacity:.14}
+.er .tide .rx-ticket .rx-pattern{width:min(35%,11dvh)}
+.er .tide .rx-head button{touch-action:manipulation}
+.er[data-captions=large] .tide [data-er-caption]:not(:empty),.er[data-captions=largest] .tide [data-er-caption]:not(:empty){font-size:var(--caption-size)}

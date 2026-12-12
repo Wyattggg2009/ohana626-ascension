@@ -1,4 +1,6 @@
-import {paintSignal,desk,sync,bindDesk,tuneRecords,signalReport,sceneObjects} from './tide.js?v=1';
+import {radioDesk} from './radio.js?v=harbor1';
+import {transmissions, sideRoutes, drawRadio} from './radio-stories.js?v=harbor1';
+import {paintSignal,desk,sync,bindDesk,tuneRecords,signalReport,sceneObjects} from './tide.js?v=harbor1';
 import { missingInventory } from '../handoff.js?v=1';
 import { nextFieldNote, fieldNoteSpeech } from './field-notes.js?v=2';
 import { createGiftLink } from './gift-watch.js?v=2';
@@ -10,14 +12,14 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor as originalMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=ending-reports-1';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=harbor1';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-2';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=console-landscape-1';
 import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=finale-stage-2';
 import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=finale-stage-2';
 import { chamberAnchors } from './chamber-anchors.js?v=1';
-import { archiveSet, targets } from './archive-sets.js?v=tide1';
+import { archiveSet, targets } from './archive-sets.js?v=harbor1';
 import { endingReport } from './ending-report.js?v=2';
 import { originalOutcomeMarkup, relationshipMarkup, reportMarkup, reportVoiceLabel } from './ending-report-view.js?v=2';
 
@@ -48,7 +50,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   let gift, giftBusy = false, lastSignal = '', activeAudio = null, audioSerial = 0, audioTimer, animationFrame, monitorFrame, monitorEnding;
   const seenMemories = new Set();
   const visitedRooms = new Set();
-  let stageDesk,held=false,locked=false,quietTimer,guardTimer;
+  let radio,extras,stageDesk,held=false,locked=false,quietTimer,guardTimer;
   let postcardTimer, depthFrame, depthStage;
   const postcardCues = new WeakMap();
   const heardPages = new Set();
@@ -102,6 +104,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   const changePreferences = () => {
     room.classList.toggle('er--lite', preferences.graphics === 'light');
     room.dataset.motion = preferences.motion;
+    room.dataset.captions = preferences.captionSize;
     const sizes = { normal: '1rem', large: '1.2rem', largest: '1.4rem' };
     room.style.setProperty('--caption-size', sizes[preferences.captionSize]);
     setCaption(captionText);
@@ -158,6 +161,18 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     caption = get('[data-er-caption]');
     narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client), updateFinalScore);
     sound = new RoomSound(() => preferences);
+    extras=sideRoutes(registry,save);
+    radio=radioDesk(stageDesk,{
+      save,controls:config.controls,locked:()=>locked,read:setReadout,interact,marks,inspect,signal,reward,
+      room:mechanism,relay:()=>{lastSignal='';hintShown=false;relay()},memories,
+      progress:id=>sectionProgress(registry,config.controls,found(),!!path.complete).chambers[id]||{done:0,total:0},
+      tone:(kind,hz)=>sound.cue(kind,hz),
+      refit:()=>{
+        const current=save.value.room;
+        save.update({room:{...current,open:false,counts:{...current.counts,bolts:0,unlatched:0}}});
+        renderCounters();
+      }
+    });
 
     if(!preview) installGiftShare();
     changePreferences();
@@ -166,6 +181,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     // No automatic speech on return, refresh or route remount. Start a new player's briefing only after a real gesture.
     firstVisit = !resuming && !save.value.history['voice-intro'];
     if (locked) setReadout('Record saved','RESET ↖');
+    else if(!save.value.room.power)setReadout('Standby','Glass → fittings → power');
+    else if(save.value.room.open)setReadout('Hatch open','Lift • ready');
+    else if(save.value.room.counts.bolts)setReadout('One bolt left','SL–04');
     else if (!preview && firstVisit) {
       const greeting = config.decoration?.personalWelcome;
       setReadout(greeting?.title || 'Night shift', missingInventory.finding,
@@ -214,6 +232,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     return '<span class="er-section-progress" data-progress-kind="'+html(kind)+'" data-progress-key="'+html(key)+'"><span><b data-progress-value>'+p.done+' / '+p.total+'</b> <small>endings</small></span><progress aria-label="Endings completed" max="'+Math.max(1,p.total)+'" value="'+p.done+'"></progress></span>';
   }
   function updateSectionProgress() {
+    if(!room.querySelector('[data-progress-kind]'))return;
     const progress = sectionProgress(registry, config.controls, found(), Boolean(path?.complete));
     for (const el of room.querySelectorAll('[data-progress-kind]')) {
       const p = progress[el.dataset.progressKind]?.[el.dataset.progressKey] || {done:0,total:0};
@@ -240,6 +259,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     room.classList.toggle('er--unpowered', !panel.power);
     get('[data-er-screen]').dataset.live = String(panel.power);
     sync(stageDesk,panel,locked,count()+Number(Boolean(path?.complete)));
+    radio?.scene();
     updateSectionProgress();
   }
 
@@ -403,8 +423,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     displayedFieldNote=note;
     const voiceButton='<button type="button" class="er-note-play" data-er="voice-note">▶ Hear George’s clue</button><p class="er-note-status" data-er-note-status role="status"></p>';
 
+    if(note){
+      const target=registry.find(e=>e.number===note.number);
+      if(target?.signal)Object.assign(note,{location:'Night radio',hint:target.hint,solution:target.hint,destination:''});
+    }
     if(!note)return '<aside class="er-field-note"><small>FACILITY 626 / FIELD NOTE</small><h3>All optional records recovered!</h3><p>Every optional ending in this archive has been discovered. The final transmission follows its own story path.</p>'+voiceButton+'</aside>';
-    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p>'+voiceButton+'<details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>'+(note.destination&&!locked?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
+    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p>'+voiceButton+(note.hint!==note.solution?'<details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>':'')+(note.destination&&!locked?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
   }
   function latestFieldNote(){
     const latest=registry.filter(e=>Object.hasOwn(found(),e.id)).sort((a,b)=>String(found()[b.id]).localeCompare(String(found()[a.id]))||b.number-a.number)[0];
@@ -418,7 +442,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const report = signalReport(endingReport(ending, config.decoration?.relationshipStories),ending);
     if (narrator.current?.text === report.narration && narrator.resumeBlocked()) return;
     narrator.enqueue(report.narration, {
-      priority: 5, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+      priority: 5, replace: true, privateScope: 'ending', preferBundled: true, radio: ending.signal, resumeOnTap: reportVoiceLabel(report)
     });
     if (!preferences.voice || !preferences.master || !preferences.narration) {
       voiceStatus('Turn on narration and audio in Settings to hear George.');
@@ -457,7 +481,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     const report = signalReport(endingReport(ending, config.decoration?.relationshipStories),ending);
     const art = '<canvas width="640" height="360" role="img" aria-label="Animated monitor for record ' + numbered(ending.number) + '" data-er-ending-monitor="' + numbered(ending.number) + '"></canvas>';
     const delayedCard = !replay && !motion() && preferences.graphics === 'full';
-    const resultMarkup = '<article class="er-outcome">' +
+    const resultMarkup = '<article class="er-outcome" data-record-id="'+numbered(ending.number)+'">' +
       '<div class="er-ending-screen">' + art + '<nav class="er-postcard-controls" aria-label="Ending controls">' +
       action(delayedCard ? 'Show postcard now' : 'Go to postcard', 'postcard', 'aria-controls="er-postcard-' + numbered(ending.number) + '"', 'er-button--accent') +
       (locked?action('Reset ↻','reset'):action('Return to the room', 'close')) + '<span data-er-postcard-status role="status"></span></nav></div>' +
@@ -471,6 +495,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       '<div class="er-actions">' + action('Read ending aloud', 'voice-ending', 'data-record="' + html(ending.id) + '"') +
       action('View archive', 'archive') + (locked?action('Reset ↻','reset'):action('Back to console', 'close')) + '</div><p data-er-voice-status role="status"></p></article>';
     layer('outcome', 'Record ' + numbered(ending.number), resultMarkup);
+    body.querySelector('.er-ending-postcard').style.setProperty('--paper-ink','hsl('+((ending.number*73)%360)+' 43% 29%)');
     const outcome = body.querySelector('.er-outcome');
     const canvas = outcome.querySelector('canvas'), context = canvas.getContext('2d');
     if (context) {
@@ -482,14 +507,14 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       };
       frame(start);
     }
-    sound.cue('ending');
+    sound.cue('ending',ending.number);
     // The monitor finishes before George reads a newly discovered postcard.
     // Opening a saved card is quiet unless its own replay button is chosen.
     if (!replay) {
       postcardCues.set(outcome, () => {
         if (report.relationship || ending.signal) {
           sayOnce(report.narration, {
-            priority: 3, replace: true, privateScope: 'ending', preferBundled: true, resumeOnTap: reportVoiceLabel(report)
+            priority: 3, replace: true, privateScope: 'ending', preferBundled: true, radio: ending.signal, resumeOnTap: reportVoiceLabel(report)
           });
         } else {
           sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
@@ -504,7 +529,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function interact(type, value) {
     if (!active || locked) return false;
     clearTimeout(idleTimer);
-    if (type !== 'idle') alarmIfInterrupt();
+    if (type !== 'idle' && type !== 'red') alarmIfInterrupt();
     const result = step(save.value.room, { type, value }, config, registry, found());
     if (type !== 'idle') save.update({ room: result.room });
     renderCounters();
@@ -517,20 +542,21 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (type === 'screw' && result.room.open) setReadout('Service unlocked', 'AUXILIARY CONTROL BUS AVAILABLE');
     if (result.ending) { afterOutcome(result.ending); return true; }
     if (['unpowered', 'locked'].includes(result.reaction) || type === 'red' || result.reaction === 'miss') {
-      if (type === 'red') setReadout('Night shift', 'CYCLE ' + numbered(result.room.counts.red || 0));
+      if (type === 'red'&&result.room.power)setReadout('Night shift','CYCLE '+numbered(result.room.counts.red||0));
       if (result.reaction === 'miss') setReadout('Relay idle', 'NO REGISTERED OUTCOME FOR THAT INPUT');
     }
     if (!['digit','clear','dial','set-dial','select','idle'].includes(type)) {
       sound.cue(result.reaction === 'miss' ? 'miss' : type);
-      playReaction(result.reaction);
+      if(!['wire','power','submit','tune'].includes(type)&&!type.startsWith('commit:')&&
+         (type!=='red'||[1,5,12].includes(result.room.counts.red)))playReaction(result.reaction);
     }
     armIdle();
     return false;
   }
 
   function inspect(source) {
-    if(source==='drawer')return tray();
-    if(source==='screw'&&!save.value.room.open)return tray();
+    if(source==='drawer')return radio.open('tools');
+    if(source==='screw'&&!save.value.room.open)return radio.open('tools');
     if(source!=='screw'&&interact(source))return;
     if (source === 'screw' && save.value.room.open) return service();
     const words = props[source] || [];
@@ -574,98 +600,57 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
           (personal?.text ? '<p>' + html(personal.text) + '</p>' : '') + '</div></aside>';
   }
 
-  function service() {
-    if (!save.value.room.open) return tray();
-    const progress=sectionProgress(registry,config.controls,found(),Boolean(path?.complete));
-    const hardware = (label, id, cmd, skin = '') => '<button type="button" class="er-hardware er-hardware--' + html(id) + ' er-chamber-card' + '" data-skin="' + html(skin) + '" data-er="' + html(cmd) + '" data-source="' + html(id) + '" aria-label="' + html(label) + '"' + (chamberStoryAnchors.has(id) ? ' aria-description="Memory theme: ' + html((config.decoration?.personalChambers?.[id]?.title || chamberStoryAnchors.get(id)[0])) + '"' : '') + '><span class="er-hardware-face" aria-hidden="true">' + (archiveSet(skin, true) || roomArt(skin) || hardwareArt(id)) + '</span><b>' + html(label) + '</b>' + chamberSignature(id, true) + (progress.chambers[id] ? progressMarkup('chambers',id,progress) : '') + '</button>';
-    layer('service', 'Access chambers and destinations', '<div class="er-cinema-facility"><aside class="er-cinema-left"><div class="er-cinema-paper"><b>DESTINATIONS</b><p>☑ Explore<br>☐ Solve<br>☐ Collect<br>☐ Uncover<br>☐ Repeat...</p><small>FACILITY 626 / FIELD NOTES</small></div><div class="er-cinema-barcode" aria-hidden="true"></div><small class="er-cinema-tag">CLEARANCE 626–A</small><button type="button" class="er-cinema-prop" data-er="inspect" data-source="note" aria-label="Read field notes"><i></i>Maintenance log</button></aside><div class="er-service-board"><div class="er-board-rail"><span>OHANA NETWORK / DESTINATION MATRIX</span><i></i><span>ACCESS GRANTED</span></div>' + progressOverview() + '<div class="er-section-heading"><p class="er-micro">Local circuits</p>'+progressMarkup('groups','local',progress)+'</div><div class="er-hardware-grid">' +
-      [['Keypad','keypad'], ['Receiver','dial'], ['Contact matrix','wire'], ['Service notes','note'], ['Maker mark','credits'], ['Set aside the cup','cup']]
-         .map(([label, id]) => hardware(label, id, ['note','credits'].includes(id) ? 'inspect' : id === 'cup' ? 'cup' : 'mechanism')).join('') +
-      '</div>' + ['chronology','constellation','command','portal','other'].map(family=>{
-        const parts=config.controls.filter(c=>c.kind==='selector'&&(c.equipmentFamily||'other')===family);
-        if(!parts.length)return '';
-        const label={chronology:'Recovered specimens and workshops',constellation:'Optics and living systems',command:'Special-purpose machines',portal:'Access chambers and destinations',other:'Remaining laboratory equipment'}[family];
-        return '<section class="er-equipment-zone" data-er-zone="'+family+'"><div class="er-section-heading"><p class="er-micro">'+label+'</p>'+progressMarkup('groups',family,progress)+'</div><div class="er-hardware-grid">'+parts.map(c=>hardware(c.label,c.id,'mechanism',c.skin||(c.id==='switchbank'?'switchboard':''))).join('')+'</div></section>';
-      }).join('') + '<div class="er-section-heading"><p class="er-micro">Transmission circuit</p>'+progressMarkup('groups','transmission',progress)+'</div><div class="er-actions">' +
-      hardware(path.complete ? 'Revisit transmission' : stageNames[path.stage] || stageNames[3], 'relay-unit', path.complete ? 'final-replay' : 'relay') +
-      hardware('Memory dossier', 'dossier', 'memories') + '</div></div><aside class="er-cinema-right"><div class="er-cinema-tank" aria-hidden="true"><span>626</span><i></i><i></i><i></i><b>CONTAINMENT</b></div><div class="er-cinema-terminal"><small>FACILITY SIGNAL</small><svg viewBox="0 0 120 42" aria-hidden="true"><path d="M0 23h15l7-7 7 16 8-26 8 33 7-16h15l8-9 7 18 9-24 8 15h21" fill="none" stroke="currentColor" stroke-width="2"/></svg><b>RELAY STANDBY</b></div><button type="button" data-er="memories" class="er-cinema-prop">Memory dossier access</button></aside></div><div class="er-cinema-deck"><button type="button" class="er-cinema-dial" data-er="mechanism" data-source="dial" aria-label="Open signal receiver"><i></i><span>SIGNAL</span></button><button type="button" class="er-cinema-switch" data-er="mechanism" data-source="wire" aria-label="Open contact matrix"><i></i><span>CONTACTS</span></button><button type="button" class="er-cinema-activate" data-er="red" aria-label="Activate primary control"><i></i><span>ACTIVATE</span></button><button type="button" class="er-cinema-switch" data-er="mechanism" data-source="keypad" aria-label="Open service keypad"><i></i><span>KEYPAD</span></button><button type="button" class="er-cinema-dial" data-er="settings" aria-label="Open facility settings"><i></i><span>SETTINGS</span></button></div><footer class="er-cinema-hud"><span><b>OBJECTIVE</b> · Select a chamber and explore.</span><span>ENDINGS DISCOVERED <b data-er-hud-count>000</b> / 626</span></footer>');
-    playReaction('service');
+  function service(){
+    if(locked||giftBusy)return;
+    dismiss();radio.open(save.value.room.open?'lift':'tools');
   }
-
-  function mechanism(id) {
-    if(!save.value.room.open)return tray();
-    const r = save.value.room;
-    let markup = '';
-    const control = config.controls.find(c => c.id === id && c.kind === 'selector');
-    if (id === 'keypad') markup = '<output data-er-digits aria-label="Entered code">' + html(r.code.padEnd(4, '·')) + '</output>' +
-      '<div class="er-keypad">' + [...'123456789', 'CLR', '0', 'ENT'].map(d => action(d, 'keypad', 'data-value="' + d + '"')).join('') + '</div>';
-    if (id === 'dial') markup = '<div class="er-radio-display"><span>FREQUENCY / KHZ</span><output data-er-radio-number>' + String(r.dial).padStart(3,'0') + '</output><div class="er-radio-scale"></div></div><div class="er-radio-dial"><div class="er-radio-wheel" aria-hidden="true" style="--radio-angle:' + (-135+r.dial*270/999) + 'deg"><i></i></div><input type="range" min="0" max="999" value="' + r.dial + '" data-er-radio-slider aria-label="Receiver tuning dial"><span class="er-micro">TURN TO SELECT FREQUENCY</span></div><div class="er-actions">' + labelled('Frequency', '<input type="number" min="0" max="999" step="1" inputmode="numeric" data-er-frequency value="' + r.dial + '">') + action('Tune', 'tune', '', 'er-button--accent') + '</div>';
-    if (id === 'wire') markup = '<output data-er-wires aria-label="Contact sequence">' + html(r.sequence.join(' / ') || '— — —') + '</output><div class="er-actions">' +
-      CONTACTS.map(c => action(c[0].toUpperCase() + c.slice(1), 'wire', 'data-value="' + c + '" data-contact="' + c + '"', 'er-contact')).join('') + '</div>';
-    if (control && (control.skin || control.label === 'Reality switchboard')) {
-      const selected = panelValues(r, control);
-      const controls = control.groups.map((g, i) => '<section class="er-instrument" data-equipment-group="'+i+'"><span class="er-instrument-label">'+html(g.label)+'</span><output data-er-option="'+i+'" aria-live="polite">'+html(selected[i])+'</output><div class="er-instrument-handles">'+action('−','rotate','data-index="'+i+'" data-value="-1" aria-label="Previous '+html(g.label)+'"','er-instrument-step')+'<button type="button" class="er-instrument-knob" data-er="rotate" data-index="'+i+'" data-er-detent="'+i+'" data-value="1" style="--detent:'+(g.options.length>1?-135+Math.max(0,g.options.indexOf(selected[i]))*270/(g.options.length-1):0)+'deg" aria-label="Turn '+html(g.label)+'"><i></i></button>'+action('+','rotate','data-index="'+i+'" data-value="1" aria-label="Next '+html(g.label)+'"','er-instrument-step')+'</div><div class="er-instrument-slots">'+g.options.map(option=>'<button type="button" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'" title="'+html(option)+'" aria-label="'+html(option)+'"><i></i><span>'+html(option)+'</span></button>').join('')+'</div></section>').join('');
-      const activate = '<button type="button" class="er-world-actuator" data-er="commit" data-source="'+html(id)+'" aria-label="'+html(control.submit || 'Activate module')+'"><i></i><span>'+html(control.submit || 'Activate module')+'</span></button>';
-      const channels = config.controls.filter(c => c.kind === 'selector' && (c.skin || c.id === 'switchbank'));
-      const dialSelector = '<div class="er-channel-selector"><label>Chamber channel <select data-er-chamber-channel>' +
-        channels.map(c => '<option value="' + html(c.id) + '"' + (c.id === id ? ' selected' : '') + '>' + html(c.label) + '</option>').join('') +
-        '</select></label>' + action('Tune chamber', 'tune-chamber') + '</div>';
-      const boardRail = '<div class="er-board-console-head"><div class="er-board-readout">' +
-        '<small>OHANA / LIVE CIRCUIT</small><strong>' + html(control.label) + '</strong>' +
-        '<output class="er-world-status" data-er-mechanism-status aria-live="polite">SYSTEM READY</output></div>' +
-        '<nav aria-label="Console shortcuts">' + action('Record archive', 'archive') +
-        action('← Return to corridor', 'service') + '</nav>' + dialSelector + '</div>';
-      const skin=control.skin||'switchboard';
-      const environment='<div class="er-world-stage tide-room" data-skin="'+html(skin)+'"><div class="tide-set">'+
-        (archiveSet(skin)||roomArt(skin,true)||hardwareArt(id))+sceneObjects(control,selected,html,targets(skin))+
-        '</div><div class="er-world-floor"><div class="er-world-console">'+boardRail+controls+activate+
-        '<div class="er-world-progress">'+progressMarkup('chambers',id,sectionProgress(registry,config.controls,found(),Boolean(path?.complete)))+'</div></div></div>';
-      layer('mechanism',control.label,environment+chamberSignature(id),id);
-      return;
-    }
-    if (control) {
-      const selected = panelValues(r, control);
-      markup = (roomArt(control.skin) ? '<div class="er-built-room" data-skin="'+html(control.skin)+'"><div class="er-built-stage">'+roomArt(control.skin)+'<div class="er-room-plaque">'+html(roomTitle(control.skin))+'</div></div><div class="er-room-workbench">' : '') + '<div class="er-selector-bank'+(control.skin?' er-special-selectors':'')+'">' + control.groups.map((g, i) => {
-        if (control.skin) {
-          return '<section class="er-selection-tray" data-equipment-group="'+i+'"><div class="er-dial-label">'+html(g.label)+'</div><div class="er-selection-items">'+g.options.map(option=>'<button type="button" class="er-equipment-choice" data-er="equipment-pick" data-index="'+i+'" data-value="'+html(option)+'" aria-pressed="'+String(selected[i]===option)+'"><span aria-hidden="true">'+equipmentGlyph(option)+'</span><b>'+html(option)+'</b></button>').join('')+'</div><output data-er-option="'+i+'">'+html(selected[i])+'</output></section>';
-        }
-        const position = g.options.indexOf(selected[i]);
-        const degrees = g.options.length > 1 ? -135 + position * 270 / (g.options.length - 1) : 0;
-        const stage = '<button type="button" class="er-knob er-turnable" data-er="rotate" data-index="' + i + '" data-value="1" data-er-detent="' + i + '" style="--detent:' + degrees + 'deg" aria-label="Turn ' + html(g.label) + ' clockwise"></button>';
-        const left = action('−', 'rotate', 'data-index="' + i + '" data-value="-1" aria-label="Turn ' + html(g.label) + ' counterclockwise"');
-        const right = '<span class="er-engraved-arrow" aria-hidden="true">↻</span>';
-        const select = '<div class="er-dial-label">' + html(g.label) + '</div><output data-er-option="' + i + '" aria-label="' + html(g.label) + '">' + html(selected[i]) + '</output><select hidden data-er-selector="' + i + '" aria-label="' + html(g.label) + '">' + g.options.map(option => '<option ' + (selected[i] === option ? 'selected' : '') + '>' + html(option) + '</option>').join('') + '</select>';
-        return '<div class="er-selector-slot"><div class="er-detents">' + left + stage + right + '</div>' + select + '</div>';
-      }).join('') + '</div><div class="er-actions">' +
-        action(control.submit || 'Activate module', 'commit', 'data-source="' + html(id) + '"', 'er-button--accent er-physical-trigger') + '</div>' + (roomArt(control.skin) ? '</div></div>' : '');
-    }
-    if (!markup) return;
-    layer('mechanism', ({ keypad: 'Service keypad', dial: 'Signal receiver', wire: 'Contact matrix' })[id] || control.label,
-      '<div class="er-device er-device--' + html(id) + '"><div class="er-board-rail"><span>OHANA INDUSTRIES</span><i></i><span>MODULE / ' + html(id) + '</span></div>' + chamberSignature(id) + markup + '</div><p data-er-mechanism-status role="status"></p>' + action('Return to hatch', 'service'), id);
+  function walk(step){
+    const floors=config.controls.filter(c=>c.kind==='selector');
+    if(!floors.length)return;
+    const next=(floors.findIndex(c=>c.id===currentSub)+step+floors.length)%floors.length;
+    marks({floor:next});mechanism(floors[next].id);
   }
-
-  function setPanelOption(index, option) {
-    if(!save.value.room.power)return;
-    const control = config.controls.find(c => c.id === currentSub && c.kind === 'selector');
-    const group = control?.groups[index];
-    if (!group?.options.includes(option)) return;
-    interact('select', { panel: control.id, index, option });
-    const select = body.querySelector('[data-er-selector="' + index + '"]');
-    const knob = body.querySelector('[data-er-detent="' + index + '"]');
-    const position = group.options.indexOf(panelValues(save.value.room, control)[index]);
+  function mechanism(id){
+    if(locked||!save.value.room.open)return;
+    if(['keypad','dial','wire'].includes(id)){dismiss();radio.open(id);return}
+    const control=config.controls.find(c=>c.id===id&&c.kind==='selector');
+    if(!control)return;
+    const skin=control.skin||'switchboard',selected=panelValues(save.value.room,control);
+    const progress=sectionProgress(registry,config.controls,found(),!!path.complete).chambers[id]||{done:0,total:0};
+    const sign=chamberSignature(id);
+    const index=config.controls.filter(c=>c.kind==='selector').indexOf(control);
+    const frame='<div class="er-world-stage rx-room" data-skin="'+html(skin)+'">'+
+      '<div class="rx-view"><div class="tide-set">'+(archiveSet(skin)||roomArt(skin,true)||hardwareArt(id))+
+      sceneObjects(control,selected,html,targets(skin))+'</div></div>'+
+      '<aside class="rx-wall"><small>OHANA / '+String(index+1).padStart(2,'0')+' · '+progress.done+' / '+progress.total+'</small>'+
+      '<h3>'+html(control.label)+'</h3><output data-er-mechanism-status role="status">'+(save.value.room.power?'Ready':'Power off')+'</output>'+
+      '<div class="rx-controls"><button data-er="walk" data-value="-1" aria-label="Previous room">‹</button>'+
+      '<button data-er="service">Lift</button><button data-er="walk" data-value="1" aria-label="Next room">›</button></div>'+
+      (sign?'<button data-er="placard" aria-expanded="false">Room note</button>':'')+
+      '<button data-er="close">Desk ↵</button></aside>'+
+      (sign?'<button data-er="placard" class="rx-sign" hidden>'+sign+'<small>Fold away</small></button>':'')+
+      '</div>';
+    layer('mechanism',control.label,frame,id);
+    body.querySelector('.rx-room button')?.focus({preventScroll:true});
+    sound.cue('slide');
+  }
+  function setPanelOption(index,option){
+    if(!save.value.room.power||locked)return;
+    const control=config.controls.find(c=>c.id===currentSub&&c.kind==='selector');
+    const group=control?.groups[index];
+    if(!group?.options.includes(option))return;
+    interact('select',{panel:control.id,index,option});
     const target=body.querySelector('[data-pick="'+index+'"]');
-    if(target){
-      target.textContent=group.options[position];
-      const set=target.closest('.tide-set');
-      set.style.setProperty('--glow', (position*73+index*39)+'deg');
-      if(!motion())set.querySelector('svg')?.animate([{transform:'scale(1.07)'},{transform:'scale(1)'}],360);
-    }
-    if (select) select.value = group.options[position];
-    const display = body.querySelector('[data-er-option="' + index + '"]');
-    if (display) display.textContent = group.options[position];
-    body.querySelectorAll('[data-equipment-group="'+index+'"] [data-er="equipment-pick"]').forEach(choice=>choice.setAttribute('aria-pressed',String(choice.dataset.value===group.options[position])));
-    if (knob) knob.style.setProperty('--detent', (group.options.length > 1 ? -135 + position * 270 / (group.options.length - 1) : 0) + 'deg');
-    sound.cue('click');
+    if(!target)return;
+    target.textContent=option;
+    const set=target.closest('.tide-set');
+    const position=group.options.indexOf(option);
+    set.style.setProperty('--glow',(position*39+index*26)+'deg');
+    const prop=set.querySelector(index<2?'.er-depth-near g:nth-child('+(index+1)+')':'.er-depth-hero');
+    if(!motion())prop?.animate([{opacity:.3},{opacity:1}],330);
+    const status=body.querySelector('[data-er-mechanism-status]');
+    status.textContent=(position+1)+' / '+group.options.length+' • '+option;
+    sound.cue('switch');
   }
 
   function relay() {
@@ -1093,13 +1078,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   }
 
   function reset() {
-    locked=false; held=false;
+    locked=false; held=false;radio.close();
     clearTimeout(guardTimer);
     stageDesk.querySelector('.guard').textContent='RESET';stageDesk.querySelector('.guard').dataset.raised='false';
     save.update({ room: freshPuzzle() });
-    renderCounters(); dismiss(); sound.update(); narrator.stop();
+    renderCounters(); dismiss(); sound.update(); narrator.stop(true);
     setReadout('Night shift', 'W + B  /  09 • 14');
-    playReaction('reset', { priority: 2 });
+    sound.cue('switch');
     armIdle();
   }
 
@@ -1127,15 +1112,21 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     save.update({room:{...r,counts:{...r.counts,...next}}});
     renderCounters();
   }
-  function tray(){
-    layer('prop','Maintenance drawer','<div class="tide-tray"><button data-er="take"><i></i>'+
-      (save.value.room.tool?'Flathead equipped • return':'Take flathead')+'</button></div>','drawer');
-  }
-  function bits(){
-    const mask=save.value.room.counts.mask||0;
-    layer('prop','Relay bank','<div class="tide-bits">'+[8,4,2,1].map((v,i)=>
-      '<button data-er="flip" data-value="'+v+'" aria-label="Switch '+(i+1)+'" aria-pressed="'+!!(mask&v)+'"><i></i></button>').join('')+
-      '</div><center>'+(mask===10?'RX • 014':'○  /  ●')+'</center>','bits');
+  function reward(key){
+    if(locked||!save.value.room.power)return;
+    const route=extras[key];
+    if(route&&!Object.hasOwn(found(),route.entry.id)){
+      route.apply();
+      save.update({history:{...save.value.history,[route.stamp]:route.entry.number}});
+      afterOutcome(route.entry);
+    }else{
+      // A pre-existing record is never overwritten. Replay the side animation for free.
+      const [title,hint,text]=transmissions[key];
+      const sample={title,hint,text,signal:key,number:route?.entry.number||1};
+      setMonitor(sample);animateMonitor();
+      sayOnce(text,{priority:3,replace:true,privateScope:'ending',preferBundled:true,radio:key});
+      sound.cue('ending');
+    }
   }
   function click(event) {
     const b = event.target.closest('[data-er]');
@@ -1146,40 +1137,35 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (id === 'load') { void load(); return; }
     if (!save) return;
     firstGesture();
-    if(locked && ['service','mechanism','power','inspect','relay','commit','rotate','equipment-pick','red','cup'].includes(id))return;
+    if(locked && ['radio','walk','service','mechanism','power','inspect','relay','commit','rotate','equipment-pick','red','cup'].includes(id))return;
     if(!preferences.lowEffects && !motion())navigator.vibrate?.(id==='red'?30:7);
     if(id!=='red')sound.cue('click');
     const r=save.value.room;
-    if(dialog.hidden)armIdle();
+    if(dialog.hidden){
+      armIdle();
+      if(radio.handle(b))return;
+    }
     switch (id) {
       case 'guard':
         if(locked||b.textContent==='PULL')reset();
         else {b.textContent='PULL';b.dataset.raised='true';guardTimer=setTimeout(()=>{b.textContent='RESET';b.dataset.raised='false'},3000)}
         break;
-      case 'manual':
-        layer('prop','Tape 14','<button class="tide-note" data-er="close">Bunny’s night shift<br>● ○ ● ○ → RX 014<br>IX · XIV / MM DD<br>● 3 s &nbsp; • &nbsp; ☾ 30 s<br>— Wyatt</button>','manual');break;
-      case 'kit':
-        layer('prop','Bezel fittings','<div class="tide-kit">'+['plate','vent','photo','clock','speaker','light','monitor','note','credits'].map(k=>action(props[k]?.[0]||k,'inspect','data-source="'+k+'"')).join('')+'</div>','kit');break;
-      case 'tray':tray();break;
-      case 'take':
-        dismiss();
-        if(!interact('drawer'))setReadout('Flathead ready','SL–04  /  ⊖   ⊖');
-        break;
+      case 'walk':walk(Number(value));break;
+      case 'placard':{
+        const sign=body.querySelector('.rx-sign');
+        sign.hidden=!sign.hidden;
+        const opener=body.querySelector('.rx-wall [data-er="placard"]');
+        opener.setAttribute('aria-expanded',String(!sign.hidden));
+        (sign.hidden?opener:sign).focus({preventScroll:true});break;
+      }
       case 'turn': {
-        if(!r.tool){setReadout('Slotted bolts','← TOOL DRAWER');break}
+        if(!r.tool||r.counts.equipped!==1){setReadout('Slotted bolts','← TOOL DRAWER');break}
+        if(r.open||(r.counts.bolts&Number(value)))break;
         const bolts=(r.counts.bolts||0)|Number(value);
         marks({bolts});
+        sound.cue('ratchet');
         if(bolts===3)interact('screw');
         else setReadout('One bolt left','SL–04  /  1 OF 2');
-        break;
-      }
-      case 'bits': bits();break;
-      case 'flip':{
-        const mask=(r.counts.mask||0)^Number(value);
-        marks({mask,tuned:0});
-        if(mask===10&&signal('bits'))break;
-        bits();body.querySelector('[data-value="'+value+'"]').focus({preventScroll:true});
-        setReadout(mask===10?'Receiver ready':'Relay bank',mask===10?'RX 014':mask.toString(2).padStart(4,'0'));
         break;
       }
       case 'close': dismiss(); break;
@@ -1198,12 +1184,6 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'mechanism': mechanism(source); break;
       case 'archive': archiveView(); playReaction('archive'); break;
       case 'postcard': revealPostcard(b.closest('.er-outcome'), true); break;
-      case 'tune-chamber': {
-        const channel = body.querySelector('[data-er-chamber-channel]')?.value;
-        if (save.value.room.open && channel !== currentSub && config.controls.some(c =>
-          c.id === channel && c.kind === 'selector' && (c.skin || c.id === 'switchbank'))) mechanism(channel);
-        break;
-      }
       case 'relay': lastSignal = ''; hintShown = false; relay(); break;
       case 'memories': memories(); break;
       case 'settings': settings(); break;
@@ -1218,7 +1198,10 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       }
       case 'voice-ending': {
         const ending = registry.find(e => e.id === record);
-        if (ending && Object.hasOwn(found(), record)) narrator.enqueue(ending.text, { priority: 5, replace: true, privateScope: 'ending' });
+        if (ending && Object.hasOwn(found(), record)) {
+          if(ending.signal)playEndingReport(ending);
+          else narrator.enqueue(ending.text, { priority: 5, replace: true, privateScope: 'ending' });
+        }
         break;
       }
       case 'voice-report': {
@@ -1241,31 +1224,6 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
         b.querySelector('b').textContent = field.value.toUpperCase() || 'EMPTY';
         sound.cue('click'); break;
       }
-      case 'keypad': {
-        const type = value === 'CLR' ? 'clear' : value === 'ENT' ? 'submit' : 'digit';
-        if(type==='submit'&&r.counts.tuned&&r.code==='0914'&&signal('chain'))break;
-        if (!interact(type, value)) {
-          body.querySelector('[data-er-digits]').textContent = save.value.room.code.padEnd(4, '·');
-          if (type === 'submit') body.querySelector('[data-er-mechanism-status]').textContent = 'No new record for this input.';
-        }
-        break;
-      }
-      case 'tune': {
-        const input = body.querySelector('[data-er-frequency]');
-        if (!input.reportValidity()) break;
-        interact('set-dial', Number(input.value));
-        marks({tuned:Number(r.counts.mask===10 && Number(input.value)===14)});
-        if(save.value.room.counts.tuned){
-          body.querySelector('[data-er-mechanism-status]').textContent='DATE CHANNEL • IX / XIV';
-          setReadout('Keypad online','MM DD • IX / XIV');break;
-        }
-        if (!interact('tune')) body.querySelector('[data-er-mechanism-status]').textContent = 'No new signal was received.';
-        break;
-      }
-      case 'wire':
-        if (!interact('wire', value)) body.querySelector('[data-er-wires]').textContent = save.value.room.sequence.join(' / ');
-        break;
-      case 'equipment-pick': setPanelOption(Number(b.dataset.index), value); break;
       case 'rotate': {
         const control = config.controls.find(c => c.id === currentSub && c.kind === 'selector');
         const index = Number(b.dataset.index);
@@ -1276,7 +1234,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       case 'commit': {
         const stage = body.querySelector('.er-world-stage');
         if(stage){stage.classList.remove('er-energized');void stage.offsetWidth;stage.classList.add('er-energized');}
-        if (!interact('commit:' + source)) body.querySelector('[data-er-mechanism-status]').textContent = 'This configuration did not produce a new record.';
+        if (!interact('commit:' + source)) body.querySelector('[data-er-mechanism-status]').textContent = save.value.room.power?'No new signal':'Power off';
         break;
       }
       case 'cup':
@@ -1387,15 +1345,12 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       body.querySelector('[data-er="keepsake-download-note"]').disabled = !keepsakeDraft.trim();
       return;
     }
-    if (!target.matches('[data-er-radio-slider],[data-er-frequency]')) return;
-    const value = Math.max(0, Math.min(999, Number(target.value) || 0));
-    const other = body.querySelector(target.matches('[data-er-radio-slider]') ? '[data-er-frequency]' : '[data-er-radio-slider]');
-    if (other) other.value = value;
-    const display = body.querySelector('[data-er-radio-number]');
-    if (display) display.textContent = String(value).padStart(3, '0');
-    body.querySelector('.er-radio-wheel')?.style.setProperty('--radio-angle',(-135+value*270/999)+'deg');
   }
-  function escapePanel(event) { if (event.key === 'Escape' && (dialog && !dialog.hidden) && !giftBusy) { event.preventDefault(); dismiss(); } }
+  function escapePanel(event) {
+    if(event.key!=='Escape'||giftBusy||!dialog)return;
+    if(!dialog.hidden){event.preventDefault();dismiss()}
+    else if(radio.escape())event.preventDefault();
+  }
   function change(event) {
     const target = event.target;
     if (target.dataset.erSetting) {
@@ -1409,7 +1364,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       }
       changePreferences();
     }
-    if (target.dataset.erSelector) setPanelOption(Number(target.dataset.erSelector), target.value);
+
     if (target.dataset.erArchive) {
       const id = target.dataset.erArchive;
       archive[id] = target.value;
@@ -1460,7 +1415,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   let swipeStart,swiped,swipeUntil=0;
   function startSwipe(event){
-    const b=event.target.closest('[data-er=flip],.guard,.paper,.bay:not(.service),.er-rocker');
+    const b=event.target.closest('[data-task=flip],.guard,.paper,.bay:not(.service),.er-rocker');
     swipeStart=b&&!b.disabled?{b,y:event.clientY,x:event.clientX,id:event.pointerId}:null;
     if(swipeStart)b.setPointerCapture(event.pointerId);
   }
@@ -1482,7 +1437,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   void load();
   return () => {
     if (!active) return;
-    active = false;
+    active = false;radio?.close();
     clearTimeout(quietTimer);clearTimeout(guardTimer);clearTimeout(postcardTimer); resetDepth();
     cleanups.forEach(fn => fn()); clearTimeout(idleTimer); clearTimeout(bootTimer); haltAnimation(); cancelAnimationFrame(monitorFrame);
     void giftLink?.stop();
@@ -1494,6 +1449,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 }
 
 function paintEndingMonitor(ctx,w,h,ending,number,t){
+  if(transmissions[ending.signal])return drawRadio(ctx,w,h,ending.signal,t);
   if(ending.signal)return paintSignal(ctx,w,h,ending.signal,t);
   return originalMonitor(ctx,w,h,ending,number,t);
 }

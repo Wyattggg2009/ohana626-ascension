@@ -146,22 +146,25 @@ export function archiveSet(skin, compact=false) {
   const n=archiveSetIds.indexOf(skin), id='roomset-'+skin+(compact?'-door':'-inside');
   const motif=props[hero], left=props[first], right=props[second];
   const [leftX,leftY,rightX,rightY,heroX,heroY,plinths]=furniture[layout];
+  const inside=compact?{walls:'',floor:'',ceiling:''}:buildInterior(layout,n,id,palettes[look]);
   const stars=repeats(25,i=>'<circle cx="'+(42+(i*83+n*17)%557)+'" cy="'+(23+(i*47)%184)+'" r="'+(i%7===0?2:1)+'"/>');
   return '<svg class="er-built-art er-archive-set" data-archive-set="'+skin+'" aria-hidden="true" focusable="false" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">' +
     '<defs><radialGradient id="'+id+'-sky" cx="50%" cy="38%" r="75%"><stop stop-color="'+wall+'"/><stop offset="1" stop-color="'+dark+'"/></radialGradient><linearGradient id="'+id+'-plinth" x2="0" y2="1"><stop stop-color="'+wall+'"/><stop offset="1" stop-color="'+dark+'"/></linearGradient></defs>'+
     '<rect width="640" height="360" fill="url(#'+id+'-sky)"/><g fill="'+light+'" opacity=".48">'+stars+'</g>'+
     '<g class="er-depth-far" fill="'+tint+'" opacity=".3">'+path(scenery[skin])+'</g>'+
+    inside.walls+
     '<g class="er-depth-mid" fill="none" stroke="'+ink+'" stroke-width="2" opacity=".56">'+skyline[layout]+'</g>'+
     '<g fill="'+tint+'" opacity=".18">'+path('M320 127 78 278H562Z')+path('M320 127 153 278H487Z')+'</g>'+
     '<path d="M0 284 255 230h130l255 54v76H0Z" fill="'+dark+'" opacity=".83"/><g fill="none" stroke="'+tint+'" opacity=".6">'+
     repeats(9,i=>path('M'+(92+i*57)+' 360 '+(261+i*15)+' 234'))+path('M20 304h600M0 332h640')+'</g>'+
+    inside.floor+inside.ceiling+
     '<g fill="url(#'+id+'-plinth)" stroke="'+ink+'" stroke-width="1.5">'+
     path(plinths)+
     '<ellipse cx="320" cy="226" rx="93" ry="19"/><ellipse cx="320" cy="216" rx="82" ry="14"/></g>'+
-    '<g class="er-depth-near" fill="none" stroke="'+light+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+
+    '<g class="er-depth-near" fill="'+(compact?'none':wall)+'" stroke="'+light+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+
     archPoint(leftX,leftY,.71,left)+archPoint(rightX,rightY,.71,right)+'</g>'+
     '<g fill="none" stroke="'+ink+'" opacity=".65" transform="translate('+heroX+' '+heroY+')"><ellipse rx="82" ry="72"/><ellipse rx="69" ry="62" stroke-dasharray="2 7"/></g>'+
-    '<g class="er-depth-hero" fill="none" stroke="'+light+'" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">'+archPoint(heroX,heroY,1.38,motif)+'</g>'+
+    '<g class="er-depth-hero" fill="'+(compact?'none':wall)+'" stroke="'+light+'" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">'+archPoint(heroX,heroY,1.38,motif)+'</g>'+
     '<g fill="'+ink+'">'+repeats(6,i=>'<rect x="'+(296+i*9)+'" y="244" width="4" height="3" rx="1"/>')+'</g>'+
     '<path d="M7 20V7h17m592 0h17v13M7 340v13h17m592 0h17v-13" fill="none" stroke="'+ink+'" stroke-width="2" opacity=".78"/>'+
     '</svg>';
@@ -170,4 +173,79 @@ export function archiveSet(skin, compact=false) {
 export function targets(skin){
   const [x,y,u,v,h,k]=furniture[sets[skin]?.[0] || 'signal'];
   return [[x,y],[u,v],[320,268],[h,k]];
+}
+
+// The lift gets the small line drawing. Only the occupied room builds its walls and furniture.
+function buildInterior(layout,n,id,[dark,wall,ink,light,tint]){
+  const mirror=part=>part+'<g transform="translate(640 0) scale(-1 1)">'+part+'</g>';
+  const fill=(color,art,opacity=1)=>'<g fill="'+color+'" opacity="'+opacity+'">'+art+'</g>';
+  const wire=(color,width,art)=>'<g stroke="'+color+'" fill="none" stroke-width="'+width+'">'+art+'</g>';
+  const paint=name=>'url(#'+id+'-'+name+')';
+  const shade=(name,a,b,x=0,y=1)=>'<linearGradient id="'+id+'-'+name+'" x2="'+x+'" y2="'+y+'"><stop stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>';
+  const defs='<defs>'+shade('side',dark,wall,1,0)+shade('glaze',tint,dark)+shade('ray',ink+'66',ink+'00')+
+    '<radialGradient id="'+id+'-lamp"><stop stop-color="'+light+'" stop-opacity=".74"/><stop offset="1" stop-color="'+ink+'" stop-opacity="0"/></radialGradient></defs>';
+  const walls=fill(dark,path('M0 0H640L540 51H100Z'))+
+    mirror(fill(paint('side'),path('M0 0 101 50V231L0 294Z'))+
+      fill(dark,path('M0 238 101 201V237L0 295Z'))+
+      wire(tint,2,path('M0 270 100 220V49L0 0M22 12V259M67 35V236'))+
+      fill(ink,path('M12 259 87 224V228L12 264Z'),.55));
+  let dressing='';
+  switch(layout){
+    case 'shelves':
+      // A collection of labelled cases, parcels, drawers or books.
+      dressing=fill(dark,rect(20,47,156,175,3))+
+        repeats(3,row=>'<g transform="translate(25 '+(95+row*55)+')">'+
+          fill(paint('glaze'),rect(-4,1,154,9))+
+          repeats(8,j=>{
+            const h=15+(j*19+row*17+n*31)%27;
+            return fill([tint,ink,wall,'#b27655','#4d8c8c'][(j*3+row+n)%5],rect(j*18,-h,15,h,1),.78)+
+              fill(light,rect(j*18+1,-h+6,13,3),.6);
+          })+'</g>');
+      break;
+    case 'garden':
+      dressing=wire(tint,5,path('M12 229V60L170 4M69 39V200M137 15V196M0 93H186'))+
+        repeats(12,i=>'<g transform="translate('+(12+i*13)+' '+(174+i%3*12)+') rotate('+(-29+i*8%62)+') scale('+(1+(n+i)%4*.45)+')">'+
+          fill(['#23554c','#478573','#275946',tint][i%4],path('M0 0Q-19-44 0-57Q17-36 0 0Z'))+wire(ink,1,path('M0 0V-39'))+'</g>')+
+        fill(paint('glaze'),path('M9 168H146L125 231H26Z'))+fill(tint,rect(6,162,143,10));
+      break;
+    case 'arch':
+      dressing=fill(paint('side'),rect(31,20,47,221))+
+        repeats(7,i=>fill(dark,rect(31,37+i*29,47,3)))+
+        fill(tint,rect(22,26,66,11,2)+rect(21,226,71,19,2))+
+        fill('#2e1921',path('M90 24h71v77l-35 24-36-24Z'))+
+        wire(ink,2,path('M96 26v73l30 18 29-18V26M126 57l12 18-12 18-12-18Z'))+
+        fill(paint('lamp'),circle(57,121,46))+fill(light,rect(52,106,9,32,2));
+      break;
+    case 'observatory':case 'porthole':
+      dressing=fill(paint('glaze'),rect(21,39,58,193,16))+
+        wire(dark,8,path('M49 43V207Q49 222 70 222H96'))+
+        repeats(8,j=>fill(j<2+n%6?ink:dark,rect(37,65+j*14,24,7,2)))+
+        repeats(7,j=>'<g transform="rotate('+(-68+j*20)+' 320 143)">'+fill(tint,circle(124,143,5))+fill(light,circle(123,142,2))+'</g>');
+      break;
+    case 'portal':
+      dressing=wire(dark,16,path('M58 20V86L100 127V221M93 9V73L131 110'))+
+        wire(ink,2,path('M58 20V86L100 127V221M93 9V73L131 110'))+
+        fill(tint,rect(35,39,82,27,5))+
+        repeats(5,i=>fill(i%2?dark:light,rect(44+i*14,44,7,14,1)))+
+        fill(paint('lamp'),circle(135,154,70));
+      break;
+    case 'signal':case 'studio':
+      dressing=wire(dark,5,path('M28 0Q44 157 139 45M63 0Q89 138 173 41M115 0Q108 102 189 33'))+
+        fill(paint('glaze'),rect(26,75,104,79,6))+fill('#071820',rect(33,81,90,58,4))+
+        repeats(12,i=>{
+           const h=9+(i*i*11+n*17)%35;
+           return fill(i%3?ink:light,rect(40+i*6.5,132-h,4,h),.84);
+        })+fill(ink,circle(41,146,2)+circle(52,146,2));
+      break;
+  }
+  const ceiling=mirror(fill(tint,path('M108 14h84l17 12h-79Z'))+fill(light,path('M119 17h69l8 5h-68Z'))+
+    fill(paint('ray'),path('M128 23h70l55 215H14Z'))+fill(paint('lamp'),'<ellipse cx="158" cy="20" rx="75" ry="22"/>'));
+  const floor=mirror(fill(paint('glaze'),path('M0 277 107 232h81L78 360H0Z'),.8)+
+    wire(tint,2,path('M0 323 159 233M0 356 182 233'))+
+    repeats(6,i=>fill(ink,path('M'+(8+i*21)+' '+(330-i*14)+'l12-8h9l-11 8Z'),.54)))+
+    fill('#000','<ellipse cx="320" cy="273" rx="131" ry="19"/>',.36)+
+    fill(paint('glaze'),path('M227 225H413V254C410 282 230 282 227 254Z'))+
+    wire(tint,3,path('M230 250C240 274 400 274 410 250'))+
+    fill(paint('ray'),path('M250 114h140l-16 112H264Z'),.5);
+  return {walls:defs+walls+mirror(dressing),ceiling,floor};
 }

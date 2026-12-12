@@ -25,6 +25,11 @@ export class RoomNarrator {
   }
 
   releasePlayback() {
+    if (this.localVoice) {
+      this.localVoice.onstart = this.localVoice.onend = this.localVoice.onerror = null;
+      this.localVoice = null;
+      window.speechSynthesis.cancel();
+    }
     this.resumePlayback = null;
     if (this.speaking) {
       this.speaking = false;
@@ -58,14 +63,14 @@ export class RoomNarrator {
     this.generated.clear();
   }
 
-  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '', preferBundled = false, resumeOnTap = false } = {}) {
+  enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '', preferBundled = false, resumeOnTap = false, radio = false } = {}) {
     const content = (Array.isArray(lines) ? lines : [lines]).filter(line => typeof line === 'string' && line.trim());
     if (!content.length) return;
     const now = performance.now();
     if (key && (this.last.get(key) ?? -Infinity) + 900 > now) return;
     if (key) this.last.set(key, now);
     if (replace || (this.current && priority > this.current.priority)) this.stop();
-    this.queue.push(...content.map(text => ({ text, priority, privateScope, preferBundled, resumeOnTap })));
+    this.queue.push(...content.map(text => ({ text, priority, privateScope, preferBundled, resumeOnTap, radio })));
     if (this.queue.length > 20) this.queue.splice(20);
     if (!this.current) this.next();
   }
@@ -99,7 +104,35 @@ export class RoomNarrator {
     };
     if (!settings.voice || !settings.master || !settings.narration) return read();
 
-    const unavailable = () => read('George’s audio is unavailable. You can still read the captions.');
+    // Only the new radio scripts opt in to a local English voice if George fails.
+    // Private recordings and letters keep their existing playback behaviour.
+    const unavailable = () => {
+      if (ticket !== this.token) return;
+      const captions = () => read('George’s audio is unavailable. You can still read the captions.');
+      if (!item.radio) return captions();
+      try {
+        const synth = window.speechSynthesis;
+        const voices = synth?.getVoices().filter(v => v.localService && /^en(-|_|$)/i.test(v.lang));
+        if (!voices?.length || synth.speaking || synth.pending) return captions();
+        const line = new SpeechSynthesisUtterance(item.text);
+        line.voice = voices.find(v => /George|Daniel/i.test(v.name)) || voices.find(v => /en[-_]GB/i.test(v.lang)) || voices[0];
+        line.lang = line.voice.lang;
+        line.volume = settings.master * settings.narration;
+        line.rate = .98;
+        line.onstart = () => {
+          if (ticket !== this.token) return;
+          this.speaking = true;
+          this.onSpeaking(true);
+          this.onStatus('Playing the radio log with the device voice.');
+        };
+        line.onend = end;
+        line.onerror = () => { this.releasePlayback(); captions(); };
+        clearTimeout(this.timer);
+        this.localVoice = line;
+        this.timer = setTimeout(end, Math.max(18000, item.text.length * 120));
+        synth.speak(line);
+      } catch { this.releasePlayback(); captions(); }
+    };
     const play = (source, onFailure, generated = false) => {
       if (ticket !== this.token) return;
       clearTimeout(this.timer);
@@ -146,7 +179,7 @@ export class RoomNarrator {
     const synthesize = () => {
       const cached = this.generated.get(item.text);
       if (cached) return play(URL.createObjectURL(cached), unavailable, true);
-      this.synthesize(item.text, ticket, wav => play(URL.createObjectURL(wav), unavailable, true), unavailable);
+      this.synthesize(item.text, ticket, wav => play(URL.createObjectURL(wav), unavailable, true), unavailable, item.radio);
     };
     const request = (lookup, receive) => {
       let settled = false;
@@ -169,13 +202,18 @@ export class RoomNarrator {
       }
       synthesize();
     };
+    // Delivered on demand with the game. A missed download still has the
+    // existing recording lookup, George worker and on-device fallback.
+    if (item.radio && /^(hold|quiet|bits|chain|glass|violet|song|map|line)$/.test(item.radio)) {
+      return play(new URL('./night-radio/' + item.radio + '.mp3', import.meta.url).href, legacy);
+    }
     const studio = this.resolveRecording?.studio;
     if (item.preferBundled || item.privateScope === 'field-note' || !studio) return legacy();
     request(() => studio(item.text, item.privateScope || 'ending'),
       result => result?.active && result.url ? play(result.url, legacy) : legacy());
   }
 
-  synthesize(text, ticket, play, fallback) {
+  synthesize(text, ticket, play, fallback, radio) {
     if (ticket !== this.token) return;
     clearTimeout(this.timer);
     if (performance.now() < this.retryAt || typeof Worker !== 'function') return fallback();
@@ -201,7 +239,7 @@ export class RoomNarrator {
         play(data.wav);
       };
       this.onStatus(this.modelLoaded ? 'George is preparing this line.' : 'Loading George’s voice for new dialogue.');
-      this.timer = setTimeout(workerFailed, this.modelLoaded ? 45000 : 180000);
+      this.timer = setTimeout(workerFailed, radio && window.speechSynthesis?.getVoices().some(v => v.localService && /^en/i.test(v.lang)) ? 12000 : this.modelLoaded ? 45000 : 180000);
       worker.postMessage({ type: 'speak', id: ticket, text });
     } catch { workerFailed(); }
   }
@@ -234,22 +272,40 @@ export class RoomSound {
     this.humGain?.gain.setTargetAtTime(muted ? 0 : s.master * s.music * .045, this.context.currentTime, .12);
     this.score.mix(null, cue ? s.master * s.music * .28 : 0, cue);
   }
-  cue(type) {
+  cue(type, value = 0) {
     if (!this.context || this.context.state !== 'running') return;
     const s = this.getSettings();
     const gain = s.master * s.effects * (s.lowEffects ? .036 : .075);
     if (gain < .001) return;
     const t = this.context.currentTime;
-    const notes = type === 'ending' ? [220, 330, 440] : type === 'miss' ? [140, 94] : type === 'startup' ? [67, 106, 380] : type === 'red' ? [104, 70] : [205];
+    const root = [196,220,246.94,261.63,293.66][value % 5] || 220;
+    const sounds = {
+      note: [[value, value * 2], .005, .52, 'sine'],
+      red: [[116, 58], .022, .21, 'triangle'],
+      switch: [[430, 187], .025, .05, 'triangle'],
+      slide: [[154, 172, 184, 205, 92], .034, .088, 'triangle'],
+      ratchet: [[422, 340, 418, 340, 183], .031, .042, 'triangle'],
+      unlock: [[192, 390, 575], .057, .13, 'triangle'],
+      crack: [[647, 1351, 1644, 1193, 962, 846], .016, .105, 'triangle'],
+      pick: [[286, 410], .035, .079, 'triangle'],
+      printer: [[152, 157, 152, 157, 152, 157, 152, 83], .054, .044, 'triangle'],
+      ending: [[root, root * 1.5, root * 2, root * 2.5], .11, .5, 'sine'],
+      startup: [[67, 106, 380], .065, .13, 'sine'],
+      miss: [[140, 94], .065, .13, 'sine']
+    };
+    const [notes, gap, length, wave] = Object.hasOwn(sounds,type) ? sounds[type] : [[235], 0, .06, 'triangle'];
     notes.forEach((hz, i) => {
-      const start = t + i * .065;
+      const start = t + i * gap;
       const voice = this.context.createOscillator(), envelope = this.context.createGain();
-      voice.type = type === 'red' ? 'triangle' : 'sine';
+      voice.type = wave;
       voice.frequency.value = hz;
-      envelope.gain.setValueAtTime(gain, start);
-      envelope.gain.exponentialRampToValueAtTime(.001, start + .13);
+      if (type === 'red') voice.frequency.exponentialRampToValueAtTime(35, start + length);
+      const strength = type === 'note' && i ? gain * .27 : gain;
+      envelope.gain.setValueAtTime(.0001, start);
+      envelope.gain.linearRampToValueAtTime(strength, start + .003);
+      envelope.gain.exponentialRampToValueAtTime(.0001, start + length);
       voice.connect(envelope).connect(this.context.destination);
-      voice.start(start); voice.stop(start + .14);
+      voice.start(start); voice.stop(start + length + .01);
       voice.onended = () => { envelope.disconnect(); voice.disconnect(); };
     });
   }

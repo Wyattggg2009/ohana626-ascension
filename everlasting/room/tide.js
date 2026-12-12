@@ -15,7 +15,7 @@ export function tuneRecords(registry){
 }
 export function signalReport(report,e){
  if(!e.signal)return report;
- return {...report,relationship:null,location:'Night shift • '+e.title,reconstruction:e.hint,response:e.text,narration:e.text};
+ return {...report,relationship:null,inputs:[],location:'Night shift • '+e.title,reconstruction:e.hint,response:'The monitor saved a transmission for Bunny.',narration:e.text};
 }
 const bay=(name,cmd,source,icon,tag='')=>`<button class="bay" data-er="${cmd}" data-source="${source}" ${tag}><b>${icon}</b><span>${name}</span></button>`;
 export function desk(root){
@@ -55,7 +55,7 @@ export function desk(root){
  return stage;
 }
 export function sync(stage,panel,locked,count){
- const live=Boolean(panel.counts.red||panel.tool||panel.open||locked);
+ const live=Boolean(panel.counts.red||panel.tool||panel.open||locked||!panel.power);
  stage.classList.toggle('live',live);stage.querySelector('.tube').classList.toggle('livecity',live);
  stage.classList.toggle('bus',panel.open);
  stage.classList.toggle('sealed',locked);
@@ -66,8 +66,11 @@ export function sync(stage,panel,locked,count){
    b.classList.toggle('out',!!(panel.counts.bolts & Number(b.dataset.value)));
    b.disabled ||= b.classList.contains('out');
  });
- stage.querySelector('[data-er=tray] span').textContent=panel.tool?'Flathead ✓':'Tools';
- stage.querySelectorAll('.meter i').forEach((b,i)=>b.classList.toggle('lit',count>0 && i<1+(count-1)%16));
+ 
+ stage.querySelectorAll('.meter i').forEach((b,i)=>{
+   b.classList.toggle('lit',i<Math.floor(count*16/626));
+   b.classList.toggle('current',count>0&&i===Math.floor(count*16/626));
+ });
 }
 export function bindDesk(stage,held){
  const b=stage.querySelector('.plunger');
@@ -78,12 +81,16 @@ export function bindDesk(stage,held){
  b.oncontextmenu=e=>e.preventDefault();
 }
 export function sceneObjects(control,selected,html,layout){
+ const rotate=(g,i)=>'<button class="rx-pick" data-er="rotate" data-index="'+i+'" data-value="1"><span>'+html(g.label)+'</span><b data-pick="'+i+'">'+html(selected[i])+'</b></button>';
+ const multi=control.groups.length>2;
  const tags=control.groups.map((g,i)=>{
-   const [x,y]=i<2?layout[i]:[320+(i-2)*145,252];
-   return `<button class="tide-object" data-er="rotate" data-index="${i}" data-value="1" style="left:${x/6.4}%;top:${y/3.6}%"><span>${html(g.label)}</span><b data-pick="${i}">${html(selected[i])}</b></button>`;
+    if(multi)return rotate(g,i);
+    const [x,y]=layout[i];
+    return '<div class="rx-target" style="left:'+x/6.4+'%;top:'+y/3.6+'%">'+rotate(g,i)+'</div>';
  }).join('');
  const [x,y]=layout.at(-1);
- return tags+`<button class="tide-fire" data-er="commit" data-source="${html(control.id)}" style="left:${x/6.4}%;top:${y/3.6}%">${html(control.submit||'Activate')}</button>`;
+ return (multi?'<div class="rx-switches">'+tags+'</div>':tags)+
+   '<button class="rx-fire" style="left:'+x/6.4+'%;top:'+y/3.6+'%" data-er="commit" data-source="'+html(control.id)+'"><span>'+html(control.submit||'Activate')+'</span></button>';
 }
 
 // Pixel scenes for the four night-shift signals.
