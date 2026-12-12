@@ -405,10 +405,10 @@ test('physical experiment selectors cycle in either direction without changing p
 test('daily countdown changes at Eastern midnight and never reveals a future phase',async()=>{
  const {countdownPhase,dailyCountdownMarkup}=await import('../everlasting/daily-countdown.js');
  assert.equal(countdownPhase(Date.UTC(2026,11,7,4,59)),0);
- for(let i=0;i<4;i++){const at=Date.UTC(2026,11,7+i,5);assert.equal(countdownPhase(at),i);assert.match(dailyCountdownMarkup(at),new RegExp('data-daily-phase="'+i+'"'));if(i>0)assert.equal(countdownPhase(at-1),i-1);}
+ for(let i=0;i<8;i++){const at=Date.UTC(2026,11,7+i,5);assert.equal(countdownPhase(at),i);assert.match(dailyCountdownMarkup(at),new RegExp('data-daily-phase="'+i+'"'));if(i>0)assert.equal(countdownPhase(at-1),i-1);}
  assert.equal(countdownPhase(Date.UTC(2026,11,11,4,59)),3);
- assert.equal(countdownPhase(Date.UTC(2026,11,11,5)),7);
- assert.match(dailyCountdownMarkup(Date.UTC(2026,11,11,5)),/DECEMBER 11 · PREMIERE DAY/);
+ assert.equal(countdownPhase(Date.UTC(2026,11,11,5)),4);
+ assert.match(dailyCountdownMarkup(Date.UTC(2026,11,14,5)),/DECEMBER 11 · PREMIERE DAY/);
  assert.equal(countdownPhase(Date.UTC(2026,11,16)),7);
 });
 
