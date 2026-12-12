@@ -1,4 +1,4 @@
-import { mountTeaser } from './teaser.js?v=premiere-night2';
+import { mountTeaser } from './teaser.js?v=premiere-night2-riddles';
 import { mountProgress } from './progress.js?v=admin-signout-1';
 import { eventSignIn } from './entry.js';
 import { noticePage } from './event.js?v=storybook-1';
@@ -16,10 +16,10 @@ function mountCurrentRoom(host,{client,role},command=false,finalePreview=false){
  async function open(){
   try {
    if(command){
-    const {mountRoomDirector}=await import('./room/director.js?v=premiere-night2');
+    const {mountRoomDirector}=await import('./room/director.js?v=premiere-night1');
     if(active)unmount=mountRoomDirector(host,{client});
    }else{
-    const {mountRoom}=await import('./room/room.js?v=case-handoff-1');
+    const {mountRoom}=await import('./room/room.js?v=premiere-night2-riddles');
     if(active)unmount=mountRoom(host,{client,mode,finalePreview});
    }
   }catch{

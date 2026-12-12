@@ -1,6 +1,6 @@
 import { handoffMarkup } from './everlasting/handoff.js?v=1';
-import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=premiere-night2';
-import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=premiere-night2';
+import { countdownMarkup, mountCountdown, anniversarySignal } from './everlasting/countdown.js?v=premiere-night2-riddles';
+import { mountDailyCountdown } from './everlasting/daily-countdown.js?v=premiere-night2-riddles';
 import { eventRole, eventSignInTarget } from './everlasting/entry.js?v=secret-1';
 import { adminFinaleRoute } from './everlasting/admin-finale.js';
 import { MISSIONS } from './season20.js';
@@ -39,7 +39,7 @@ const solved=n=>(profile().solved_days||[]).includes(Number(n));
 const stage=n=>solved(n)?3:Number(profile().gate_steps?.['d'+n]||0);
 const serverNow=()=>Date.parse(snapshot?.server_time||'')||Date.now();
 const prepared=()=>snapshot?.season_version===20;
-const allow=n=>solved(n)||((snapshot?.test_mode||serverNow()>=openTime(n))&&(n===1||solved(n-1)));
+const allow=n=>solved(n)||snapshot?.storybook_catchup===true||((snapshot?.test_mode||serverNow()>=openTime(n))&&(n===1||solved(n-1)));
 const nextCase=()=>MISSIONS.find(m=>allow(m.id)&&!solved(m.id))||MISSIONS.find(m=>!solved(m.id))||MISSIONS.at(-1);
 const count=()=>profile().solved_days?.length||0;
 const watchAccess=()=>{const path=url(),mode=snapshot?.role;const day=Number(path.match(/^\/(?:case|evidence)\/(\d+)/)?.[1]||0);return {role:mode, director:mode==='admin'&&path==='/everlasting/command',card:mode==='player'&&(!day||prepared()&&allow(day))?watchCard(path,day?stage(day):0):null}};
@@ -100,7 +100,7 @@ const residualSignals={
 };
 function missionSignal(day){
  const signal=residualSignals[day];
- if(!signal||serverNow()<openTime(day))return '';
+ if(!signal||(!snapshot?.storybook_catchup&&serverNow()<openTime(day)))return '';
  return '<aside class="sheet"><div class="kicker">FEDERATION SIGNAL LOG</div><p>'+e(signal)+'</p><a class="secondary" href="#/everlasting">Check premiere status ↗</a></aside>';
 }
 function casePage(day,dir=false){
@@ -197,9 +197,9 @@ function renderEverlasting(path){
  eventUnmount?.();eventUnmount=null;eventRoute=key;
  shutdownLiveShare().catch(()=>{});
  movieStarted=false;unmountLiveFinale();document.body.classList.remove('ohana-in-movie');window.OHANA_VOICE?.stop();
- import('./everlasting/routes.js?v=premiere-night2').then(({mountEverlasting})=>{
+ import('./everlasting/routes.js?v=premiere-night2-riddles').then(({mountEverlasting})=>{
   if(eventRoute!==key||url()!==path)return;
-  eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,storyComplete:snapshot?.profile?.vault_unlocked===true,rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
+  eventUnmount=mountEverlasting(root,path,{client,role:snapshot?.role,storyComplete:MISSIONS.every(m=>solved(m.id)),rpc,chapters:CHAPTERS.map(chapter=>chapter.title),openOriginal:()=>movie(false)});
  }).catch(error=>{if(eventRoute===key)configError(error.message)});
 }
 function render(){

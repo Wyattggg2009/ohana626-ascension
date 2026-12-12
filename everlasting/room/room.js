@@ -107,8 +107,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (activeAudio) activeAudio.volume = preferences.master;
   };
 
-  function wait(title, message, retry = false) {
-    host.innerHTML = '<main class="er er--loading"><section class="er-wait"><p>OHANA INDUSTRIES / FACILITY 626</p><h1>' + html(title) + '</h1><p>' + html(message) + '</p>' + (retry ? action('Check access again', 'load') + ' ' : '') + '<a href="' + html(!preview && retry ? '#/everlasting' : exit) + '">' + (!preview && retry ? 'Back to the premiere countdown' : 'Return to OHANA') + '</a></section></main>';
+  function wait(title, message, retry = false, riddles = false) {
+    host.innerHTML = '<main class="er er--loading"><section class="er-wait"><p>OHANA INDUSTRIES / FACILITY 626</p><h1>' + html(title) + '</h1><p>' + html(message) + '</p>' + (retry ? action('Check access again', 'load') + ' ' : '') + '<a href="' + html(riddles ? '#/cases' : !preview && retry ? '#/everlasting' : exit) + '">' + (riddles ? 'Open the Storybook chapters' : !preview && retry ? 'Back to the premiere countdown' : 'Return to OHANA') + '</a></section></main>';
   }
 
   async function load() {
@@ -128,6 +128,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     }
     if (!active) return;
     if (!entry?.config) {
+      if (entry?.requiresRiddles) return wait('Finish the Storybook riddles', 'Solve all 20 Storybook riddles to open the finale.', true, true);
       if (entry?.sealed) return wait('Release sealed', Number.isFinite(Date.parse(entry.opensAt)) ? 'Player clearance opens ' + easternTime(Date.parse(entry.opensAt)) + '.' : 'Check with the Director for access.', true);
       return wait('Room unavailable', entry?.disabled ? 'The Director has not opened this version of the control room.' : statusError, true);
     }
