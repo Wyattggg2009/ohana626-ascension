@@ -1,3 +1,4 @@
+import { guideRows, guideMarkup, downloadGuide } from './master-guide.js?v=1';
 import { mountGiftViewer } from './gift-watch.js?v=2';
 import { html, easternTime, stationHeader } from '../ui.js';
 import { countdownMarkup, mountCountdown } from '../countdown.js';
@@ -17,7 +18,7 @@ const filters = (key, options, all) => '<select data-director-filter="' + key + 
 
 export function mountRoomDirector(host, { client, onLegacy }) {
   const call = roomClient(client, 'preview');
-  let active = true, data, registry, root, stream, frame, stopCountdown, serial = 0;
+  let active = true, data, registry, masterRows, root, stream, frame, stopCountdown, serial = 0;
   let term = '', category = '', difficulty = '', stopGiftViewer;
   const sound = new RoomNarrator(
     text => { const result = root?.querySelector('[data-director-caption]'); if (result) result.textContent = text; },
@@ -37,7 +38,9 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       if (!active) return;
       if (!result?.config) { notice('Director room sealed', 'An authorized Director account and rehearsal record are required.'); return; }
       data = result;
-      registry = buildRegistry(expandEquipment(data.config));
+      const expanded = expandEquipment(data.config);
+      registry = buildRegistry(expanded);
+      masterRows = guideRows(registry, expanded.controls);
       render();
     } catch (err) {
       if (!active) return;
@@ -71,13 +74,13 @@ export function mountRoomDirector(host, { client, onLegacy }) {
       directorAudioSlots.map(slot => '<div class="er-field"><input type="file" accept=".mp3,audio/mpeg" aria-label="Upload ' + html(slot) + '" data-director-audio-upload="' + html(slot) + '">' +
         action('Play ' + slot, 'director-audio', 'data-value="' + html(slot) + '"') + '</div>').join('') +
       '</div><div data-director-player></div></details>' +
-      '<section><h2>Ending records</h2><p>Open a record to see its trigger, replay its outcome, and hear George’s report.</p><div class="er-actions">' +
-      labelled('Search', '<input type="search" data-director-filter="term" placeholder="Title, solution or number">') +
+      '<section><h2>Private Master Guide · 626 endings</h2><p>Three progressive hints for every record. Start with Hint 1; keep the final answer to yourself. Download the searchable offline guide, or expand individual hints below.</p>'+action('Download full private master guide', 'director-guide-download')+'<div class="er-actions">' +
+      labelled('Search', '<input type="search" data-director-filter="term" placeholder="Title, hint, solution or number">') +
       labelled('Category', filters('category', Object.entries(classificationLabels), 'All categories')) +
       labelled('Difficulty', filters('difficulty', [...new Set(registry.map(e => e.difficulty))].map(x => [x,x]), 'All difficulties')) +
       '</div><div data-director-results class="er-director-results"></div>' +
       '<div class="er-classified"><p>Record 626 · Private transmission</p>' +
-      '<a class="er-button" href="#/everlasting/anniversary-finale-preview">Preview final transmission</a></div></section>' +
+      guideMarkup(masterRows.find(e=>e.number===626),html) + '<a class="er-button" href="#/everlasting/anniversary-finale-preview">Preview final transmission</a></div></section>' +
       '<dialog class="er-layer" aria-label="Director ending preview"><div class="er-layer-head"><h2>Ending rehearsal</h2>' +
       action('Close', 'director-close') + '</div><section class="er-layer-body" data-director-outcome></section></dialog>' +
       '</div></section></main>';
@@ -106,12 +109,12 @@ export function mountRoomDirector(host, { client, onLegacy }) {
   function results() {
     const value = term.trim().toLowerCase();
     const chapter = data.config.decoration?.relationshipStories;
-    const matches = registry.filter(e => (!category || category === e.category) && (!difficulty || difficulty === e.difficulty)
-      && (!value || [e.title, solutionFor(e), numbered(e.number), endingReport(e, chapter).relationship?.title || '']
+    const matches = masterRows.filter(e => e.number !== 626 && (!category || category === e.category) && (!difficulty || difficulty === e.difficulty)
+      && (!value || [e.title, e.solution, ...e.hints, numbered(e.number), endingReport(e, chapter).relationship?.title || '']
         .some(text => text.toLowerCase().includes(value))));
     root.querySelector('[data-director-results]').innerHTML = '<p>' + matches.length + ' records</p>' +
       matches.map(e => '<article><h3>' + numbered(e.number) + ' · ' + html(e.title) + '</h3><p>' +
-        html((classificationLabels[e.category] ?? e.category) + ' · ' + e.difficulty + ' · ' + solutionFor(e)) + '</p>' +
+        html((classificationLabels[e.category] ?? e.category) + ' · ' + e.difficulty) + '</p>' + guideMarkup(e, html) +
         action('Preview', 'director-preview', 'data-value="' + html(e.id) + '"') + '</article>').join('');
   }
 
@@ -183,6 +186,7 @@ export function mountRoomDirector(host, { client, onLegacy }) {
     const { er: name, value } = target.dataset;
     switch (name) {
       case 'director-load': void load(); break;
+      case 'director-guide-download': if (masterRows?.length===626) downloadGuide(masterRows, html); break;
       case 'director-audio-check': void checkAudio(target); break;
       case 'director-audio': void playAudio(value); break;
       case 'director-preview': preview(value); break;

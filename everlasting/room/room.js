@@ -2,7 +2,7 @@ import {radioDesk} from './radio.js?v=harbor1';
 import {transmissions, sideRoutes, drawRadio} from './radio-stories.js?v=harbor1';
 import {paintSignal,desk,sync,bindDesk,tuneRecords,signalReport,sceneObjects} from './tide.js?v=harbor1';
 import { missingInventory } from '../handoff.js?v=1';
-import { nextFieldNote, fieldNoteSpeech } from './field-notes.js?v=2';
+import { nextFieldNote, fieldNoteSpeech } from './field-notes.js?v=hintmaster1';
 import { createGiftLink } from './gift-watch.js?v=2';
 import { sectionProgress, progressLabels } from './progress-index.js?v=1';
 import { roomArt, roomTitle, hardwareArt } from './room-art.js?v=hardware-5';
@@ -16,7 +16,7 @@ import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=inst
 import { roomNarratorLines } from './dialogue.js';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-2';
-import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=console-landscape-1';
+import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=hintmaster1';
 import { georgeOuttake, keepsakeArt, keepsakeChapter, keepsakeMarkup, keepsakePageCue, keepsakePageVoice, keepsakePages, keepsakeText, memoryProgress } from './keepsake.js?v=finale-stage-2';
 import { roomObjects, selectWingProp, wingMarkup, wingRoomMarkup, wingRooms } from './keepsake-rooms.js?v=finale-stage-2';
 import { chamberAnchors } from './chamber-anchors.js?v=1';
@@ -432,12 +432,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     displayedFieldNote=note;
     const voiceButton='<button type="button" class="er-note-play" data-er="voice-note">▶ Hear George’s clue</button><p class="er-note-status" data-er-note-status role="status"></p>';
 
-    if(note){
-      const target=registry.find(e=>e.number===note.number);
-      if(target?.signal)Object.assign(note,{location:'Night radio',hint:target.hint,solution:target.hint,destination:''});
-    }
     if(!note)return '<aside class="er-field-note"><small>FACILITY 626 / FIELD NOTE</small><h3>All optional records recovered!</h3><p>Every optional ending in this archive has been discovered. The final transmission follows its own story path.</p>'+voiceButton+'</aside>';
-    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p>'+voiceButton+(note.hint!==note.solution?'<details><summary>Need a more direct clue?</summary><p>'+html(note.solution)+'</p></details>':'')+(note.destination&&!locked?action('Visit equipment','mechanism','data-source="'+html(note.destination)+'"'):action('Return to control room','close'))+'</aside>';
+    return '<aside class="er-field-note" aria-label="Next ending field note"><small>FACILITY 626 / FIELD NOTE</small><h3>Next lead · Record '+numbered(note.number)+'</h3><p class="er-field-location">'+html(note.location)+'</p><p>'+html(note.hint)+'</p>'+voiceButton+action('Return to control room','close')+'</aside>';
   }
   function latestFieldNote(){
     const latest=registry.filter(e=>Object.hasOwn(found(),e.id)).sort((a,b)=>String(found()[b.id]).localeCompare(String(found()[a.id]))||b.number-a.number)[0];
@@ -674,8 +670,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (path.complete) { void finalReplay(); return; }
     const stage = Math.min(3, path.stage || 0);
     const clues = sourcesForStage[stage];
-    const reminder = clues.length ? '<p>Inspect ' + html(humanList(clues.map(id => props[id][0].toLowerCase()))) + ' for the active circuit marks.</p>' : '<p>All three relays are carrying signal. The coupler can open the final transmission.</p>';
-    const hints = ['Read the same numbered notch across all three parts.', 'Read the grate left to right, then compare with the wire order inside the service notes.', 'Compare the date markings in the photograph sleeve with the mark on the back of the clock.', ''];
+    const reminder = clues.length ? '<p>Some details in the station may belong together.</p>' : '<p>All three relays are carrying signal. The coupler can open the final transmission.</p>';
+    const hints = ['Look for details that repeat.', 'Consider how separate pieces might fit.', 'Some memories leave marks in unexpected places.', ''];
     let controls = '';
     if (stage === 0 || stage === 2) {
       controls = '<div class="er-relay-keyboard">' + labelled(stage === 0 ? 'Relay code' : 'Memory date', '<input type="search" inputmode="numeric" autocomplete="off" maxlength="' + (stage === 0 ? '3' : '4') + '" size="6" data-er-relay-input>') + '<div class="er-keypad">' + [...'123456789','CLR','0','⌫'].map(d => action(d,'relay-digit','data-value="' + d + '"')).join('') + '</div></div>';

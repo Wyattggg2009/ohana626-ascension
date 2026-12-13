@@ -1,4 +1,4 @@
-import { controlCommit, hintFor, solutionFor } from './engine.js?v=parts-1';
+import { controlCommit, hintFor } from './engine.js?v=hintmaster1';
 
 // Notes are computed from the authorized optional ending catalog and the saved
 // discovery set. No new save keys, spoilers for record 626, or backend changes.
@@ -18,25 +18,7 @@ export function nextFieldNote(registry, found, previous, room, controls){
  const forward=e=>previous&&e.number<=previous.number?1:0;
  const target=pending.slice().sort((a,b)=>rank(a)-rank(b)||forward(a)-forward(b)||a.number-b.number)[0];
  const c=target.condition;
- const objects={red:'the red actuator',plate:'the warning poster',drawer:'the maintenance drawer',screw:'the service fastener',cup:'the cup',clock:'the clock',note:'the service notes',credits:'the maker mark',monitor:'the monitor',vent:'the vent',photo:'the photograph',speaker:'the speaker',light:'the emergency lamp',power:'the power switch'};
- let location='', hint=hintFor(target), destination='';
- switch(c.type){
- case 'panel': {
-  const control=controls.find(item=>item.id===c.panel);
-  location=control?.label||target.equipment||'Experiment rack';destination=c.panel;
-  const group=control?.groups?.[0];
-  if(group&&c.value?.length)hint+=' Try setting '+group.label+' to '+c.value[0]+'. Experiment with the remaining settings.';
-  break;
- }
- case 'count': location=objects[c.id]||c.id;hint='Investigate '+location+'.'+(c.value>1?' It may behave differently after repeated use.':' Try interacting with it once.');break;
- case 'code':location='Service keypad';destination='keypad';hint+=' The code has '+String(c.value).length+' digits and begins with '+String(c.value)[0]+'.';break;
- case 'dial':location='Signal receiver';destination='dial';hint+=' Start near '+Math.floor(c.value/100)*100+' kHz.';break;
- case 'sequence':location='Contact matrix';destination='wire';hint+=' Begin with the '+c.value[0]+' contact.';break;
- case 'idle':location='Main control room';hint+=' Leave the game open and avoid touching the controls.';break;
- }
- const requiresHatch=locked(target)||['note','credits','cup'].includes(c.id);
- if(!room?.open&&requiresHatch){hint='First retrieve the tool from the maintenance drawer and open the service hatch. '+hint;destination='';}
- return {number:target.number,location,hint,destination,solution:solutionFor(target),kind:c.type,skin:controls.find(item=>item.id===c.panel)?.skin||'',object:c.id||''};
+ return {number:target.number,location:'Somewhere in Facility 626',hint:hintFor(target),destination:'',kind:c.type,skin:'',object:''};
 }
 
 const chamberJokes={
@@ -81,5 +63,5 @@ const kindJokes={
 };
 export function fieldNoteSpeech(note){
  if(!note)return 'Well, all optional records recovered. A frankly alarming achievement. The final transmission has its own story.';
- return (chamberJokes[note.skin]||kindJokes[note.kind]||'Brilliant. Another piece of paperwork.')+' Next lead, record '+note.number+'. '+note.hint;
+ return 'Brilliant. Another piece of paperwork. Next lead, record '+note.number+'. '+note.hint;
 }

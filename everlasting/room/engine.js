@@ -171,13 +171,13 @@ export function solutionFor(ending) {
 
 export function hintFor(ending) {
   const c = ending.condition;
-  if (ending.hint) return ending.hint;
-  if (c.type === 'count') return 'Look for the ' + c.id + '. An object can react differently after repeated use.';
-  if (c.type === 'idle') return 'Set the controls aside. Give the room time to finish its own work.';
-  if (c.type === 'code') return 'Examine the number plates and the object captions. Inspect a plate twice if it looks deliberately worn.';
-  if (c.type === 'dial') return 'The clock and the receiver share a technician. Try an engraved three-digit number.';
-  if (c.type === 'sequence') return 'The service notes show named contacts. The order matters.';
-  return ending.equipment ? 'Inspect the ' + ending.equipment + ' in the service hatch.' : 'Open the service hatch and inspect the experiment racks. Each knob has a separate job.';
+  if (ending.signal) return 'A small detail in the station may have an unexpected purpose.';
+  if (c.type === 'count') return 'A familiar object may have more to say.';
+  if (c.type === 'idle') return 'Not every discovery requires an action.';
+  if (c.type === 'code') return 'A detail that appears ordinary might be meaningful.';
+  if (c.type === 'dial') return 'Listen for what the station is not telling you.';
+  if (c.type === 'sequence') return 'Consider how the pieces relate to one another.';
+  return 'Look beyond the first impression. Small choices can change the result.';
 }
 
 export function validateRegistry(config) {

@@ -1,5 +1,5 @@
 import { html } from '../ui.js';
-import { classificationLabels, numbered, TOTAL_ENDINGS, OPTIONAL_ENDINGS, hintFor } from './engine.js';
+import { classificationLabels, numbered, TOTAL_ENDINGS, OPTIONAL_ENDINGS, hintFor } from './engine.js?v=hintmaster1';
 
 export const gear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><path d="M10 3h4l.5 2.5 1.8 1 2.5-.7 2 3.4-1.8 1.8v2l1.8 1.8-2 3.4-2.5-.7-1.8 1-.5 2.5h-4l-.5-2.5-1.8-1-2.5.7-2-3.4L5 13v-2L3.2 9.2l2-3.4 2.5.7 1.8-1z"/><circle cx="12" cy="12" r="3"/></svg>';
 const photograph = '<svg viewBox="0 0 108 82" aria-hidden="true"><defs><linearGradient id="er-photo-sky" x2="0" y2="1"><stop stop-color="#a4986e"/><stop offset="1" stop-color="#534f37"/></linearGradient></defs><rect width="108" height="82" fill="url(#er-photo-sky)"/><circle cx="74" cy="18" r="10" fill="#cebb87"/><path d="M0 59l15-11 12 7 18-28 13 21 16-7 18 12 16-8v37H0z" fill="#4f573e"/><path d="M0 66l24-9 17 5 15 5 15-7 38 3v19H0z" fill="#343d30"/><path d="M54 51l5 19m6-20-1 19m-8-19h9" fill="none" stroke="#242b23" stroke-width="2"/><circle cx="56" cy="46" r="3" fill="#242b23"/><circle cx="64" cy="45" r="3" fill="#242b23"/></svg>';
