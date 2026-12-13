@@ -1,6 +1,6 @@
 name: OHANA Studio narrator
 
-# Resume missing clips with improved sentence grouping and isolated failures.
+# Resume missing Studio clips and private archive reports after a narrator update.
 
 on:
   workflow_dispatch:
@@ -9,6 +9,12 @@ on:
     paths:
       - '.github/workflows/studio-narrator.yml'
       - 'scripts/studio_narrator_actions.py'
+      - 'scripts/archive_voice.py'
+      - 'scripts/archive-report-lines.mjs'
+      - 'everlasting/room/dialogue.js'
+      - 'everlasting/room/voice-ready.js'
+      - 'everlasting/room/ending-report.js'
+      - 'everlasting/room/relationship-scene.js'
 
 permissions:
   contents: read
@@ -114,11 +120,12 @@ jobs:
 
   archive-reports:
     name: Record private archive batch ${{ matrix.shard }}
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
