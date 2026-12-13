@@ -6,6 +6,19 @@ export { opening, lineFor } from './dialogue.js';
 
 const recordedVoices = { ...voiceFiles, ...roomVoiceFiles };
 const maxCachedLines = 6;
+const maxWarmClips = 24;
+const radioKeys = /^(hold|quiet|bits|chain|glass|violet|song|map|line)$/;
+
+function bundledSource(item) {
+  if (item.radio && radioKeys.test(item.radio)) return new URL('./night-radio/' + item.radio + '.mp3', import.meta.url).href;
+  const file = Object.hasOwn(recordedVoices, item.text) && recordedVoices[item.text];
+  return file ? new URL('../world-assets/narration/' + file, import.meta.url).href : null;
+}
+
+function warmKey(item) {
+  return item.radio && radioKeys.test(item.radio) ? 'radio:' + item.radio :
+    (item.privateScope || 'ending') + ':' + (item.preferBundled ? 'legacy:' : 'studio:') + item.text;
+}
 
 export class RoomNarrator {
   constructor(onCaption, onStatus, getSettings, resolveRecording = null, onSpeaking = () => {}) {
@@ -21,7 +34,68 @@ export class RoomNarrator {
     this.current = null;
     this.retryAt = 0;
     this.audio = document.createElement('audio');
-    this.audio.preload = 'none';
+    this.audio.preload = 'auto';
+    this.warmed = new Map();
+    this.warming = new Set();
+    this.warmQueue = [];
+    this.warmControllers = new Set();
+    this.closed = false;
+  }
+
+  // Small session-only cache. Never persist signed URLs or private recordings.
+  preload(lines, options = {}) {
+    if (this.closed || !this.getSettings()?.voice || navigator.connection?.saveData) return;
+    for (const text of (Array.isArray(lines) ? lines : [lines])) {
+      if (typeof text !== 'string' || !text.trim()) continue;
+      const item = { ...options, text };
+      const key = warmKey(item);
+      if (this.warmed.has(key) || this.warming.has(key) || this.warmQueue.some(x => warmKey(x) === key)) continue;
+      this.warmQueue.push(item);
+    }
+    if (this.warmQueue.length > 40) this.warmQueue.splice(40);
+    this.pumpWarm();
+  }
+
+  pumpWarm() {
+    while (!this.closed && this.warming.size < 3 && this.warmQueue.length) {
+      const item = this.warmQueue.shift(), key = warmKey(item);
+      this.warming.add(key);
+      void this.warmClip(item, key).finally(() => {
+        this.warming.delete(key);
+        this.pumpWarm();
+      });
+    }
+  }
+
+  async warmClip(item, key) {
+    const controller = new AbortController();
+    this.warmControllers.add(controller);
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      let source = bundledSource(item);
+      if (!source && item.privateScope !== 'field-note') {
+        if (!item.preferBundled && this.resolveRecording?.studio) {
+          const result = await this.resolveRecording.studio(item.text, item.privateScope || 'ending');
+          source = result?.active && result.url || null;
+        }
+        if (!source && this.resolveRecording && ['ending','final'].includes(item.privateScope)) {
+          source = await this.resolveRecording(item.text, item.privateScope);
+        }
+      }
+      if (!source || this.closed || controller.signal.aborted) return;
+      const response = await fetch(source, { signal: controller.signal, cache: 'default' });
+      if (!response.ok) return;
+      const size = Number(response.headers.get('content-length'));
+      if (size > 2000000) return;
+      const blob = await response.blob();
+      if (this.closed || blob.size < 1024 || blob.size > 2000000 || controller.signal.aborted) return;
+      if (this.warmed.size >= maxWarmClips) this.warmed.delete(this.warmed.keys().next().value);
+      this.warmed.set(key, blob);
+    } catch {} finally {
+      clearTimeout(timeout);
+      this.warmControllers.delete(controller);
+    }
+
   }
 
   releasePlayback() {
@@ -61,6 +135,10 @@ export class RoomNarrator {
     this.worker?.terminate();
     this.worker = null;
     this.generated.clear();
+    this.closed = true;
+    this.warmQueue = [];
+    for (const controller of this.warmControllers) controller.abort();
+    this.warmed.clear();
   }
 
   enqueue(lines, { priority = 0, key = '', replace = false, privateScope = '', preferBundled = false, resumeOnTap = false, radio = false } = {}) {
@@ -73,6 +151,7 @@ export class RoomNarrator {
     this.queue.push(...content.map(text => ({ text, priority, privateScope, preferBundled, resumeOnTap, radio })));
     if (this.queue.length > 20) this.queue.splice(20);
     if (!this.current) this.next();
+    for (const upcoming of this.queue.slice(0, 4)) this.preload(upcoming.text, upcoming);
   }
 
   resumeBlocked() {
@@ -148,9 +227,9 @@ export class RoomNarrator {
       const fail = error => {
         if (ticket !== this.token || failed) return;
         clearTimeout(this.timer);
-        if (error?.name === 'NotAllowedError' && item.resumeOnTap) {
+        if (error?.name === 'NotAllowedError') {
           this.resumePlayback = start;
-          const label = typeof item.resumeOnTap === 'string' ? item.resumeOnTap : 'Hear George';
+          const label = typeof item.resumeOnTap === 'string' ? item.resumeOnTap : 'the room';
           this.onStatus('Tap ' + label + ' to start playback.');
           this.timer = setTimeout(end, 60000);
           return;
@@ -202,11 +281,17 @@ export class RoomNarrator {
       }
       synthesize();
     };
-    // Delivered on demand with the game. A missed download still has the
-    // existing recording lookup, George worker and on-device fallback.
-    if (item.radio && /^(hold|quiet|bits|chain|glass|violet|song|map|line)$/.test(item.radio)) {
-      return play(new URL('./night-radio/' + item.radio + '.mp3', import.meta.url).href, legacy);
+    // Ready MP3s start synchronously, including inside the user's click.
+    const direct = bundledSource(item);
+    const warm = this.warmed.get(warmKey(item));
+    const playDirect = () => direct ? play(direct, legacy) : legacy();
+    if (warm) {
+      this.warmed.delete(warmKey(item));
+      this.warmed.set(warmKey(item), warm);
+      return play(URL.createObjectURL(warm), playDirect, true);
     }
+    // Avoid signing/voice synthesis for known bundled George recordings.
+    if (direct) return playDirect();
     const studio = this.resolveRecording?.studio;
     if (item.preferBundled || item.privateScope === 'field-note' || !studio) return legacy();
     request(() => studio(item.text, item.privateScope || 'ending'),

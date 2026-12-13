@@ -12,7 +12,8 @@ import { expandEquipment, equipmentGlyph } from './equipment.js?v=parts-1';
 import { paintEndingMonitor as originalMonitor } from './ending-monitor.js?v=parts-1';
 import { directorAudioBucket, directorAudioPath } from '../director-audio.js';
 import { buildRegistry, CONTACTS, freshPuzzle, numbered, panelValues, step } from './engine.js?v=parts-1';
-import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=harbor1';
+import { RoomNarrator, RoomSound, lineFor, opening } from './narration.js?v=instant1';
+import { roomNarratorLines } from './dialogue.js';
 import { georgeResolver, finalGeorgeIntro } from './george-recordings.js?v=studio-2';
 import { offlineRoomConfig, readLocal, readPreferences, RoomSave, roomCacheKey, roomClient, writeLocal } from './connection.js?v=relationship-stories-2';
 import { action, archiveMarkup, certificate, finaleLetter, labelled, shell } from './view.js?v=console-landscape-1';
@@ -162,6 +163,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     narrator = new RoomNarrator(setCaption, voiceStatus, () => preferences, georgeResolver(client), updateFinalScore);
     sound = new RoomSound(() => preferences);
     extras=sideRoutes(registry,save);
+    // Warm opening and likely nearby audio while the player examines the desk.
+    narrator.preload(opening.slice(0, 4));
+    for (const key of ['hold','quiet','bits','chain','glass','violet','song','map','line']) {
+      narrator.preload(key, { radio: key, preferBundled: true, privateScope: 'ending' });
+    }
+    narrator.preload(roomNarratorLines.filter(line => !opening.includes(line)).slice(0, 8));
+    warmReports(registry.filter(e => Object.hasOwn(found(), e.id)).slice(-4));
     radio=radioDesk(stageDesk,{
       save,controls:config.controls,locked:()=>locked,read:setReadout,interact,marks,inspect,signal,reward,
       room:mechanism,relay:()=>{lastSignal='';hintShown=false;relay()},memories,
@@ -306,6 +314,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
 
   function firstGesture() {
     if (!save) return;
+    narrator?.resumeBlocked();
     if (!openedAt) {
       openedAt = performance.now();
       sound.enable();
@@ -438,6 +447,13 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if (narrator?.current?.resumeOnTap && narrator.current.privateScope === 'ending') narrator.stop(true);
   }
 
+  function warmReports(endings) {
+    for (const ending of endings) {
+      const report = signalReport(endingReport(ending, config.decoration?.relationshipStories), ending);
+      narrator.preload(report.narration, { privateScope: 'ending', preferBundled: true, radio: ending.signal });
+    }
+  }
+
   function playEndingReport(ending) {
     const report = signalReport(endingReport(ending, config.decoration?.relationshipStories),ending);
     if (narrator.current?.text === report.narration && narrator.resumeBlocked()) return;
@@ -508,10 +524,9 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
       frame(start);
     }
     sound.cue('ending',ending.number);
-    // The monitor finishes before George reads a newly discovered postcard.
-    // Opening a saved card is quiet unless its own replay button is chosen.
+    // George reads immediately while the monitor animates. Reopening saved cards stays quiet.
     if (!replay) {
-      postcardCues.set(outcome, () => {
+      const speakOutcome = () => {
         if (report.relationship || ending.signal) {
           sayOnce(report.narration, {
             priority: 3, replace: true, privateScope: 'ending', preferBundled: true, radio: ending.signal, resumeOnTap: reportVoiceLabel(report)
@@ -520,7 +535,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
           sayOnce(ending.text, { priority: 3, replace: true, privateScope: 'ending' });
           if (preferences.voice) narrator.enqueue(fieldNoteSpeech(displayedFieldNote), { priority: 3, privateScope: 'field-note' });
         }
-      });
+      };
+      speakOutcome();
       if (delayedCard) postcardTimer = setTimeout(() => revealPostcard(outcome), 7000);
       else revealPostcard(outcome);
     }
@@ -615,6 +631,7 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
     if(['keypad','dial','wire'].includes(id)){dismiss();radio.open(id);return}
     const control=config.controls.find(c=>c.id===id&&c.kind==='selector');
     if(!control)return;
+    warmReports(registry.filter(e => e.condition?.panel === id && !Object.hasOwn(found(), e.id)).slice(0, 4));
     const skin=control.skin||'switchboard',selected=panelValues(save.value.room,control);
     const progress=sectionProgress(registry,config.controls,found(),!!path.complete).chambers[id]||{done:0,total:0};
     const sign=chamberSignature(id);
@@ -1017,6 +1034,8 @@ export function mountRoom(host, { client, mode = 'live', call = roomClient(clien
   function showFinal(value, replay = false, resume = false) {
     const checkpoint = resume ? readLocal(finaleCheckpointKey) : null;
     gift = value;
+    // Only warm the finale after the existing gift authorization succeeds.
+    narrator.preload(finalIntro(), { privateScope: 'final' });
     leaveKeepsake();
     renderCounters();
     layer('finale', 'Final transmission', '');
